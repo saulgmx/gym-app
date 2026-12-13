@@ -63,6 +63,7 @@ export {
   useWorkoutHistory,
   useWorkoutView,
 } from './ui/hooks';
+export { RestTimer, type RestTimerProps } from './ui/RestTimer';
 export { SetRow } from './ui/SetRow';
 export { SessionHeader } from './ui/SessionHeader';
 export { SetTable } from './ui/SetTable';
