@@ -4,6 +4,8 @@ import type { HealthApi } from '@/modules/health';
 import type { PlanApi } from '@/modules/plan';
 import type { TrainingApi } from '@/modules/training';
 import type { Clock } from '@/shared/kernel';
+import type { RestSound } from './rest-sound';
+import type { ScreenWake } from './wake-lock';
 
 // Dependency injection for pages (spec 001 plan §5, §6.11): the value never changes, so this is
 // not state and does not compete with Zustand (ADR-0006).
@@ -13,6 +15,8 @@ export interface AppServices {
   health: HealthApi; // spec 005: the Cierre and "Hoy"
   data: DataApi; // spec 007: the backup in Ajustes
   clock: Clock;
+  restSound: RestSound; // spec 009: the rest tone in the session
+  screenWake: ScreenWake | null; // spec 009: screen on during a rest; null without the API
   ready: Promise<void>;
 }
 

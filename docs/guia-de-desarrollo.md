@@ -43,6 +43,7 @@ Se agrega una nota cuando algo costó tiempo y puede volver a pasar. Se borra cu
 - Pruebas de `app` que exportan o importan (spec 007): con la suite completa, IndexedDB tarda más que el `act` del clic. Esperar el efecto con `waitFor` (que se llamó a `deliverFile`, que el botón volvió), no suponerlo tras el `act`.
 - Una prueba que dispara una exportación y termina sin esperarla deja la lectura de IndexedDB corriendo: con la suite completa, el archivo llega al `deliverFile` de la prueba siguiente (spec 008 T11). Esperar a que se llame `deliverFile` antes de terminar.
 - `Promise.withResolvers` no está en el `lib` de TypeScript del proyecto: en pruebas, una promesa con `resolve` a mano.
+- Un `vi.fn` que devuelve una promesa rechazada la marca como manejada: Vitest le engancha su propio `then` para registrar el resultado. Para probar que el código captura un rechazo, el falso devuelve la promesa desde un método simple y la prueba escucha `unhandledRejection` de `process` tras un `setTimeout` (spec 009 T7, `rest-sound.test.ts`).
 - `vi.spyOn(Promise.prototype, 'then')` entra en recursión (Vitest usa promesas): reemplazar `then` a mano solo durante la llamada y restaurarlo en `finally` (`src/app/__tests__/compose.test.ts`).
 
 ### Formularios y archivos

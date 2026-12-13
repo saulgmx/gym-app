@@ -88,6 +88,22 @@ describe('compose', () => {
     });
   });
 
+  it('RN-TRN-35: crea restSound sin crear el AudioContext, que espera al primer toque', () => {
+    const AudioContext = vi.fn();
+    vi.stubGlobal('AudioContext', AudioContext);
+    try {
+      const app = start(planSeed);
+      expect(app.restSound).toBeDefined();
+      expect(AudioContext).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('AC-38: sin navigator.wakeLock (jsdom), screenWake es null', () => {
+    expect(start(planSeed).screenWake).toBeNull();
+  });
+
   it('ready resuelve con el seed real y el plan queda cargado', async () => {
     const app = start(planSeed);
 
