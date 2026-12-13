@@ -115,11 +115,12 @@ interface SessionState {
 
 Es un store de módulo: sobrevive a ir a "Hoy" o al Cierre y volver (AC-11) y se pierde al recargar (AC-25). Nunca se limpia: un ajuste de una serie vieja se ignora solo (§6.1).
 
-**`useRestTimer(view, clock)`** en `app`, usado solo por `RestSlot`:
+**`useRestTimer(view, clock, onSignal): RestState | null`** en `app`, usado solo por `RestSlot`. El ajuste lo lee de `useSessionStore`:
 
 - Cada 250 ms lee `clock.now()` y llama a `restTimer`. Si el resultado es igual al anterior (mismos campos), devuelve el mismo objeto y React no redibuja (AC-34, como `Elapsed`). Con 1 s, el cambio de fase y el tono podrían llegar casi 1 s tarde.
 - El intervalo solo corre mientras hay descanso y la página está visible.
-- Llama a `restSignal(prev, next, byTime)` en cada lectura nueva y aplica su resultado (tono y anuncio).
+- Llama a `restSignal(prev, next, byTime)` en cada lectura nueva y, si hay tono o anuncio, llama a `onSignal(signal)`. El hook no toca el sonido ni los textos: `RestSlot` toca `restSound.play(tones)` y escribe el texto en la región de estado (aprobado el 13-dic, T11).
+- Un error al leer (dato roto, como un ejercicio que no está en la vista: `restTimer` lanza) sale en el render, no dentro del intervalo, para que lo atrape el límite de errores de la sesión (spec §6.4, RN-TRN-17). Un error lanzado en un `setInterval` no llega a ningún límite (aprobado el 13-dic, T11).
 - `byTime = true` solo en un tic con la página visible, y si desde la lectura anterior no cambiaron ni la vista ni el ajuste. Una vista nueva (marcar, desmarcar, añadir o quitar una serie), un control o la vuelta a primer plano leen con `byTime = false`. Al montar, `prev = null`.
 
 ### 6.3 Tonos y anuncios: `restSignal` (paso 2, aprobado)
