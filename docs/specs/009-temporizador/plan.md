@@ -115,11 +115,12 @@ interface SessionState {
 
 Es un store de módulo: sobrevive a ir a "Hoy" o al Cierre y volver (AC-11) y se pierde al recargar (AC-25). Nunca se limpia: un ajuste de una serie vieja se ignora solo (§6.1).
 
-**`useRestTimer(view, clock)`** en `app`, usado solo por `RestSlot`:
+**`useRestTimer(view, clock, onSignal): RestState | null`** en `app`, usado solo por `RestSlot`. El ajuste lo lee de `useSessionStore`:
 
 - Cada 250 ms lee `clock.now()` y llama a `restTimer`. Si el resultado es igual al anterior (mismos campos), devuelve el mismo objeto y React no redibuja (AC-34, como `Elapsed`). Con 1 s, el cambio de fase y el tono podrían llegar casi 1 s tarde.
 - El intervalo solo corre mientras hay descanso y la página está visible.
-- Llama a `restSignal(prev, next, byTime)` en cada lectura nueva y aplica su resultado (tono y anuncio).
+- Llama a `restSignal(prev, next, byTime)` en cada lectura nueva y, si hay tono o anuncio, llama a `onSignal(signal)`. El hook no toca el sonido ni los textos: `RestSlot` toca `restSound.play(tones)` y escribe el texto en la región de estado (aprobado el 13-dic, T11).
+- Un error al leer (dato roto, como un ejercicio que no está en la vista: `restTimer` lanza) sale en el render, no dentro del intervalo, para que lo atrape el límite de errores de la sesión (spec §6.4, RN-TRN-17). Un error lanzado en un `setInterval` no llega a ningún límite (aprobado el 13-dic, T11).
 - `byTime = true` solo en un tic con la página visible, y si desde la lectura anterior no cambiaron ni la vista ni el ajuste. Una vista nueva (marcar, desmarcar, añadir o quitar una serie), un control o la vuelta a primer plano leen con `byTime = false`. Al montar, `prev = null`.
 
 ### 6.3 Tonos y anuncios: `restSignal` (paso 2, aprobado)
@@ -186,7 +187,7 @@ export const browserScreenWake: ScreenWake | null;  // null si no existe navigat
 
 **`RestSlot` (`app/pages/session`)** cablea `useRestTimer`, `useSessionStore`, `restSound.play`, `useScreenWakeWhile`, la región de estado y el foco. Es lo único que se redibuja cada segundo (AC-34).
 
-**El pie:** el contenedor fijo deja de ser el `<nav aria-label="Ejercicios">` y pasa a un `<div>` con `RestSlot` arriba y el `<nav>` de siempre debajo, para que la tarjeta no quede dentro de la navegación. `RestSlot` siempre está montado y siempre renderiza un `<p role="status" className="visually-hidden">`; la tarjeta solo aparece con descanso.
+**El pie:** el contenedor fijo deja de ser el `<nav aria-label="Ejercicios">` y pasa a un `<div>` con `RestSlot` arriba y el `<nav>` de siempre debajo, para que la tarjeta no quede dentro de la navegación. `RestSlot` siempre está montado y siempre renderiza un `<p role="status" className="visually-hidden">`; la tarjeta solo aparece con descanso. La región se vacía cada vez que empieza un descanso nuevo (otro `setId`): así el anuncio de cada descanso siempre es un cambio y se oye, aunque el anterior dijera lo mismo (por ejemplo, "Ya puedes", luego "Saltar", que no anuncia, y otro "Ya puedes"). Aprobado el 13-dic, T12.
 
 **Altura reservada:** `.screen:has([data-rest])` sube el `padding-bottom` en una cantidad fija (unos 8.5 rem: tarjeta más hueco; el valor exacto se mide en la tarea). Solo CSS (`:has()` desde Safari 15.4). Se descartó medir con `ResizeObserver`: más código para una altura fija.
 
@@ -199,7 +200,7 @@ export const browserScreenWake: ScreenWake | null;  // null si no existe navigat
 
 ### 6.7 Presupuesto del bundle
 
-Dos funciones puras, un componente, tres hooks y dos servicios pequeños; sin dependencias ni archivos de audio. Se mide en la tarea de la página (AC-31). Partida: 177.49 kB gzip de 200 kB.
+Dos funciones puras, un componente, tres hooks y dos servicios pequeños; sin dependencias ni archivos de audio. Se mide en la tarea de la página (AC-31). Partida: 177.49 kB gzip de 200 kB. **Medido en T13 (13-dic):** 179.64 kB gzip con los puntos de control A, B y C; +2.15 kB respecto de la partida y 20.36 kB de margen.
 
 ## 7. Estrategia de pruebas
 
