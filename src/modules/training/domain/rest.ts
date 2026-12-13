@@ -81,3 +81,28 @@ function referenceOf({ workout, sets }: WorkoutState): Completed | undefined {
   tied.sort((a, b) => b.order - a.order || b.set.setNumber - a.set.setNumber);
   return tied[0]?.set;
 }
+
+/** RN-TRN-35: what to play and announce after a new reading. */
+export interface RestSignal {
+  tones: 0 | 1 | 2;
+  announce: 'ready' | 'ended' | null;
+}
+
+const NOTHING: RestSignal = { tones: 0, announce: null };
+
+// RN-TRN-35 (plan §6.3): tones only when the phase changed with time (byTime) and the app stayed in
+// the foreground; a change to ready by a control or on coming back is announced without a tone.
+// Anything else, including another setId, prev = null and an end without byTime, is silent.
+export function restSignal(
+  prev: RestState | null,
+  next: RestState | null,
+  byTime: boolean,
+): RestSignal {
+  if (!prev) return NOTHING;
+  if (!next) return byTime ? { tones: 2, announce: 'ended' } : NOTHING;
+  if (next.setId !== prev.setId) return NOTHING;
+  if (prev.phase === 'resting' && next.phase === 'ready') {
+    return byTime ? { tones: 1, announce: 'ready' } : { tones: 0, announce: 'ready' };
+  }
+  return NOTHING;
+}
