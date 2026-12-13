@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ID } from '@/shared/kernel';
-import { formatDoneSet, formatRange, formatSetCount, formatTarget, type SetLog } from '..';
+import {
+  formatDoneSet,
+  formatRange,
+  formatRestRange,
+  formatRestTime,
+  formatSetCount,
+  formatTarget,
+  type SetLog,
+} from '..';
 
 // Texts of the session (docs/modules/training.md §4, v1.18; spec 004 plan §6.6, T3).
 
@@ -73,5 +81,29 @@ describe('formatDoneSet (spec 006)', () => {
 
   it('RIR 0 se muestra (no se confunde con "sin RIR")', () => {
     expect(formatDoneSet(set({ rir: 0 }), 'weight')).toBe('100 × 10 · RIR 0');
+  });
+});
+
+// Texts of the rest card (RN-TRN-33, spec 009 T5): m:ss, and the range with an en dash (U+2013).
+
+describe('formatRestTime (RN-TRN-33)', () => {
+  it.each([
+    [120, '2:00'],
+    [36, '0:36'],
+    [65, '1:05'],
+    [0, '0:00'],
+    [600, '10:00'],
+  ])('RN-TRN-33: %i s → "%s"', (seconds, text) => {
+    expect(formatRestTime(seconds)).toBe(text);
+  });
+});
+
+describe('formatRestRange (RN-TRN-33)', () => {
+  it('RN-TRN-33: AC-1, [120, 180] → "2:00–3:00" con guion U+2013', () => {
+    expect(formatRestRange([120, 180])).toBe('2:00\u20133:00');
+  });
+
+  it('RN-TRN-33: AC-3, [60, 90] → "1:00–1:30"', () => {
+    expect(formatRestRange([60, 90])).toBe('1:00\u20131:30');
   });
 });

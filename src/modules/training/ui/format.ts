@@ -45,3 +45,16 @@ export function formatDoneSet(set: SetLog, metric: ExerciseFacts['metric']): str
 export function formatSetCount(n: number): string {
   return `${String(n)} ${n === 1 ? 'serie' : 'series'}`;
 }
+
+// Texts of the rest card (RN-TRN-33, spec 009 plan §6.6).
+
+/** Whole seconds as m:ss: 120 → "2:00", 36 → "0:36". */
+export function formatRestTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** [120, 180] → "2:00–3:00", with an en dash (U+2013). */
+export function formatRestRange([min, max]: [number, number]): string {
+  return `${formatRestTime(min)}–${formatRestTime(max)}`;
+}
