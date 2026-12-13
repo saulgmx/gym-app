@@ -110,7 +110,7 @@ function ExerciseScreen({
   expanded: boolean;
   onToggleDetails: () => void;
 }) {
-  const { training, clock } = useApp();
+  const { training, clock, restSound } = useApp();
   const navigate = useNavigate();
   // The exit sheet and the text it shows, computed when it opens (spec 004 §6.3).
   const [exitSummary, setExitSummary] = useState<string | null>(null);
@@ -151,7 +151,14 @@ function ExerciseScreen({
   }
 
   return (
-    <div className={styles.screen}>
+    // Spec 009 plan §6.4: iOS starts audio only inside a tap, so every tap in the session creates
+    // or resumes the rest tone's AudioContext, the one that marks a set included.
+    <div
+      className={styles.screen}
+      onClickCapture={() => {
+        restSound.unlock();
+      }}
+    >
       <SessionHeader
         view={view}
         index={index}

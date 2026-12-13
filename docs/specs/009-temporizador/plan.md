@@ -187,7 +187,7 @@ export const browserScreenWake: ScreenWake | null;  // null si no existe navigat
 
 **`RestSlot` (`app/pages/session`)** cablea `useRestTimer`, `useSessionStore`, `restSound.play`, `useScreenWakeWhile`, la región de estado y el foco. Es lo único que se redibuja cada segundo (AC-34).
 
-**El pie:** el contenedor fijo deja de ser el `<nav aria-label="Ejercicios">` y pasa a un `<div>` con `RestSlot` arriba y el `<nav>` de siempre debajo, para que la tarjeta no quede dentro de la navegación. `RestSlot` siempre está montado y siempre renderiza un `<p role="status" className="visually-hidden">`; la tarjeta solo aparece con descanso.
+**El pie:** el contenedor fijo deja de ser el `<nav aria-label="Ejercicios">` y pasa a un `<div>` con `RestSlot` arriba y el `<nav>` de siempre debajo, para que la tarjeta no quede dentro de la navegación. `RestSlot` siempre está montado y siempre renderiza un `<p role="status" className="visually-hidden">`; la tarjeta solo aparece con descanso. La región se vacía cada vez que empieza un descanso nuevo (otro `setId`): así el anuncio de cada descanso siempre es un cambio y se oye, aunque el anterior dijera lo mismo (por ejemplo, "Ya puedes", luego "Saltar", que no anuncia, y otro "Ya puedes"). Aprobado el 13-dic, T12.
 
 **Altura reservada:** `.screen:has([data-rest])` sube el `padding-bottom` en una cantidad fija (unos 8.5 rem: tarjeta más hueco; el valor exacto se mide en la tarea). Solo CSS (`:has()` desde Safari 15.4). Se descartó medir con `ResizeObserver`: más código para una altura fija.
 

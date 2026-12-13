@@ -4,3 +4,9 @@
   gap: 1rem;
   padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
 }
+
+/* Spec 009 plan §6.6: while the rest card is in the footer, the page reserves its height, so the
+   last row of the table is not covered. A fixed amount: the card does not change size. */
+.screen:has([data-rest]) {
+  padding-bottom: calc(16.25rem + env(safe-area-inset-bottom));
+}
