@@ -5,6 +5,7 @@ import { createPlan } from '@/modules/plan';
 import { createProgression } from '@/modules/progression';
 import { createTraining, type SuggestionProvider } from '@/modules/training';
 import { createUuidV7Generator, type Clock } from '@/shared/kernel';
+import { createRestSound } from './rest-sound';
 
 // No suggestions until progression arrives (phase 4); training then prefills nothing (plan §6.10).
 const nullSuggestions: SuggestionProvider = { getPrefill: () => Promise.resolve(null) };
@@ -50,6 +51,8 @@ export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: un
     progression: createProgression(),
     health,
     data,
+    // Spec 009: the rest tone; its AudioContext waits for the first tap (plan §6.4).
+    restSound: createRestSound(),
   };
 }
 

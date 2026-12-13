@@ -33,6 +33,7 @@ export function bootstrap(rootElement: HTMLElement, { storage }: BootstrapOption
     health: app.health,
     data: app.data,
     clock: systemClock,
+    restSound: app.restSound,
     ready: app.ready,
   };
 
