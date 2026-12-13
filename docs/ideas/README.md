@@ -6,3 +6,4 @@ Trabajo acordado o pospuesto que todavía no tiene spec. Cuando una idea se vuel
 |---|---|---|
 | Migrar a Node 26 | Pospuesta por el dueño del producto (20-nov-2026) | [`node-26.md`](node-26.md) |
 | Migrar el hosting de Vercel a AWS | Planeada, sin fecha | [`hosting-aws.md`](hosting-aws.md) |
+| Campos de `SetTable` de menos de 44 px a 320 px | Fallo sin arreglar (13-dic-2026) | [`set-table-320.md`](set-table-320.md) |
