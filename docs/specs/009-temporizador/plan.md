@@ -98,6 +98,7 @@ sequenceDiagram
 - Desempate de RN-TRN-32: mismo `completedAt` → mayor `order` del ítem de la serie y luego mayor `setNumber`.
 - "Sin serie pendiente" mira todas las series del workout (planificadas y extra), no solo las del ejercicio de referencia.
 - Una serie de referencia cuyo ejercicio no está en la vista es un dato roto: `restTimer` lanza y lo maneja el límite de errores de la sesión (spec §6.4, RN-TRN-17).
+- Datos rotos o tolerados (12-dic, al empezar T1; contrato decisión 40): una serie hecha sin `completedAt` no es referencia ni pendiente; una serie hecha sin ítem lanza solo si compite por la referencia; `restTimer` solo lee `exercises` si hay serie de referencia.
 - Se descartó exponer `minAt` y `maxAt` en `RestState`: nadie fuera del dominio los necesita (P-7).
 
 ### 6.2 Store y tic (paso 2, aprobado)
