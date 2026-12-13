@@ -200,7 +200,7 @@ export const browserScreenWake: ScreenWake | null;  // null si no existe navigat
 
 ### 6.7 Presupuesto del bundle
 
-Dos funciones puras, un componente, tres hooks y dos servicios pequeños; sin dependencias ni archivos de audio. Se mide en la tarea de la página (AC-31). Partida: 177.49 kB gzip de 200 kB.
+Dos funciones puras, un componente, tres hooks y dos servicios pequeños; sin dependencias ni archivos de audio. Se mide en la tarea de la página (AC-31). Partida: 177.49 kB gzip de 200 kB. **Medido en T13 (13-dic):** 179.64 kB gzip con los puntos de control A, B y C; +2.15 kB respecto de la partida y 20.36 kB de margen.
 
 ## 7. Estrategia de pruebas
 
