@@ -9,6 +9,7 @@ import { AppContext, type AppServices } from '../context';
 import { openDatabase } from '../db';
 import type { RestSound } from '../rest-sound';
 import { routes } from '../router';
+import type { ScreenWake } from '../wake-lock';
 import planSeed from '../seed/plan-seed.json';
 
 // Test services with the real plan module and seed over IndexedDB in memory (spec 001 plan
@@ -39,12 +40,63 @@ export function fakeRestSound(): FakeRestSound {
   return sound;
 }
 
+/** A ScreenWake that counts requests and releases (spec 009 plan §6.5). `grant: 'manual'` keeps
+ *  each request pending until grantPending(), to test the race with the cleanup. */
+export interface FakeScreenWake extends ScreenWake {
+  requests: number;
+  releases: number;
+  /** Granted and not released yet. */
+  held: () => number;
+  grantPending: () => void;
+}
+
+export function fakeScreenWake({
+  grant = 'now',
+}: { grant?: 'now' | 'manual' | 'reject' } = {}): FakeScreenWake {
+  let granted = 0;
+  const pending: (() => void)[] = [];
+  const wake: FakeScreenWake = {
+    requests: 0,
+    releases: 0,
+    held: () => granted - wake.releases,
+    grantPending: () => {
+      for (const resolve of pending.splice(0)) resolve();
+    },
+    request() {
+      wake.requests++;
+      if (grant === 'reject') return Promise.reject(new DOMException('denied', 'NotAllowedError'));
+      const lock = {
+        release: () => {
+          wake.releases++;
+          return Promise.resolve();
+        },
+      };
+      return new Promise((resolve) => {
+        const give = () => {
+          granted++;
+          resolve(lock);
+        };
+        if (grant === 'now') give();
+        else pending.push(give);
+      });
+    },
+  };
+  return wake;
+}
+
 export function createTestServices({
   clock = SEEDED_ON,
   seedClock = SEEDED_ON,
   seed = planSeed,
   restSound = fakeRestSound(),
-}: { clock?: Clock; seedClock?: Clock; seed?: unknown; restSound?: RestSound } = {}): AppServices {
+  screenWake = fakeScreenWake(),
+}: {
+  clock?: Clock;
+  seedClock?: Clock;
+  seed?: unknown;
+  restSound?: RestSound;
+  screenWake?: ScreenWake | null;
+} = {}): AppServices {
   const db = openDatabase({ name: crypto.randomUUID() });
   opened.push(db);
   const app = compose({ db, clock: seedClock, seed });
@@ -55,6 +107,7 @@ export function createTestServices({
     data: app.data,
     clock,
     restSound,
+    screenWake,
     ready: app.ready,
   };
 }

@@ -100,6 +100,10 @@ describe('compose', () => {
     }
   });
 
+  it('AC-38: sin navigator.wakeLock (jsdom), screenWake es null', () => {
+    expect(start(planSeed).screenWake).toBeNull();
+  });
+
   it('ready resuelve con el seed real y el plan queda cargado', async () => {
     const app = start(planSeed);
 

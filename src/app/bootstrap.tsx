@@ -34,6 +34,7 @@ export function bootstrap(rootElement: HTMLElement, { storage }: BootstrapOption
     data: app.data,
     clock: systemClock,
     restSound: app.restSound,
+    screenWake: app.screenWake,
     ready: app.ready,
   };
 
