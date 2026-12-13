@@ -1,0 +1,71 @@
+/* Rest timer card (docs/modules/training.md §4, RestTimer; spec 009 §6.1): two rows, the phase,
+   the time and the range plus the three controls. Compact: app reserves a fixed height for it. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.row1 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.row1Left {
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.time {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.range {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.button {
+  min-height: var(--touch-min);
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.card[data-phase='ready'] {
+  border-color: var(--accent);
+}
+
+.card[data-phase='ready'] .title {
+  color: var(--accent);
+}
