@@ -42,6 +42,7 @@ export function createTraining(deps: {
 }
 
 export { workoutProgress } from './application/progress';
+export { restTimer } from './application/rest';
 export { historyDetail } from './domain/history';
 export { workoutSummary } from './domain/summary';
 export { trainingStores } from './infrastructure/schema';
@@ -67,6 +68,7 @@ export type {
   WorkoutView,
 } from './application/ports';
 export type { WorkoutProgress } from './domain/progress';
+export type { RestAdjustment, RestState } from './domain/rest';
 export type { HistoryItem } from './domain/history';
 export type { WorkoutSummary } from './domain/summary';
 export type {
