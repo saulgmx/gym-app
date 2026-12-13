@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ID, Instant, LocalDate } from '@/shared/kernel';
-import { restTimer, type RestAdjustment, type RestState, type WorkoutView } from '..';
+import {
+  restSignal,
+  restTimer,
+  type RestAdjustment,
+  type RestSignal,
+  type RestState,
+  type WorkoutView,
+} from '..';
 import type { Exercise } from '../application/ports';
 import { restOf } from '../domain/rest';
 import type { SetLog, WorkoutItem, WorkoutState, WorkoutStatus } from '../domain/types';
@@ -520,5 +527,80 @@ describe('restTimer: el rango sale de la vista (RN-TRN-32)', () => {
   it('RN-TRN-32 (c): con el workout cerrado devuelve null sin leer exercises', () => {
     const state = session(HACK_1, { status: 'completed' });
     expect(restTimer(viewOf(state, []), at('18:10:00'), null)).toBeNull();
+  });
+});
+
+// restSignal(prev, next, byTime): tones and announcements from two readings (RN-TRN-35, plan §6.3).
+// byTime = the phase changed with the passing of time, with the app in the foreground since the
+// previous reading; a control, a new view, loading or coming back to the foreground read without it.
+
+const resting = (setId = 'hack-1', remaining = 10) => rest(setId, 'resting', remaining, [120, 180]);
+const ready = (setId = 'hack-1', remaining = 50) => rest(setId, 'ready', remaining, [120, 180]);
+const signal = (tones: RestSignal['tones'], announce: RestSignal['announce']): RestSignal => ({
+  tones,
+  announce,
+});
+const NOTHING = signal(0, null);
+
+describe('restSignal: tonos y anuncios (RN-TRN-35)', () => {
+  it('RN-TRN-35: AC-12, pasar de "Descanso" a "Ya puedes" con el tiempo da 1 tono y anuncia ready', () => {
+    expect(restSignal(resting('hack-1', 1), ready('hack-1', 60), true)).toEqual(signal(1, 'ready'));
+  });
+
+  it('RN-TRN-35: AC-14, llegar al máximo con el tiempo da 2 tonos y anuncia ended', () => {
+    expect(restSignal(ready('hack-1', 1), null, true)).toEqual(signal(2, 'ended'));
+  });
+
+  it('RN-TRN-35: con min = max, terminar desde "Descanso" con el tiempo da 2 tonos y anuncia ended', () => {
+    const plancha = rest('plancha-1', 'resting', 1, [90, 90]);
+    expect(restSignal(plancha, null, true)).toEqual(signal(2, 'ended'));
+  });
+
+  it('RN-TRN-35: AC-19, pasar a "Ya puedes" por un control anuncia ready sin tono', () => {
+    expect(restSignal(resting('hack-1', 10), ready('hack-1', 55), false)).toEqual(
+      signal(0, 'ready'),
+    );
+  });
+
+  it('RN-TRN-35: AC-26, volver de segundo plano ya en "Ya puedes" anuncia ready sin tono', () => {
+    expect(restSignal(resting('hack-1', 90), ready('hack-1', 40), false)).toEqual(
+      signal(0, 'ready'),
+    );
+  });
+
+  it.each<[string, RestState | null, RestState | null, boolean]>([
+    ['AC-22, "Saltar" en "Descanso"', resting(), null, false],
+    ['AC-22, "Saltar" en "Ya puedes"', ready(), null, false],
+    ['AC-20, "−15 s" que termina el descanso', ready('hack-1', 10), null, false],
+    ['AC-27, volver de segundo plano después del máximo', resting('hack-1', 90), null, false],
+    ['un dato que cambió (se desmarcó la referencia)', resting(), null, false],
+    ['AC-21, "+15 s" que vuelve de "Ya puedes" a "Descanso"', ready(), resting(), false],
+    ['"Ya puedes" a "Descanso" con el tiempo', ready(), resting(), true],
+    ['al montar (prev = null) en "Descanso"', null, resting('hack-1', 120), false],
+    ['al montar (prev = null) en "Ya puedes"', null, ready(), false],
+    ['prev = null con el tiempo', null, ready(), true],
+    [
+      'AC-5, otra serie marcada (setId distinto) en "Descanso"',
+      ready('hack-1'),
+      resting('patada-1', 60),
+      false,
+    ],
+    [
+      'un setId distinto que llega en "Ya puedes" con el tiempo',
+      resting('hack-1'),
+      ready('patada-1'),
+      true,
+    ],
+    [
+      'un setId distinto que llega en "Ya puedes" por un control',
+      resting('hack-1'),
+      ready('patada-1'),
+      false,
+    ],
+    ['sin cambio de fase en "Descanso"', resting('hack-1', 10), resting('hack-1', 9), true],
+    ['sin cambio de fase en "Ya puedes"', ready('hack-1', 10), ready('hack-1', 9), true],
+    ['sin descanso antes ni después', null, null, true],
+  ])('RN-TRN-35: %s no suena ni anuncia', (_, prev, next, byTime) => {
+    expect(restSignal(prev, next, byTime)).toEqual(NOTHING);
   });
 });
