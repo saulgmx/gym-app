@@ -7,13 +7,14 @@
 - **Versión:** `v0.2.0` (specs 000 a 009), publicada el 13-dic-2026 con el PR #104. El tag apunta a `9fb5ed2`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
 - **Producción** (https://gym.saulgmx.com) sirve `v0.2.0`, el primer despliegue desde la rama `production` (ADR-0017). Se verificó en el iPhone: aviso de versión nueva, datos intactos y temporizador funcionando. **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
 - **ADR-0014** sigue en `Propuesto`: ya tiene las tres calibraciones (dominio, `application` y UI) y pasa a `Aceptado` después de la spec 012. En la 010, T15 y T19 (UI, `qwen3.8-27b-splash`) pasaron en el intento 1/3 sin ediciones del revisor; la evidencia está en el ADR.
-- **Spec 010 (progresión):** puntos de control A (dominio, PR #107), B (sugerencias y prellenado, PR #108) y C (banner y "Hoy subes", T14 a T20, PR #109) hechos. C deja `SuggestionBanner` en la tarjeta del ejercicio (en los dos modos), `TodayRises` en "Tu sesión de hoy" y `formatRiseValue`. **ADR-0020** sigue en `Propuesto`; pasa a `Aceptado` en T23.
+- **Spec 010 (progresión):** puntos de control A (dominio, PR #107), B (sugerencias y prellenado, PR #108) y C (banner y "Hoy subes", T14 a T20, PR #109) hechos. Punto D en curso en la rama `feat/spec-010-e2e-close`, PR #110 en borrador: T21 (E2E y axe) hecha. C deja `SuggestionBanner` en la tarjeta del ejercicio (en los dos modos), `TodayRises` en "Tu sesión de hoy" y `formatRiseValue`. **ADR-0020** sigue en `Propuesto`; pasa a `Aceptado` en T23.
 
 ## Siguiente tarea
 
-**Spec 010, T21** (punto de control D, rama nueva desde `main` cuando se fusione el PR del punto C): E2E `tests/e2e/progression.spec.ts` y las dos pruebas de axe en `a11y.spec.ts`, según [`specs/010-progresion/tasks.md`](specs/010-progresion/tasks.md). Después T22 (tú, en el iPhone) y T23 (cierre).
+**Spec 010, T22** (tú, en el iPhone, en desarrollo), en dos días: la sugerencia sale del historial y solo se cierra una sesión por día (RN-TRN-27). Después T23 (cierre) en la misma rama, según [`specs/010-progresion/tasks.md`](specs/010-progresion/tasks.md).
 
-- **Para T21:** `tests/e2e/helpers.ts` ya tiene `openTodayOn`, `startSession`, `doSet` (40 kg × 10, RIR 3) y `painLevel`. La revisión visual de C usó justo ese camino: cerrar el lunes 16 Press de banca (ejercicio 2) con `doSet` en sus 2 series y abrir el viernes 20 da "Sube a 42.5 kg." en el banner y "42.5 kg" en "Hoy subes". La tarea pide 3 × 10 con 60 kg y RIR 1: en la semana 1 Press de banca tiene 2 series, así que hace falta otra fecha o ajustar los datos al escribir la prueba. La sugerencia carga después de la página: esperar el `[data-kind]` antes de medir o capturar.
+- **Día 1 (13-dic):** desde "Otra sesión de esta semana", una sesión que se repita en tu siguiente día de pesas; un solo ejercicio (por ejemplo, Press de banca) con todas las series al tope del rango y RIR 1-2; "Terminar y guardar lo hecho" con dolor 0. El banner de "Primera vez" ya se ve en cualquier ejercicio sin historial.
+- **Día 2:** "Hoy subes" en "Hoy"; al empezar, el peso prellenado y el banner en la tarjeta compacta y en la completa; lo mismo en modo avión.
 - **Para revisar en T22 con el uso real:**
   - La flecha del banner (plan §6.3).
   - El caso (o) del contrato (decisión 11): Dominadas en 0 sin llegar al mínimo dos veces dice "Sigue sin asistencia…" en vez de proponer asistencia; en Puente de glúteo los textos en 0 dicen "sin asistencia".
@@ -29,4 +30,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos a seguir con la spec 010 (progresión), punto de control D. Lee primero docs/README.md, docs/constitution.md y docs/handoff.md, y luego docs/specs/010-progresion/ (spec, plan y tareas) y docs/modules/progression.md. Guíame paso a paso, una tarea a la vez, empezando por T21."
+"Vamos a seguir con la spec 010 (progresión), punto de control D, rama feat/spec-010-e2e-close (PR #110). Lee primero docs/README.md, docs/constitution.md y docs/handoff.md, y luego docs/specs/010-progresion/ (spec, plan y tareas) y docs/modules/progression.md. T21 está hecha; estoy en T22 (día 2 en el iPhone). Guíame paso a paso, una tarea a la vez."
