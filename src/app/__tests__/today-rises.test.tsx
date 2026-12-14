@@ -88,7 +88,7 @@ describe('"Hoy subes" (AC-21, AC-22, AC-24)', () => {
     await rows();
 
     const heading = within(card).getByRole('heading', { level: 3, name: 'Hoy subes' });
-    const chips = within(card).getByText('RIR 3-4');
+    const chips = within(card).getByText('RIR 2-3');
     const cta = within(card).getByRole('button', { name: 'Empezar sesión' });
     expect(chips.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(heading.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -144,11 +144,14 @@ describe('"Hoy subes" se oculta (AC-23)', () => {
     await closeDay(env, LAST, { [BENCH]: BENCH_TOP });
     await start(env, TODAY);
 
+    const query = vi.spyOn(env.services.progression, 'getSuggestions');
     await openToday(env);
     await screen.findByRole('region', { name: 'Sesión en curso' });
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(risesHeading()).not.toBeInTheDocument();
+    // Plan §6.4: useSuggestions gets [] and does not query.
+    expect(query).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -158,11 +161,14 @@ describe('"Hoy subes" se oculta (AC-23)', () => {
     const env = await atNight(day);
     await closeDay(env, LAST, { [BENCH]: BENCH_TOP });
 
+    const query = vi.spyOn(env.services.progression, 'getSuggestions');
     const card = await openToday(env);
     await within(card).findByRole('heading', { level: 2 });
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(risesHeading()).not.toBeInTheDocument();
+    // Plan §6.4: useSuggestions gets [] and does not query.
+    expect(query).not.toHaveBeenCalled();
   });
 
   it('AC-23: con la sesión de hoy ya hecha', async () => {
@@ -170,11 +176,14 @@ describe('"Hoy subes" se oculta (AC-23)', () => {
     await closeDay(env, LAST, { [BENCH]: BENCH_TOP });
     await closeDay(env, TODAY, { [BENCH]: three([62.5, 10, 1]) });
 
+    const query = vi.spyOn(env.services.progression, 'getSuggestions');
     const card = await openToday(env);
     await within(card).findByRole('link', { name: 'Ver detalle' });
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(risesHeading()).not.toBeInTheDocument();
+    // Plan §6.4: useSuggestions gets [] and does not query.
+    expect(query).not.toHaveBeenCalled();
   });
 
   it('AC-23: con otra sesión cerrada hoy (RN-TRN-27)', async () => {
@@ -182,10 +191,13 @@ describe('"Hoy subes" se oculta (AC-23)', () => {
     await closeDay(env, LAST, { [BENCH]: BENCH_TOP });
     await closeSession(env, { on: TODAY, plannedFor: '2026-12-02' }); // Full body B
 
+    const query = vi.spyOn(env.services.progression, 'getSuggestions');
     const card = await openToday(env);
     await within(card).findByText(/^Ya entrenaste hoy/);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(risesHeading()).not.toBeInTheDocument();
+    // Plan §6.4: useSuggestions gets [] and does not query.
+    expect(query).not.toHaveBeenCalled();
   });
 });

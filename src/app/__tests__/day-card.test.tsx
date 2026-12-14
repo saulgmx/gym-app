@@ -166,3 +166,45 @@ describe('DayCard de un día hecho (spec 006 AC-33)', () => {
     );
   });
 });
+
+// Spec 010 §6.3 (plan §6.4): "Hoy subes" only next to "Empezar sesión".
+describe('DayCard con "Hoy subes"', () => {
+  const rises = [{ name: 'Prensa de piernas', value: '105 kg' }];
+  const heading = () => screen.queryByRole('heading', { level: 3, name: 'Hoy subes' });
+
+  it('AC-21: entre los chips y "Empezar sesión"', () => {
+    renderCard(deloadDay, { rises });
+
+    const box = heading();
+    if (!box) throw new Error('no "Hoy subes"');
+    const button = screen.getByRole('button', { name: 'Empezar sesión' });
+    expect(box.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('AC-23: no aparece con otra sesión cerrada hoy', () => {
+    renderCard(deloadDay, {
+      rises,
+      trained: { name: 'Full body A', plannedFor: '2026-11-20' as LocalDate },
+    });
+
+    expect(heading()).not.toBeInTheDocument();
+  });
+
+  it('AC-23: no aparece con el día hecho', () => {
+    renderCard(deloadDay, {
+      rises,
+      done: { workoutId: id('w'), view: null, now: '2026-11-16T20:00:00-06:00' as Instant },
+    });
+
+    expect(heading()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['cardio', { kind: 'cardio', position, note: 'Caminar 30 min' }],
+    ['descanso', { kind: 'rest', position }],
+  ] as [string, TodayPlan][])('AC-23: no aparece en un día de %s', (_kind, today) => {
+    renderCard(today, { rises });
+
+    expect(heading()).not.toBeInTheDocument();
+  });
+});

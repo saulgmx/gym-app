@@ -1,15 +1,19 @@
 import { Suspense, use } from 'react';
 import { useTodayPlan, useWeekPlan } from '@/modules/plan';
 import { PainNotice, usePainSummary } from '@/modules/health';
+import { useSuggestions, type Suggestion } from '@/modules/progression';
 import { useActiveWorkoutView, useCompletedWorkouts, useWorkoutView } from '@/modules/training';
+import type { PlannedItem } from '@/modules/plan';
 import { addDays, startOfIsoWeek, type ID } from '@/shared/kernel';
 import { useApp } from '../context';
 import { useToday } from '../hooks/useToday';
 import { ActiveSessionCard } from './today/ActiveSessionCard';
 import { DayCard } from './today/DayCard';
 import { ExerciseDetails } from './today/ExerciseDetails';
+import { formatRiseValue } from './today/format';
 import { OtherDays } from './today/OtherDays';
 import { TodayHeader } from './today/TodayHeader';
+import type { Rise } from './today/TodayRises';
 import { WeekSection } from './today/WeekSection';
 
 // "Hoy" (spec 003 §6, plan §6.6). The container: it runs the queries and picks the state; the
@@ -29,7 +33,7 @@ export function TodayPage() {
 }
 
 function TodayContent() {
-  const { plan, training, health, clock, ready } = useApp();
+  const { plan, training, health, progression, clock, ready } = useApp();
   use(ready);
   const date = useToday(clock);
   const weekStart = startOfIsoWeek(date);
@@ -44,6 +48,17 @@ function TodayContent() {
   const doneToday = completed?.find((w) => w.plannedFor === date);
   // Queried here, with an empty id when there is none, so the done card never shows half-loaded.
   const doneView = useWorkoutView(training, (doneToday?.id ?? '') as ID);
+  // Spec 010 §6.3 ("Hoy subes"): only next to "Empezar sesión", so only for a workout day with no
+  // session in progress, not done and with no other session closed today (plan §6.4). Hooks cannot
+  // be called conditionally, so otherwise it asks for [] and gets an empty Map without querying.
+  // The main exercise of each item, the one startWorkout puts there (spec 010 decision 7).
+  const pendingWorkout =
+    today?.kind === 'workout' &&
+    active === null &&
+    completed !== undefined &&
+    !completed.some((w) => w.plannedFor === date || w.date === date);
+  const riseIds = pendingWorkout ? today.plannedItems.map((item) => item.exercise.id) : [];
+  const suggestions = useSuggestions(progression, riseIds);
   if (!today || !week || active === undefined || !completed || !pain || doneView === undefined) {
     return null;
   }
@@ -90,6 +105,9 @@ function TodayContent() {
                 ? { name: closedToday.name, plannedFor: closedToday.plannedFor }
                 : null
             }
+            rises={
+              today.kind === 'workout' && suggestions ? rises(today.plannedItems, suggestions) : []
+            }
           />
           {today.kind === 'workout' && !isDone && <ExerciseDetails items={today.plannedItems} />}
         </>
@@ -100,4 +118,15 @@ function TodayContent() {
       )}
     </>
   );
+}
+
+/** The rows of "Hoy subes": items whose suggestion goes up (increase or add_rep, spec 010 decision
+ *  6), in template order. An item without a suggestion has no row (plan §6.4). */
+function rises(items: PlannedItem[], suggestions: Map<ID, Suggestion>): Rise[] {
+  return items.flatMap(({ exercise }) => {
+    const suggestion = suggestions.get(exercise.id);
+    if (suggestion?.kind !== 'increase' && suggestion?.kind !== 'add_rep') return [];
+    const value = formatRiseValue(suggestion, exercise);
+    return value === null ? [] : [{ name: exercise.name, value }];
+  });
 }
