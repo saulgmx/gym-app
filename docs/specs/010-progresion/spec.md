@@ -1,7 +1,7 @@
 # Spec: Progresión de carga
 
-**ID:** 010 · **Estado:** Aprobada (13-dic-2026) · **Fecha:** 13-dic-2026
-**Requerimientos cubiertos:** RF-12 (prellenado con la sugerencia), RF-30, RNF-01, RNF-05, RNF-09 · **Fase:** 4 (spec §13), segunda de seis specs (009 a 014)
+**ID:** 010 · **Estado:** Aprobada (13-dic-2026; enmendada el mismo día al planear, decisión 12) · **Fecha:** 13-dic-2026
+**Requerimientos cubiertos:** RF-12 (prellenado con la sugerencia), RF-30, RNF-01, RNF-05 · **Fase:** 4 (spec §13), segunda de seis specs (009 a 014)
 **Fuente de diseño:** [`docs/design-sesion-activa.md`](../../design-sesion-activa.md), tablero "Sesión activa A3" (`SesionA3.dc.html`): el recuadro de sugerencia marcado "Fase 4". [`docs/design-hoy.md`](../../design-hoy.md), tablero "Hoy D" con `fases` = "Con fases 3 y 4": el recuadro "Hoy subes". Esta spec no construye "Última vez" (decisión 4)
 **ADRs aplicados:** 0001, 0003, 0005, 0006, 0009, 0010, 0013, 0015; 0014 (propuesto) en `tasks.md`: el dominio de `progression` no se delega
 
@@ -15,8 +15,7 @@ La fase 4 (v1.0) se reparte en 009 (temporizador, hecha), 010 (progresión), 011
 
 - **Incluye:**
   - **Dominio de `progression`** (pruebas primero, sin excepciones, P-5): la función pura `suggest` con las reglas RN-PRG-00 a 07 y 10 a 14 del [contrato](../../modules/progression.md), en su orden de precedencia. RN-PRG-02 (deload) entra en el dominio con su prueba, pero en esta spec la entrada `deload` siempre es `false` (decisión 1).
-  - **Tabla `suggestions`** (caché derivada, una fila por ejercicio): la base pasa de v3 a v4, con migración y prueba de ida y vuelta (P-2).
-  - **Recalcular** las sugerencias al cerrar una sesión, al registrar el dolor y al cambiar el plan (eventos del contrato §5), y `rebuild()` para reconstruirlas desde cero (después de migrar y de restaurar un respaldo).
+  - **Cálculo al leer** (decisión 12): `getSuggestion` y `getSuggestions` leen el historial del ejercicio (`training`) y el dolor (`health`) y llaman a `suggest` cada vez. No se guarda nada, así que la sugerencia siempre refleja lo que hay en la base, también después de cerrar una sesión o de restaurar un respaldo.
   - **Prellenado del peso** (RF-12): `progression` implementa el puerto `SuggestionProvider` de `training`, y `app/compose.ts` lo conecta en lugar del proveedor nulo. El prellenado defensivo de `training` (RN-TRN-02, 13 y 16) no cambia.
   - **`SuggestionBanner`** en la tarjeta del ejercicio de la sesión activa: el mensaje de la sugerencia del ejercicio elegido.
   - **"Hoy subes"** en la tarjeta "Tu sesión de hoy": los ejercicios de la sesión de hoy con sugerencia de subida y su valor.
@@ -26,7 +25,7 @@ La fase 4 (v1.0) se reparte en 009 (temporizador, hecha), 010 (progresión), 011
   - **Detección del deload** (RN-PRG-20 y 21), `getDeloadStatus`, el aviso en "Hoy" y el deload manual: spec 011.
   - **Tabla `progressionSettings`**, `getSettings`, `updateSettings` y el `dataPort` de `progression`: spec 014. Hasta entonces los incrementos y el paso de asistencia son constantes del dominio (contrato §2, decisión 2).
   - **Volumen semanal** (RN-PRG-30, RF-35): v1.1.
-  - Cambiar el formato del respaldo o del CSV: `suggestions` es derivada y no se exporta (§7).
+  - **Tabla `suggestions`, base v4, eventos y `rebuild()`** (decisión 12): la base sigue en v3, y ni el respaldo ni el CSV cambian.
 
 ## 3. Historias de usuario
 
@@ -70,14 +69,14 @@ Los textos exactos de los mensajes están en §6.2. Los criterios citan el resul
 | AC-15 | `progression` falla al calcular una sugerencia | Empiezo Full body A | La sesión empieza igual, sin peso en ese ejercicio y sin banner (RN-TRN-16) |
 | AC-16 | Un ejercicio `lumbarRisk: 'high'` en un catálogo de prueba | Se calcula su sugerencia | `blocked`, nunca un peso (RN-PRG-00, P-1). Solo prueba de dominio: el seed no tiene ejercicios `high` |
 
-### 4.2 Recalcular
+### 4.2 Siempre al día
 
 | ID | Dado | Cuando | Entonces |
 |---|---|---|---|
 | AC-17 | Una sesión en curso con Press de banca 3 × 10 con 60 kg y RIR 1 | La cierro con dolor 0 y luego empiezo la siguiente Full body A | Press de banca empieza con 62.5 kg |
 | AC-18 | Tengo historial guardado con la versión anterior de la app (base v3) | Abro la versión nueva | Las sugerencias aparecen sin hacer nada: en "Hoy subes" y al empezar la sesión |
 | AC-19 | Tengo sugerencias calculadas | Restauro un respaldo con otro historial (spec 007) | Las sugerencias salen del historial restaurado; ninguna del anterior se queda |
-| AC-20 | Una base v3 con plan, sesiones y dolor | Se migra a v4 | Los datos no cambian y el respaldo exportado después es igual al de antes, salvo `schemaVersion` (P-2, prueba de ida y vuelta) |
+| AC-20 | La versión anterior de la app con datos (base v3) | Abro la versión nueva | La base sigue en v3, sin migración, y el respaldo no cambia de formato (decisión 12) |
 
 ### 4.3 "Hoy subes"
 
@@ -173,8 +172,8 @@ Aprobados con la spec (decisión 9); están en el contrato como RN-PRG-17. `X`, 
 - **Pesos distintos entre series de una misma sesión** (una serie con 60 y otra con 62.5), **series extra** y **series hechas de más o de menos** que las planificadas: se cierran en el plan §7 (RN-PRG-05, 06, 07).
 - **Semana de deload del plan** (semana 15): hasta la spec 011, la sugerencia no sabe del deload y puede decir "Sube". El chip "Descarga" de Hoy ya existe; la 011 lo conecta con RN-PRG-02.
 - **Ejercicio que solo se hace como alternativa** (siempre Jalón en vez de Dominadas): "Hoy subes" mira el principal (decisión 7), así que el Jalón no aparece ahí; en la sesión, al elegirlo, el banner y el prellenado sí son los suyos (RN-TRN-13).
-- **Dos pestañas:** cada una lee la caché de Dexie; la última en recalcular gana, y como el cálculo es determinista dan lo mismo.
-- **Respaldo:** `suggestions` no entra en el respaldo ni en el CSV (es derivada); después de restaurar se reconstruye (AC-19). `DataPort.version` y la versión del CSV no cambian.
+- **Dos pestañas:** cada una calcula de la misma base; como el cálculo es determinista, dan lo mismo.
+- **Respaldo:** no hay nada de `progression` que respaldar en esta spec; después de restaurar, la sugerencia se calcula del historial restaurado (AC-19). `DataPort.version`, `schemaVersion` y la versión del CSV no cambian.
 - **Peso prellenado inválido** (por ejemplo, un decremento que dejaría fuera de RN-TRN-04): el prellenado defensivo de `training` lo ignora (RN-TRN-02). El dominio no debe producirlo (RN-PRG-11: nunca < 0, salvo en asistencia).
 
 ## 8. Decisiones
@@ -182,7 +181,7 @@ Aprobados con la spec (decisión 9); están en el contrato como RN-PRG-17. `X`, 
 Cerradas con el dueño del producto el 13-dic-2026:
 
 1. **Deload en el dominio, no en la API:** `suggest` recibe `deload` y RN-PRG-02 se prueba en esta spec; la API pasa siempre `false` hasta que la 011 conecte `getDeloadStatus`.
-2. **Solo la tabla `suggestions`:** `progressionSettings` y su API quedan para la 014; los valores por defecto son constantes del dominio.
+2. **Sin `progressionSettings`:** la tabla y su API quedan para la 014; los valores por defecto son constantes del dominio. (Esta decisión conservaba la tabla `suggestions`; la decisión 12 la quitó.)
 3. **"Para la próxima sesión" fuera de la 010:** va en otra spec con su diseño; se anota en `ideas/`.
 4. **Sin "Última vez":** la columna "Anterior" y el mensaje del banner cubren RF-12.
 
@@ -196,6 +195,10 @@ Propuestas por Claude y aprobadas con la spec el 13-dic-2026:
 10. **Fuente de RN-PRG-01:** "bandera roja activa" y "nivel de alerta" se leen de la **última entrada de dolor de cualquier sesión** (`PainSummary.latest`), no solo de las sesiones con el ejercicio: una alarma afecta a toda la zona. RN-PRG-04, en cambio, mira la última sesión que incluyó el ejercicio (contrato).
 11. **Prellenado vacío en `blocked` y `first_time`:** sin peso, para no proponer carga cuando no se debe (P-1). La columna "Anterior" sigue mostrando la última serie.
 
+Enmienda al planear (13-dic-2026), aprobada por el dueño del producto:
+
+12. **Calcular al leer, sin caché:** ningún módulo publica eventos todavía (`DomainEvents` está vacío y `compose` no crea el bus). La caché obligaba a publicar `WorkoutCompleted`, `PainRecorded` y `PlanChanged` (tres contratos), a conectar el bus, a migrar a v4, a escribir `rebuild()` y a llamarlo después de migrar y de restaurar, y aun así podía quedar desactualizada. Calcular al leer cuesta unas 3 lecturas de IndexedDB por ejercicio, y `useLiveQuery` sigue solo las tablas que lee. Se quitan la tabla `suggestions`, la base v4, los eventos y `rebuild()`; AC-18 y AC-19 se cumplen sin código propio y AC-20 pasa a comprobar que la base no cambia. Si un día hace falta una caché, se añade con su spec (P-7).
+
 ## 9. Preguntas abiertas
 
 Ninguna.
@@ -204,19 +207,21 @@ Ninguna.
 
 | Documento | Cambio |
 |---|---|
-| `modules/progression.md` | §2 y §4: lo que entra en la 010 y lo que espera a la 011 y la 014 (decisiones 1 y 2). RN-PRG-15 (rango, decisión 8), RN-PRG-16 (prellenado, decisión 11), RN-PRG-17 (textos de §6.2); RN-PRG-01 precisa su fuente (decisión 10); entrada en Decisiones. El plan añade los casos de borde |
+| `modules/progression.md` | §1, §2, §4 y §5: sin `suggestions`, eventos ni `rebuild` (decisión 12); lo que entra en la 010 y lo que espera a la 011 y la 014 (decisiones 1 y 2). RN-PRG-15 (rango, decisión 8), RN-PRG-16 (prellenado, decisión 11), RN-PRG-17 (textos de §6.2); RN-PRG-01 precisa su fuente (decisión 10); entrada en Decisiones. El plan añade los casos de borde |
+| `architecture.md` | §3 (tablas de `progression`), §6.3 (cerrar sesión sin eventos), §6.5 (sin `rebuild` tras importar), §7.2 (quién escucha) y §7.3 (sin caché ni tabla `suggestions`) (decisión 12) |
+| `modules/data.md` | El puerto de `progression` ya no menciona `suggestions` ni `rebuild()` (decisión 12) |
 | `modules/training.md` | Ninguno previsto: el puerto `SuggestionProvider` ya existe. El plan confirma la correspondencia `Suggestion` → `PrefillSuggestion` (`tone`, `reps`) |
 | `design-sesion-activa.md` | §1 y §5: recuadro de sugerencia en la spec 010, en los dos modos (decisión 5); "Última vez" no se construye (decisión 4) |
 | `design-hoy.md` | "Hoy subes": spec 010, con `add_rep` (decisión 6) |
 | `design-cierre.md` | "Para la próxima sesión": pasa a una spec posterior (decisión 3) |
 | `ideas/` | Nueva idea: "Para la próxima sesión" en el Cierre (RF-24) |
-| `specs/README.md` | Fila de la 010: sin "Para la próxima sesión" ni RF-24; estado "En curso" |
+| `specs/README.md` | Fila de la 010: sin "Para la próxima sesión" ni RF-24, sin tabla ni base v4; estado "En curso". Fila de la 013: `bodyMetrics` sube la base a v4, no a v5 |
 | `spec.md` | §7.2, fila "Cierre": "Fase 4: 'Para la próxima sesión'" pasa a "Para la próxima sesión (spec posterior a la 010)" |
 
 ## 11. Checklist de la constitución
 
 - [x] **P-1:** `suggest` nunca devuelve otro ejercicio (AC-27) y devuelve `blocked` para `high` (AC-16); bandera roja o dolor en alerta bloquean la subida (AC-8, AC-9); con dolor se baja hacia abajo (RN-PRG-11) y sin prellenado en `blocked` (decisión 11).
-- [x] **P-2:** base v4 con migración y prueba de ida y vuelta (AC-20); la caché es derivada y se reconstruye (AC-18, AC-19); los formatos de exportación no cambian.
+- [x] **P-2:** no cambia el esquema ni ningún formato de exportación (AC-20); las sugerencias no se guardan, así que no se pierden ni se desactualizan (AC-18, AC-19).
 - [x] **P-3:** sin `[POR DEFINIR]`; las decisiones están en el contrato.
 - [x] **P-4:** `progression` usa las API de `training`, `plan` y `health`; `training` lo ve solo por su puerto; "Hoy subes" vive en `app/pages`.
 - [x] **P-5:** `progression` sin excepciones: cada RN-PRG con su prueba en rojo antes del código.

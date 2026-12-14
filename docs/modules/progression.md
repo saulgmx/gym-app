@@ -4,7 +4,7 @@
 
 ## 1. Responsabilidad
 
-Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload y el volumen semanal por músculo. Todo lo que guarda es **derivado** y reconstruible.
+Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload y el volumen semanal por músculo. Las sugerencias se **calculan al leerlas** desde el historial de `training` y el dolor de `health`; no se guardan (spec 010, decisión 12). Lo único que guardará son sus ajustes (spec 014).
 
 **Pruebas primero** (P-5): cada regla RN-PRG se implementa después de su prueba.
 
@@ -12,7 +12,6 @@ Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload y 
 
 | Tabla | Clave e índices | Contenido |
 |---|---|---|
-| `suggestions` | `exerciseId` | Última sugerencia por ejercicio (caché derivada) |
 | `progressionSettings` | `id` (`'singleton'`) | Incrementos por equipo, deload manual |
 
 ```ts
@@ -24,7 +23,7 @@ interface ProgressionSettings {
 }
 ```
 
-Hasta que Ajustes los haga configurables (RF-50, spec 014), los valores por defecto son constantes del dominio (P-7), como el umbral de dolor en `health`. La spec 010 crea solo `suggestions` (base v4); `progressionSettings` llega con la 014.
+Hasta que Ajustes los haga configurables (RF-50, spec 014), los valores por defecto son constantes del dominio (P-7), como el umbral de dolor en `health`. La tabla `progressionSettings` llega con la 014; hasta entonces `progression` no tiene tablas.
 
 ## 3. Modelo de dominio
 
@@ -74,7 +73,7 @@ function suggest(input: {
 
 ```ts
 export function createProgression(deps: {
-  db: ProgressionDb; clock: Clock; bus: EventBus;
+  db: ProgressionDb; clock: Clock;                                  // db, desde la 014 (progressionSettings)
   training: Pick<TrainingApi, 'getExerciseHistory' | 'getWorkoutExerciseIds' | 'listWorkouts'>;
   plan: Pick<PlanApi, 'getPosition' | 'getExercises' | 'getTodayPlan'>;
   health: Pick<HealthApi, 'getPainSummary' | 'getPainForWorkouts'>;
@@ -88,10 +87,8 @@ interface ProgressionApi {
   setManualDeload(from: LocalDate | null): Promise<Result<void>>;
   getSettings(): Promise<ProgressionSettings>;
   updateSettings(patch: Partial<Omit<ProgressionSettings, 'id'>>): Promise<Result<void>>;
-  rebuild(): Promise<void>;                                          // recalcula todo desde training/health
   suggestionProvider: SuggestionProvider;                            // implementa el puerto de training
   dataPort: DataPort;                                                // solo progressionSettings
-  subscribe(): void;                                                 // registra handlers en el bus
 }
 
 export function useSuggestion(exerciseId: ID): Suggestion | null | undefined;
@@ -101,17 +98,7 @@ export { SuggestionBanner, NextSessionList } from './ui';
 
 ## 5. Eventos
 
-Escucha:
-
-| Evento | Acción |
-|---|---|
-| `training/WorkoutCompleted` | Recalcula las sugerencias de `exerciseIds` |
-| `training/WorkoutDiscarded` | Nada en v1 (las sugerencias se basan en sesiones completadas) |
-| `health/PainRecorded` | Recalcula las sugerencias de los ejercicios de ese workout |
-| `plan/PlanChanged` | Recalcula las sugerencias de las plantillas afectadas |
-| `training/SetLogged` | v1.1: invalida el volumen semanal |
-
-No publica eventos en v1. Todos los handlers son idempotentes (recalculan desde el estado).
+No escucha ni publica eventos (spec 010, decisión 12): las sugerencias se calculan al leerlas, y los hooks se actualizan solos porque `useLiveQuery` sigue las tablas de `training` y `health` que lee la consulta. El volumen semanal (v1.1) decidirá en su spec si necesita `training/SetLogged`.
 
 ## 6. Reglas de negocio
 
@@ -133,7 +120,7 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | RN-PRG-14 | Asistencia y lastre (`equipment: 'bodyweight'` con `metric: 'weight'`: Dominadas, Fondos; peso negativo = asistencia, RN-TRN-04): sin porcentajes. El peso se mueve por una **escalera** de escalones: `assistanceStepKg` (5) por debajo de 0 e `incrementsKg.bodyweight` (2.5) desde 0 hacia arriba (… −10, −5, 0, 2.5, 5 …). Subir (RN-PRG-06) = 1 escalón arriba; bajar por rendimiento (RN-PRG-05) = 1 escalón abajo; por dolor (RN-PRG-04) = 2 escalones abajo. Un peso fuera de la escalera (bandas, −7.5) sube al escalón superior más cercano y baja al inferior. Cruza el 0 sin casos especiales. El mensaje dice la zona: bajar la asistencia, hacerlo sin asistencia, añadir lastre (texto en la spec 010). | spec §6.1.5, plan.md, pregunta 4 |
 | RN-PRG-13 | El mensaje usa el formato de la spec: "Sube a X kg. La última vez hiciste N × M con Y kg, el tope del rango." | spec §6.1.1 |
 | RN-PRG-15 | RN-PRG-05, 06, 07 y 12 se evalúan con el rango de la sesión anterior (`ExerciseSession.repRange`), contra el que se midió el rendimiento, no con el de la plantilla de hoy; los mensajes citan ese rango. | spec 010 decisión 8 |
-| RN-PRG-16 | Prellenado (`suggestionProvider.getPrefill`): el peso es `targetWeightKg`; en `blocked` y `first_time` es `null`, para no proponer carga cuando no se debe (P-1). Sin sugerencia (fallo o caché vacía sin historial que calcular) → `null` y `training` empieza sin peso (RN-TRN-16). | spec 010 decisión 11 |
+| RN-PRG-16 | Prellenado (`suggestionProvider.getPrefill`): el peso es `targetWeightKg`; en `blocked` y `first_time` es `null`, para no proponer carga cuando no se debe (P-1). Sin sugerencia (el cálculo falla) → `null` y `training` empieza sin peso (RN-TRN-16). | spec 010 decisión 11 |
 | RN-PRG-17 | Textos de `message` por tipo y regla, y los de asistencia y lastre por zona (RN-PRG-14): tablas de la [spec 010 §6.2](../specs/010-progresion/spec.md). Viven en `domain/messages.ts`. | spec 010 decisión 9 |
 | RN-PRG-20 | Deload recomendado si: semana de deload del plan, **o** 3 semanas seguidas sin progreso en ningún ejercicio `isPrimary`, **o** dolor > umbral en 2 sesiones seguidas, **o** deload manual. | spec §6.3 |
 | RN-PRG-21 | "Progreso" en una semana = la mejor serie de un ejercicio `isPrimary` supera a la de la semana anterior en peso, o en reps con el mismo peso. Un ejercicio que no se hizo en alguna de las dos semanas no cuenta ni como progreso ni como estancamiento (alternar dominadas y jalón no dispara el deload). | spec §6.3, pregunta 2 |
@@ -154,7 +141,6 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 - RN-PRG-21: un `isPrimary` hecho solo en una de las dos semanas no cuenta como progreso ni como estancamiento.
 - RN-PRG-00: propiedad: para todo ejercicio `high` del catálogo de prueba, `kind === 'blocked'`.
 - RN-PRG-20: cada condición por separado y ninguna.
-- `rebuild()` produce las mismas sugerencias que el cálculo incremental.
 
 ## 8. Trazabilidad
 
@@ -169,6 +155,6 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 3. **Ejercicios por tiempo y por reps:** +5 s o +1 rep por serie hasta el tope y mantener en el tope (RN-PRG-12). Se quita `add_load`: esas métricas no guardan peso.
 4. **Asistencia y lastre:** escalera de pasos fijos, 5 kg de asistencia y 2.5 kg de lastre (RN-PRG-14, `assistanceStepKg`, `incrementsKg.bodyweight` de 1.25 a 2.5). RN-PRG-12 decía que Dominadas y Fondos son `metric: 'reps'`, pero el seed los tiene en `weight` con asistencia negativa desde la spec 002.
 5. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.1); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
-6. **Spec 010 (13-dic-2026):** la spec construye `suggest` con RN-PRG-00 a 07 y 10 a 14, la tabla `suggestions` (base v4), el `suggestionProvider` y los recálculos por evento. RN-PRG-02 entra en el dominio con su prueba, pero la API pasa siempre `deload: false` hasta que la spec 011 conecte `getDeloadStatus` (spec 010, decisión 1). `progressionSettings`, `getSettings`, `updateSettings`, `setManualDeload` y `dataPort` esperan a la 014 y a la 011 (spec 010, decisión 2). Reglas nuevas: RN-PRG-15 (rango de la sesión anterior), RN-PRG-16 (prellenado) y RN-PRG-17 (textos); RN-PRG-01 precisa su fuente. "Para la próxima sesión" (`NextSessionList`) sale de la 010 y pasa a una spec posterior. Los casos de borde de cada regla los añade el plan de la 010.
+6. **Spec 010 (13-dic-2026):** la spec construye `suggest` con RN-PRG-00 a 07 y 10 a 14, el cálculo al leer (`getSuggestion`, `getSuggestions`, hooks) y el `suggestionProvider`, sin tabla `suggestions`, sin eventos y sin `rebuild()`: la base sigue en v3 (decisión 12, enmienda al planear). RN-PRG-02 entra en el dominio con su prueba, pero la API pasa siempre `deload: false` hasta que la spec 011 conecte `getDeloadStatus` (spec 010, decisión 1). `progressionSettings`, `getSettings`, `updateSettings`, `setManualDeload` y `dataPort` esperan a la 014 y a la 011 (spec 010, decisión 2). Reglas nuevas: RN-PRG-15 (rango de la sesión anterior), RN-PRG-16 (prellenado) y RN-PRG-17 (textos); RN-PRG-01 precisa su fuente. "Para la próxima sesión" (`NextSessionList`) sale de la 010 y pasa a una spec posterior. Los casos de borde de cada regla los añade el plan de la 010.
 
 Preguntas abiertas: ninguna.
