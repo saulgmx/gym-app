@@ -7,16 +7,17 @@
 - **Versión:** `v0.2.0` (specs 000 a 009), publicada el 13-dic-2026 con el PR #104. El tag apunta a `9fb5ed2`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
 - **Producción** (https://gym.saulgmx.com) sirve `v0.2.0`, el primer despliegue desde la rama `production` (ADR-0017). Se verificó en el iPhone: aviso de versión nueva, datos intactos y temporizador funcionando. **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
 - **ADR-0014** sigue en `Propuesto`: ya tiene las tres calibraciones (dominio, `application` y UI) y pasa a `Aceptado` después de la spec 012. La 010 suma dos tareas `Q` de UI (T15 y T19).
-- **Spec 010 (progresión):** punto de control A hecho (T1 a T7) en la rama `feat/spec-010-progression-domain`: Stryker instalado y el dominio de `progression` (`steps.ts`, `messages.ts`, `suggest.ts`) con 0 mutantes sobrevivientes. **ADR-0020** sigue en `Propuesto`, pero ya pasó la prueba inicial (T3) y el uso en T5 y T7; pasa a `Aceptado` en T23.
+- **Spec 010 (progresión):** puntos de control A (dominio, PR #107, fusionado) y B (T8 a T13, rama `feat/spec-010-progression-suggestions`) hechos. B deja la API (`getSuggestion`, `getSuggestions`, `suggestionProvider`), los hooks `useSuggestion` y `useSuggestions`, `ExerciseSession.plannedSets` y el prellenado conectado en `compose`: el peso ya empieza prellenado, todavía sin banner. **ADR-0020** sigue en `Propuesto`; pasa a `Aceptado` en T23.
 
 ## Siguiente tarea
 
-**Spec 010, T8** (punto de control B, rama nueva desde `main` cuando se fusione el PR del punto A): `ExerciseSession.plannedSets` en `training`, pruebas primero, según [`specs/010-progresion/tasks.md`](specs/010-progresion/tasks.md). Después, T9 a T13: la API de `progression` (`createProgression`, `getSuggestion`, `getSuggestions`, `suggestionProvider`), los hooks y el prellenado en `compose.ts`. Firmas en el [contrato](modules/progression.md) §4 y en el [plan](specs/010-progresion/plan.md) §6.2.
+**Spec 010, T14** (punto de control C, rama nueva desde `main` cuando se fusione el PR del punto B): pruebas de `SuggestionBanner` con su esqueleto, según [`specs/010-progresion/tasks.md`](specs/010-progresion/tasks.md). Después, en olas (notas de `tasks.md`): T15 (Qwen, CSS del banner) en segundo plano, T17 y T18 mientras tanto, T19 (Qwen), T16 y T20. Detalle en el [plan](specs/010-progresion/plan.md) §6.3 y §6.4 y en el [contrato](modules/progression.md) §4.
 
-- **El dominio ya existe:** `suggest(input)` en `progression/domain/suggest.ts` recibe tipos propios (`SuggestInput`, contrato §3); `application` los arma con `getExerciseHistory` (con `plannedSets`, T8), `getExercises`, `getPainSummary` y `getPainForWorkouts`. Los pasos son `DEFAULT_STEPS` de `domain/steps.ts`.
-- **Sin esquema nuevo:** las sugerencias se calculan al leerlas (spec 010, decisión 12). La base sigue en v3, sin migración; la 013 (`bodyMetrics`) será la v4.
+- **Lo que ya existe para C:** `AppServices.progression` (T13); `useSuggestion(progression, id)` y `useSuggestions(progression, ids)` desde `@/modules/progression`, que nunca lanzan (`undefined` cargando, `null` o `Map` vacío si fallan). `Suggestion` trae `headline` y `detail` para el banner.
+- **Pruebas de página:** `app/__tests__/session-suggestion.test.tsx` ya cubre el prellenado por la API sobre la composición real, con sus ayudantes (`closeDay`, `prefilled`; Full body A cae el 25-nov, 30-nov y 4-dic, con 3 series en Press de banca). T16 le suma el banner por la página. Las pruebas de hooks viven en `app/__tests__/progression-hooks.test.tsx`: las de un módulo no pueden importar otros (ADR-0008).
 - **Flecha del banner:** se quitó del `SuggestionBanner` (plan §6.3) y se conserva en "Hoy subes" (§6.4). El dueño del producto la revisa en T22, con la app en el iPhone.
 - **Para revisar en T22 con el uso real:** el caso (o) del contrato (decisión 11): sin asistencia en las dos sesiones evaluadas, la escalera no baja de 0, así que Dominadas en 0 sin llegar al mínimo dos veces dice "Sigue sin asistencia…" en vez de proponer asistencia. Y en Puente de glúteo (peso corporal con métrica de peso) los textos en 0 dicen "sin asistencia", como pide la spec §6.2.
+- **Presupuesto:** 182.49 kB al cerrar B (tope de la 010, 185 kB); se mide otra vez en T20.
 
 ## Avisos
 
@@ -26,4 +27,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos a seguir con la spec 010 (progresión), punto de control B. Lee primero docs/README.md, docs/constitution.md y docs/handoff.md, y luego docs/specs/010-progresion/ (spec, plan y tareas), docs/modules/progression.md y docs/adr/0020-pruebas-de-mutacion-con-stryker.md. Guíame paso a paso, una tarea a la vez, empezando por T8."
+"Vamos a seguir con la spec 010 (progresión), punto de control C. Lee primero docs/README.md, docs/constitution.md y docs/handoff.md, y luego docs/specs/010-progresion/ (spec, plan y tareas), docs/modules/progression.md, docs/adr/0014-ejecucion-delegada-modelo-local.md y las notas de docs/specs/009-temporizador/tasks.md sobre las tareas Q. Guíame paso a paso, una tarea a la vez, empezando por T14."
