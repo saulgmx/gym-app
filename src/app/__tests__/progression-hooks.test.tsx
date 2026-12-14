@@ -351,7 +351,7 @@ describe('useDeloadStatus', () => {
 
   it('vuelve a leer al cerrar una sesión (sigue las tablas de training)', async () => {
     const w = await world();
-    const next = await start(w, '2026-11-18');
+    const next = await startWithBenchAtTop(w);
     await recordPain(w, next.id, 0);
     const spy = vi.spyOn(w.progression, 'getDeloadStatus');
     const { result } = renderHook(() => useDeloadStatus(w.progression, NEXT_MONDAY));
