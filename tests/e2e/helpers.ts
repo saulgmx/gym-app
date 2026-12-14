@@ -148,6 +148,61 @@ export async function storedRows<Row>(page: Page, table: string): Promise<Row[]>
 }
 
 /**
+ * Writes rows straight into a table of the app's `gym-app` database. The app's live queries do
+ * not see a write from another connection, so the caller reloads the page afterwards.
+ */
+export async function putRows(page: Page, table: string, rows: object[]): Promise<void> {
+  await page.evaluate(
+    ([name, values]) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('gym-app');
+        open.onerror = () => {
+          reject(new Error('Cannot open gym-app'));
+        };
+        open.onsuccess = () => {
+          const tx = open.result.transaction(name, 'readwrite');
+          for (const value of values) tx.objectStore(name).put(value);
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          tx.onerror = () => {
+            reject(new Error(`Cannot write ${name}`));
+          };
+        };
+      }),
+    [table, rows] as const,
+  );
+}
+
+// Spec 011: the deload, shared by deload.spec and a11y.spec. Monday 30-nov is week 3 (100%):
+// Full body A with RIR 2-3 and 3 sets of Press de banca; a manual deload leaves 2 and RIR 4.
+
+export const START_DELOAD = 'Hacer una semana de descarga';
+
+/** Two closed sessions with pain 5 and 4: the deload is recommended by pain (spec 011 AC-13). */
+export async function putPainOverThresholdTwice(page: Page) {
+  await putRows(page, 'painEntries', [
+    {
+      id: '01a1e960-0000-7000-8000-000000000001',
+      workoutId: '01a1e960-0000-7000-8000-000000000011',
+      date: '2026-11-23',
+      recordedAt: '2026-11-23T19:00:00.000Z',
+      level: 5,
+      redFlags: [],
+    },
+    {
+      id: '01a1e960-0000-7000-8000-000000000002',
+      workoutId: '01a1e960-0000-7000-8000-000000000012',
+      date: '2026-11-27',
+      recordedAt: '2026-11-27T19:00:00.000Z',
+      level: 4,
+      redFlags: [],
+    },
+  ]);
+}
+
+/**
  * Waits until a confirmed value is written (RN-TRN-03). A field is saved a few milliseconds after
  * Enter; a reload in between would abort the write, which no user can do that fast.
  */
