@@ -29,6 +29,7 @@ import { OtherDays } from './today/OtherDays';
 import { TodayHeader } from './today/TodayHeader';
 import type { Rise } from './today/TodayRises';
 import { WeekSection } from './today/WeekSection';
+import noticeStyles from './today/TodayNotices.module.css';
 
 // "Hoy" (spec 003 §6, plan §6.6). The container: it runs the queries and picks the state; the
 // parts live in ./today. Nothing shows until every query answers, so "Empezar sesión" never
@@ -175,17 +176,21 @@ function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | nul
         <ActiveSessionCard view={active} today={date} />
       ) : (
         <>
-          {pain.notice && <PainNotice notice={pain.notice} />}
-          {/* Spec 011 §6.1: below the pain notice, which is the safety signal (P-1). */}
-          {notice && (
-            <DeloadNotice
-              message={notice.message}
-              actionLabel={notice.actionLabel}
-              buttonRef={noticeButton}
-              onAction={() => {
-                setDialog({ open: true, kind: notice.action });
-              }}
-            />
+          {(pain.notice ?? notice) && (
+            <div className={noticeStyles.notices}>
+              {pain.notice && <PainNotice notice={pain.notice} />}
+              {/* Spec 011 §6.1: below the pain notice, which is the safety signal (P-1). */}
+              {notice && (
+                <DeloadNotice
+                  message={notice.message}
+                  actionLabel={notice.actionLabel}
+                  buttonRef={noticeButton}
+                  onAction={() => {
+                    setDialog({ open: true, kind: notice.action });
+                  }}
+                />
+              )}
+            </div>
           )}
           <DayCard
             today={today}

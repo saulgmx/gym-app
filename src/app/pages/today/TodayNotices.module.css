@@ -1,0 +1,7 @@
+/* The notices above "Tu sesión de hoy" (pain, then deload; spec 011 §6.1): apart from each other
+   and from the card. */
+.notices {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
