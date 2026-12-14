@@ -4,24 +4,24 @@
 
 ## Estado
 
-- **Versión:** `v0.2.0` (specs 000 a 009), publicada el 13-dic-2026 con el PR #104. El tag apunta a `9fb5ed2`. `CHANGELOG.md` tiene en `[Sin publicar]` la progresión de carga (spec 010).
-- **Producción** (https://gym.saulgmx.com) sirve `v0.2.0`. **Desarrollo:** https://gym-dev-saulgmx.vercel.app (ahí está el historial de prueba de T22: programa desde el lunes 7-dic).
-- **Spec 010 (progresión): cerrada** con el PR #110 (punto D: E2E y axe, verificación en el iPhone, barra recta del banner y cierre), pendiente de fusionar. Decisiones de T22 en [`specs/010-progresion/tasks.md`](specs/010-progresion/tasks.md): banner sin flecha, caso (o) sin cambios, punto decimal en toda la app ([`ideas/punto-decimal.md`](ideas/punto-decimal.md)) y barra recta en vez del borde curvo.
-- **ADR-0020** (Stryker) pasó a `Aceptado`. **ADR-0014** sigue en `Propuesto`: pasa a `Aceptado` después de la spec 012.
-- **Presupuesto:** 183.13 kB al cerrar C (tope de la 010, 185 kB); D solo cambió CSS del banner.
+- **Versión:** `v0.3.0` (specs 000 a 010), publicada el 14-dic-2026 con el PR #111. El tag apunta a `94978e3`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
+- **Producción** (https://gym.saulgmx.com) sirve `v0.3.0`, verificada en el iPhone (aviso de versión nueva y datos intactos). **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
+- **ADR-0014** sigue en `Propuesto`: pasa a `Aceptado` después de la spec 012.
+- **Presupuesto:** 183.13 kB al cerrar la 010.
 
 ## Siguiente tarea
 
-1. **Fusionar el PR #110** con *Create a merge commit*, con el CI verde.
-2. **Publicar `v0.3.0`** (cierra la spec 010) siguiendo [`release.md`](release.md): PR de release desde `main`, tag y despliegue a `production`. Verificar en el iPhone en producción que los datos siguen intactos y que aparece el aviso de versión nueva.
-3. Después, la siguiente spec. Según [`specs/README.md`](specs/README.md), la 011 (deload) depende de la 010.
+1. **Corrección de `SetTable` a 320 px** ([`ideas/set-table-320.md`](ideas/set-table-320.md)): PR propio, prueba primero, y se publica como `v0.3.1` (pasos 1 a 4 de [`release.md`](release.md)).
+2. **La spec 011 (deload)**, que dependía de la 010. Según [`specs/README.md`](specs/README.md): RN-PRG-20 y 21, aviso en "Hoy", deload manual, 50% de series (RF-36, RF-05).
+
+El orden lo decide el dueño del producto; la 1 es pequeña y deja la 011 sobre una base sin fallos conocidos.
 
 ## Avisos
 
 - **Checks requeridos en `main`:** `ci`, `Trivy Dependency Scan`, `Secrets Detection` y `Pinned Tool Advisories` (ADR-0019). Si un check de seguridad se pone rojo sin relación con el código, es un aviso de seguridad nuevo, no un fallo de la feature: se sube la versión en el `env` de `security.yml` o se acepta el riesgo en `.trivyignore` (ADR-0016 y ADR-0018), en un PR aparte.
-- **Fallo pendiente:** a 320 px, los campos de `SetTable` miden 37 × 44 px ([`ideas/set-table-320.md`](ideas/set-table-320.md)). Va en su propio PR de corrección y se publica como *patch*: si sale después de `v0.3.0`, será `v0.3.1`.
+- **Prueba intermitente:** AC-26 de la spec 009 falló una vez en el CI del PR #111 y pasó al volver a correr el job ([`ideas/ac-26-intermitente.md`](ideas/ac-26-intermitente.md)). Si vuelve a fallar sola, se vuelve a correr el job; el arreglo va en su propio PR, solo de pruebas.
 - **Stryker:** `npm run mutate` corre solo el dominio de `progression` (unos 5 s). `package.json` lleva un `overrides` de `qs` a 6.17.2 por un aviso de `typed-rest-client` (dependencia de Stryker); se quita cuando Stryker suba esa versión (tasks.md de la 010, nota de T1).
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos a publicar v0.3.0 (cierra la spec 010). Lee primero docs/README.md, docs/constitution.md, docs/handoff.md y docs/release.md. Guíame paso a paso, una tarea a la vez."
+"Vamos a corregir los campos de SetTable a 320 px y publicarlo como v0.3.1. Lee primero docs/README.md, docs/constitution.md, docs/handoff.md, docs/ideas/set-table-320.md y docs/release.md. Guíame paso a paso, una tarea a la vez."
