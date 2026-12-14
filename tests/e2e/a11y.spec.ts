@@ -14,7 +14,10 @@ import {
   openTodayOn,
   openWednesday,
   painLevel,
+  putPainOverThresholdTwice,
+  putRows,
   smallTouchTargets,
+  START_DELOAD,
   startSession,
   storedCompletedAt,
   TRAINED_TODAY,
@@ -593,6 +596,80 @@ test.describe('spec 010 AC-26: "Hoy subes" y el banner de sugerencia', () => {
       await expect(page.getByText('Costillas abajo, sin arco')).toBeVisible();
       await expectAccessible(page);
       expect(await fits(page)).toBe(true);
+    });
+  }
+});
+
+// Spec 011 AC-30: "Hoy" with the deload notice in each state (manual current and upcoming,
+// recommended by pain under the pain notice), the button at the end and both dialogs: axe, 44 px
+// targets, and nothing overflows at 320 px. Monday 30-nov is week 3; the recommendation by
+// stagnation has the same notice with another text, and needs 4 weeks of sessions.
+test.describe('spec 011 AC-30: el aviso de deload y sus diálogos', () => {
+  test.use({ timezoneId: USER_TIME_ZONE });
+
+  async function expectAccessible(page: Page) {
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    expect(await smallTouchTargets(page)).toEqual([]);
+  }
+
+  const fits = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+
+  async function check(page: Page) {
+    await expectAccessible(page);
+    expect(await fits(page)).toBe(true);
+  }
+
+  const deloadNote = (page: Page, text: string) => page.getByRole('note').filter({ hasText: text });
+
+  for (const viewport of [null, { width: 320, height: 640 }]) {
+    test(viewport ? 'a 320 px de ancho' : 'en el viewport por defecto', async ({ page }) => {
+      if (viewport) await page.setViewportSize(viewport);
+      await openTodayOn(page, '2026-11-30T18:00:00-06:00');
+      const startButton = page.getByRole('button', { name: START_DELOAD });
+      await expect(startButton).toBeVisible();
+      await check(page);
+
+      await startButton.click();
+      const start = page.getByRole('dialog', { name: '¿Empezar una semana de descarga?' });
+      await expect(start.getByRole('button', { name: 'Cancelar' })).toBeVisible();
+      await check(page);
+
+      await start.getByRole('button', { name: 'Empezar descarga' }).click();
+      const active = deloadNote(page, 'Descarga hasta el domingo 6 de diciembre');
+      await expect(active.getByRole('button', { name: 'Terminar descarga' })).toBeFocused();
+      await check(page);
+
+      await active.getByRole('button', { name: 'Terminar descarga' }).click();
+      const end = page.getByRole('dialog', { name: '¿Terminar la descarga?' });
+      await expect(end.getByRole('button', { name: 'Seguir con la descarga' })).toBeVisible();
+      await check(page);
+      await end.getByRole('button', { name: 'Terminar descarga' }).click();
+      await expect(startButton).toBeFocused();
+
+      // Recommended by pain, below the pain notice (spec §6.1).
+      await putPainOverThresholdTwice(page);
+      await page.reload();
+      const recommended = deloadNote(page, 'Tu espalda pasó tu umbral');
+      await expect(recommended.getByRole('button', { name: 'Empezar descarga' })).toBeVisible();
+      await expect(page.getByRole('note')).toHaveCount(2);
+      await expect(startButton).toHaveCount(0);
+      await check(page);
+
+      // Upcoming: a manualDeloadFrom after today, as a restored backup can leave it (spec §7).
+      await putRows(page, 'progressionSettings', [
+        { id: 'singleton', manualDeloadFrom: '2026-12-02' },
+      ]);
+      await page.reload();
+      const upcoming = deloadNote(
+        page,
+        'Descarga programada del miércoles 2 al martes 8 de diciembre.',
+      );
+      await expect(upcoming.getByRole('button', { name: 'Terminar descarga' })).toBeVisible();
+      await check(page);
     });
   }
 });
