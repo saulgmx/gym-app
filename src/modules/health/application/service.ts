@@ -28,6 +28,8 @@ export interface PainSummary {
   latest: PainEntry | null;
   latestAssessment: PainAssessment | null;
   persistentAlert: PersistentAlert | null;
+  /** RN-HLT-04 without the priority of RN-HLT-08: true even when persistentAlert is red_flag (spec 011). */
+  overThresholdTwice: boolean;
   notice: PainNoticeInfo | null;
   threshold: number;
 }
@@ -92,6 +94,7 @@ export function createHealthService(deps: {
         latest,
         latestAssessment: latest ? assessPain(latest.level, latest.redFlags) : null,
         persistentAlert: persistentAlert(ordered, PAIN_THRESHOLD),
+        overThresholdTwice: false,
         notice: noticeOf(ordered, PAIN_THRESHOLD),
         threshold: PAIN_THRESHOLD,
       };

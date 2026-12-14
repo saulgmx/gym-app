@@ -251,6 +251,7 @@ describe('getPainSummary', () => {
       latest: null,
       latestAssessment: null,
       persistentAlert: null,
+      overThresholdTwice: false,
       notice: null,
       threshold: 3,
     });
@@ -285,6 +286,7 @@ describe('getPainSummary', () => {
         blocksProgression: false,
       },
       persistentAlert: { reason: 'rising_3x' },
+      overThresholdTwice: false,
       notice: {
         cause: 'rising_3x',
         message:
@@ -308,6 +310,46 @@ describe('getPainSummary', () => {
 
     expect(summary.persistentAlert).toEqual({ reason: 'over_threshold_2x' });
     expect(summary.notice?.message).toMatch(/por encima de 3\/10/);
+  });
+
+  it('RN-HLT-17: overThresholdTwice coincide con el dominio (spec 011)', async () => {
+    const { health, time } = setup();
+    okValue(
+      await health.recordPain(id('w1'), { level: 4, redFlags: [], date: date('2026-11-16') }),
+    );
+    expect((await health.getPainSummary()).overThresholdTwice).toBe(false);
+
+    time.set('2026-11-18T19:00:00-06:00');
+    okValue(
+      await health.recordPain(id('w2'), { level: 5, redFlags: [], date: date('2026-11-18') }),
+    );
+    expect((await health.getPainSummary()).overThresholdTwice).toBe(true);
+
+    time.set('2026-11-20T19:00:00-06:00');
+    okValue(
+      await health.recordPain(id('w3'), { level: 2, redFlags: [], date: date('2026-11-20') }),
+    );
+    expect((await health.getPainSummary()).overThresholdTwice).toBe(false);
+  });
+
+  it('RN-HLT-17: con red_flag en persistentAlert, overThresholdTwice sigue en true', async () => {
+    const { health, time } = setup();
+    okValue(
+      await health.recordPain(id('w1'), { level: 4, redFlags: [], date: date('2026-11-16') }),
+    );
+    time.set('2026-11-18T19:00:00-06:00');
+    okValue(
+      await health.recordPain(id('w2'), {
+        level: 5,
+        redFlags: ['numbness'],
+        date: date('2026-11-18'),
+      }),
+    );
+
+    const summary = await health.getPainSummary();
+
+    expect(summary.persistentAlert).toEqual({ reason: 'red_flag' });
+    expect(summary.overThresholdTwice).toBe(true);
   });
 
   it('RN-HLT-14: una sesión del lunes cerrada después de la del martes es la última', async () => {

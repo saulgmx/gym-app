@@ -116,6 +116,7 @@ function setup(world: World = {}) {
           latest: world.latest ?? null,
           latestAssessment: null,
           persistentAlert: null,
+          overThresholdTwice: false,
           notice: null,
           threshold: world.threshold ?? 3,
         };
@@ -245,6 +246,7 @@ describe('getSuggestions: lecturas en lote (contrato §4)', () => {
             latest: null,
             latestAssessment: null,
             persistentAlert: null,
+            overThresholdTwice: false,
             notice: null,
             threshold: 3,
           }),

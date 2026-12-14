@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noticeOf, persistentAlert } from '../domain/pain';
+import { noticeOf, overThresholdTwice, persistentAlert } from '../domain/pain';
 import type { RedFlag } from '../domain/types';
 
 // RN-HLT-03, 04, 05, 08, 12, 13 (contract v1.5, decision 7): persistent alert and the "Hoy" notice.
@@ -28,6 +28,46 @@ const risingText = (seq: string) =>
   `Tu dolor lumbar subió en las 3 últimas sesiones (${seq}). Hoy prioriza la técnica y no añadas carga.`;
 const attentionText = (n: number) =>
   `Espalda baja ${String(n)}/10 en la última sesión. Hoy baja la carga y evita los ejercicios que la provocaron.`;
+
+describe('overThresholdTwice (spec 011)', () => {
+  it('RN-HLT-04: las 2 últimas sobre el umbral → true', () => {
+    expect(overThresholdTwice(levels(5, 4), T)).toBe(true);
+    expect(overThresholdTwice(levels(4, 4), T)).toBe(true);
+  });
+
+  it('RN-HLT-04: una de las 2 últimas en o bajo el umbral → false', () => {
+    expect(overThresholdTwice(levels(5, 2), T)).toBe(false);
+    expect(overThresholdTwice(levels(2, 5), T)).toBe(false);
+    expect(overThresholdTwice(levels(4, 3), T)).toBe(false);
+    expect(overThresholdTwice(levels(3, 4), T)).toBe(false);
+  });
+
+  it('RN-HLT-04: con menos de 2 entradas → false', () => {
+    expect(overThresholdTwice(levels(5), T)).toBe(false);
+    expect(overThresholdTwice([], T)).toBe(false);
+  });
+
+  it('RN-HLT-04: solo cuentan las 2 primeras', () => {
+    expect(overThresholdTwice(levels(4, 4, 0), T)).toBe(true);
+    expect(overThresholdTwice(levels(2, 4, 4), T)).toBe(false);
+  });
+
+  it('RN-HLT-04: usa el umbral que recibe', () => {
+    expect(overThresholdTwice(levels(4, 4), 4)).toBe(false);
+    expect(overThresholdTwice(levels(3, 3), 2)).toBe(true);
+  });
+
+  it('RN-HLT-17: con banderas en la última sigue en true (sin la prioridad de RN-HLT-08)', () => {
+    expect(overThresholdTwice([e(5, 'numbness'), e(4)], T)).toBe(true);
+    expect(overThresholdTwice([e(5), e(4, 'bladder_bowel')], T)).toBe(true);
+    expect(overThresholdTwice([e(2, 'numbness'), e(4)], T)).toBe(false);
+  });
+
+  it('no modifica su entrada', () => {
+    const entries = Object.freeze([e(5), e(4)]);
+    expect(overThresholdTwice(entries, T)).toBe(true);
+  });
+});
 
 describe('persistentAlert', () => {
   it('RN-HLT-08: sin entradas no hay alerta', () => {

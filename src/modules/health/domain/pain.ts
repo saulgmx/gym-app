@@ -89,6 +89,14 @@ export function assessPain(level: number, redFlags: readonly RedFlag[]): PainAss
 // were validated when recorded; the threshold is a constant until Ajustes (RF-51). Nothing is
 // re-validated and the input is never modified.
 
+/** RN-HLT-04 without the priority of RN-HLT-08 (spec 011): progression reads it (RN-PRG-20). */
+export const overThresholdTwice: (
+  latestFirst: readonly PainReading[],
+  threshold: number,
+) => boolean = () => {
+  throw new Error('not implemented');
+};
+
 // RN-HLT-08: one reason, red_flag → over_threshold_2x → rising_3x (the order of RN-HLT-13).
 export function persistentAlert(
   latestFirst: readonly PainReading[],
