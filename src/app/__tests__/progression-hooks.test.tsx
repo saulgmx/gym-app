@@ -2,10 +2,16 @@ import 'fake-indexeddb/auto';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RedFlag } from '@/modules/health';
-import { createProgression, useSuggestion, useSuggestions } from '@/modules/progression';
+import {
+  createProgression,
+  useDeloadStatus,
+  useSuggestion,
+  useSuggestions,
+} from '@/modules/progression';
 import type { ID, LocalDate } from '@/shared/kernel';
 import { closeTestDatabases, lastTestDatabase } from './test-app';
-import { setup } from './test-sessions';
+import { putManualDeload } from './test-backup';
+import { closeSession, setup, start } from './test-sessions';
 
 // Hooks of `progression` (contract §4, plan of spec 010 §6.2, spec §6.4) with the real modules,
 // the seed and IndexedDB in memory. They live in `app` because a module's tests may not import
@@ -24,14 +30,15 @@ afterEach(async () => {
 async function world() {
   const ctx = await setup('2026-11-23T08:00:00-06:00');
   const { services } = ctx;
+  const db = lastTestDatabase();
   const progression = createProgression({
-    db: lastTestDatabase(),
+    db,
     clock: services.clock,
     training: services.training,
     plan: services.plan,
     health: services.health,
   });
-  return { ...ctx, progression };
+  return { ...ctx, db, progression };
 }
 
 type World = Awaited<ReturnType<typeof world>>;
@@ -73,6 +80,10 @@ function failing(): Parameters<typeof useSuggestion>[0] {
     getSuggestion: boom,
     getSuggestions: boom,
     suggestionProvider: { getPrefill: boom },
+    getDeloadStatus: boom,
+    isManualDeloadActive: boom,
+    startManualDeload: boom,
+    endManualDeload: boom,
   };
 }
 
@@ -238,6 +249,130 @@ describe('useSuggestions', () => {
     const { result } = renderHook(() => useSuggestions(failing(), [BENCH]));
     await waitFor(() => {
       expect(result.current).toEqual(new Map());
+    });
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'storage' }));
+  });
+});
+
+// Spec 011 (plan §6.3, contract §4): the deload state of "Hoy". 2026-11-23 is the Monday of week 2.
+describe('useDeloadStatus', () => {
+  const NEXT_MONDAY = '2026-11-23' as LocalDate;
+  const NONE = {
+    active: false,
+    activeReasons: [],
+    recommended: false,
+    recommendedReasons: [],
+    manual: null,
+  };
+  const MANUAL = { from: '2026-11-23', to: '2026-11-29', state: 'current' };
+
+  it('undefined mientras carga; después el estado', async () => {
+    const w = await world();
+    const { result } = renderHook(() => useDeloadStatus(w.progression, NEXT_MONDAY));
+    expect(result.current).toBeUndefined();
+    await waitFor(() => {
+      expect(result.current).toEqual(NONE);
+    });
+  });
+
+  it('con otra fecha da undefined hasta tener la suya, nunca el estado de la anterior', async () => {
+    const w = await world();
+    await putManualDeload(w.db, NEXT_MONDAY);
+    const seen: [string, boolean | undefined][] = [];
+    const { result, rerender } = renderHook(
+      ({ today }: { today: LocalDate }) => {
+        const status = useDeloadStatus(w.progression, today);
+        seen.push([today, status === undefined ? undefined : (status?.active ?? false)]);
+        return status;
+      },
+      { initialProps: { today: NEXT_MONDAY } },
+    );
+    await waitFor(() => {
+      expect(result.current?.active).toBe(true);
+    });
+
+    rerender({ today: '2026-11-30' as LocalDate }); // the manual deload ended on Sunday 29
+
+    await waitFor(() => {
+      expect(result.current).toEqual(NONE);
+    });
+    expect(seen.filter(([today]) => today === '2026-11-30').map(([, got]) => got)).not.toContain(
+      true,
+    );
+  });
+
+  it('AC-16 y AC-20: se actualiza al activar y al terminar el deload manual', async () => {
+    const w = await world();
+    const { result } = renderHook(() => useDeloadStatus(w.progression, NEXT_MONDAY));
+    await waitFor(() => {
+      expect(result.current).toEqual(NONE);
+    });
+
+    expect((await w.progression.startManualDeload(NEXT_MONDAY)).ok).toBe(true);
+    await waitFor(() => {
+      expect(result.current).toEqual({
+        ...NONE,
+        active: true,
+        activeReasons: ['manual'],
+        manual: MANUAL,
+      });
+    });
+
+    expect((await w.progression.endManualDeload(NEXT_MONDAY)).ok).toBe(true);
+    await waitFor(() => {
+      expect(result.current).toEqual(NONE);
+    });
+  });
+
+  it('AC-13: se actualiza al registrar dolor (5 y después 4 → recomendado por dolor)', async () => {
+    const w = await world();
+    await closeSession(w, { on: '2026-11-16', allSets: true, level: 5 });
+    const { result } = renderHook(() => useDeloadStatus(w.progression, NEXT_MONDAY));
+    await waitFor(() => {
+      expect(result.current).toEqual(NONE);
+    });
+
+    const next = await start(w, '2026-11-18');
+    const recorded = await w.services.health.recordPain(next.id, {
+      level: 4,
+      redFlags: [],
+      date: next.date,
+    });
+    if (!recorded.ok) throw new Error(recorded.error.code);
+
+    await waitFor(() => {
+      expect(result.current).toEqual({
+        ...NONE,
+        recommended: true,
+        recommendedReasons: ['pain_2_sessions'],
+      });
+    });
+  });
+
+  it('vuelve a leer al cerrar una sesión (sigue las tablas de training)', async () => {
+    const w = await world();
+    const next = await startWithBenchAtTop(w);
+    await recordPain(w, next.id, 0);
+    const spy = vi.spyOn(w.progression, 'getDeloadStatus');
+    const { result } = renderHook(() => useDeloadStatus(w.progression, NEXT_MONDAY));
+    await waitFor(() => {
+      expect(result.current).toEqual(NONE);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    const before = spy.mock.calls.length;
+
+    await finish(w, next.id);
+
+    await waitFor(() => {
+      expect(spy.mock.calls.length).toBeGreaterThan(before);
+    });
+  });
+
+  it('AC-29: un error se registra con console.error y da null, sin lanzar', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useDeloadStatus(failing(), NEXT_MONDAY));
+    await waitFor(() => {
+      expect(result.current).toBeNull();
     });
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'storage' }));
   });

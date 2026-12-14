@@ -69,7 +69,7 @@ export interface SuggestInput {
     threshold: number;
   };
   steps: ProgressionSteps;
-  /** Always false until spec 011 (spec 010 decision 1). */
+  /** Active deload (RN-PRG-02, 20): the API computes it since spec 011. */
   deload: boolean;
   now: Instant;
 }

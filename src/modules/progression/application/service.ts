@@ -1,19 +1,40 @@
 import type { HealthApi } from '@/modules/health';
 import type { PlanApi } from '@/modules/plan';
 import type { PrefillSuggestion, SuggestionProvider, TrainingApi } from '@/modules/training';
-import type { Clock, ID } from '@/shared/kernel';
+import {
+  addDays,
+  err,
+  ok,
+  startOfIsoWeek,
+  type Clock,
+  type ID,
+  type LocalDate,
+  type Result,
+} from '@/shared/kernel';
+import { deloadStatus, isStalled } from '../domain/deload';
 import { DEFAULT_STEPS } from '../domain/steps';
 import { suggest } from '../domain/suggest';
-import type { SessionInput, Suggestion, SuggestionKind } from '../domain/types';
+import type {
+  DeloadStatus,
+  PrimarySession,
+  ProgressionError,
+  ProgressionSettings,
+  SessionInput,
+  Suggestion,
+  SuggestionKind,
+} from '../domain/types';
+import type { SettingsStore } from './ports';
 
-// Use cases of `progression` (docs/modules/progression.md §4, plan of spec 010 §6.2). Suggestions
-// are computed when read (spec 010 decision 12): nothing is stored. Errors are not caught here:
-// training catches the prefill's (RN-TRN-16) and the hooks catch theirs (spec 010 §6.4).
+// Use cases of `progression` (docs/modules/progression.md §4, plans of spec 010 §6.2 and spec 011
+// §6.3). Suggestions and the deload state are computed when read (spec 010 decision 12); only the
+// manual deload is stored. Errors are not caught here: training catches the prefill's
+// (RN-TRN-16) and the hooks catch theirs (spec 010 §6.4).
 
 export interface ProgressionDeps {
   clock: Clock;
   training: Pick<TrainingApi, 'getExerciseHistory'>;
-  plan: Pick<PlanApi, 'getExercises'>;
+  // The original plan, not the one compose decorates (spec 011 plan §6.4).
+  plan: Pick<PlanApi, 'getExercises' | 'listExercises' | 'getPosition'>;
   health: Pick<HealthApi, 'getPainSummary' | 'getPainForWorkouts'>;
 }
 
@@ -24,6 +45,14 @@ export interface ProgressionApi {
   getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>>;
   /** Implements training's port (RN-PRG-16). */
   suggestionProvider: SuggestionProvider;
+  /** RN-PRG-20, 21. */
+  getDeloadStatus(today: LocalDate): Promise<DeloadStatus>;
+  /** RN-PRG-22, for the plan compose decorates (RN-PRG-23). */
+  isManualDeloadActive(date: LocalDate): Promise<boolean>;
+  /** RN-PRG-22, case (o). */
+  startManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
+  /** RN-PRG-22, case (p). */
+  endManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
 }
 
 /** `suggest` evaluates the first two valid sessions; skipped ones need room (plan §6.1). */
@@ -58,16 +87,43 @@ const toSessionInput = (session: History[number]): SessionInput => ({
   sets: session.sets.map(({ weightKg, reps, rir, isExtra }) => ({ weightKg, reps, rir, isExtra })),
 });
 
-export function createProgression(deps: ProgressionDeps): ProgressionApi {
-  const { clock, training, plan, health } = deps;
+/** Contract §6.2 (o) and (p): the state of the manual deload alone, as the domain sees it. */
+const manualOnly = (today: LocalDate, scheduled: boolean, row: ProgressionSettings | null) =>
+  deloadStatus({
+    today,
+    scheduled,
+    manualDeloadFrom: row?.manualDeloadFrom ?? null,
+    stalled: false,
+    painOverThreshold2x: false,
+  });
+
+/** S1 to S4 (RN-PRG-21 (a)): the Mondays of the 4 complete ISO weeks before today's. */
+const previousMondays = (today: LocalDate) => {
+  const current = startOfIsoWeek(today);
+  return [28, 21, 14, 7].map((days) => addDays(current, -days));
+};
+
+export function createProgression(
+  deps: ProgressionDeps & { settings: SettingsStore },
+): ProgressionApi {
+  const { clock, training, plan, health, settings } = deps;
+
+  const manualFrom = async () => (await settings.get())?.manualDeloadFrom ?? null;
+
+  /** (r) The active part of the deload (RN-PRG-20): the plan's week or a current manual one. */
+  async function isDeloadActive(today: LocalDate): Promise<boolean> {
+    const [position, row] = await Promise.all([plan.getPosition(today), settings.get()]);
+    return manualOnly(today, position.isDeloadWeek, row).active;
+  }
 
   // Contract §4, "Lecturas en lote" and "Detalle de las lecturas".
   async function getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>> {
     const ids = [...new Set(exerciseIds)];
     if (ids.length === 0) return new Map();
-    const [exercises, summary] = await Promise.all([
+    const [exercises, summary, deload] = await Promise.all([
       plan.getExercises(ids),
       health.getPainSummary(),
+      isDeloadActive(clock.today()),
     ]);
     const histories = await Promise.all(
       exercises.map((e) => training.getExerciseHistory(e.id, { limit: HISTORY_LIMIT })),
@@ -97,12 +153,104 @@ export function createProgression(deps: ProgressionDeps): ProgressionApi {
             threshold: summary.threshold,
           },
           steps: DEFAULT_STEPS,
-          deload: false, // until spec 011 (spec 010 decision 1)
+          deload, // RN-PRG-02
           now,
         });
         return [exercise.id, suggestion];
       }),
     );
+  }
+
+  /** The ISO weeks among S1-S4 that touch a deload week of the plan (RN-PRG-21 (f)). */
+  async function scheduledDeloadWeeks(mondays: LocalDate[]): Promise<LocalDate[]> {
+    // A program week that touches an ISO week contains its Monday or its Sunday (plan §6.3).
+    const touched = await Promise.all(
+      mondays.map(async (monday) => {
+        const ends = await Promise.all([
+          plan.getPosition(monday),
+          plan.getPosition(addDays(monday, 6)),
+        ]);
+        return ends.some((p) => p.isDeloadWeek);
+      }),
+    );
+    return mondays.filter((_, i) => touched[i]);
+  }
+
+  /** Sessions of the isPrimary exercises before this week; the domain ignores those before S1. */
+  async function primarySessions(before: LocalDate): Promise<PrimarySession[]> {
+    const primary = (await plan.listExercises()).filter((e) => e.isPrimary);
+    const histories = await Promise.all(
+      primary.map((e) => training.getExerciseHistory(e.id, { before })),
+    );
+    return primary.flatMap((exercise, i) =>
+      (histories[i] ?? []).map((session) => ({
+        exerciseId: exercise.id,
+        metric: exercise.metric,
+        date: session.date,
+        // Only done sets (RN-TRN-08), extras included (RN-PRG-21 (d)).
+        sets: session.sets.map(({ weightKg, reps }) => ({ weightKg, reps })),
+      })),
+    );
+  }
+
+  // Contract §4, "Estado de deload".
+  async function getDeloadStatus(today: LocalDate): Promise<DeloadStatus> {
+    const mondays = previousMondays(today);
+    const [position, weeks, sessions, summary, from] = await Promise.all([
+      plan.getPosition(today),
+      scheduledDeloadWeeks(mondays),
+      primarySessions(startOfIsoWeek(today)),
+      health.getPainSummary(),
+      manualFrom(),
+    ]);
+    return deloadStatus({
+      today,
+      scheduled: position.isDeloadWeek,
+      manualDeloadFrom: from,
+      stalled: isStalled({ today, sessions, scheduledDeloadWeeks: weeks, manualDeloadFrom: from }),
+      painOverThreshold2x: summary.overThresholdTwice,
+    });
+  }
+
+  // RN-PRG-22 (o): only without an active or upcoming deload. The position is read before the
+  // transaction, which cannot wait on other modules.
+  async function startManualDeload(
+    today: LocalDate,
+  ): Promise<Result<DeloadStatus, ProgressionError>> {
+    const { isDeloadWeek } = await plan.getPosition(today);
+    const started = await settings.update((row) => {
+      const status = manualOnly(today, isDeloadWeek, row);
+      if (status.active || status.manual !== null) return { write: null, result: false };
+      return { write: { ...row, id: 'singleton', manualDeloadFrom: today }, result: true };
+    });
+    if (!started) {
+      return err({
+        code: 'progression/deload-already-active',
+        message: 'A deload is already active or scheduled (RN-PRG-22)',
+      });
+    }
+    return ok(await getDeloadStatus(today));
+  }
+
+  // RN-PRG-22 (p): with a current or upcoming manual deload; rewrites the row without the field.
+  async function endManualDeload(
+    today: LocalDate,
+  ): Promise<Result<DeloadStatus, ProgressionError>> {
+    const ended = await settings.update((row) => {
+      if (row === null || manualOnly(today, false, row).manual === null) {
+        return { write: null, result: false };
+      }
+      const rest: ProgressionSettings = { ...row };
+      delete rest.manualDeloadFrom;
+      return { write: rest, result: true };
+    });
+    if (!ended) {
+      return err({
+        code: 'progression/no-manual-deload',
+        message: 'There is no current or upcoming manual deload (RN-PRG-22)',
+      });
+    }
+    return ok(await getDeloadStatus(today));
   }
 
   async function getSuggestion(exerciseId: ID): Promise<Suggestion | null> {
@@ -118,5 +266,11 @@ export function createProgression(deps: ProgressionDeps): ProgressionApi {
         return suggestion ? toPrefill(suggestion) : null;
       },
     },
+    getDeloadStatus,
+    async isManualDeloadActive(date) {
+      return manualOnly(date, false, await settings.get()).manual?.state === 'current';
+    },
+    startManualDeload,
+    endManualDeload,
   };
 }

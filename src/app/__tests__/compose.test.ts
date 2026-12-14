@@ -1,11 +1,13 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyDeload, type TodayPlan } from '@/modules/plan';
 import * as kernel from '@/shared/kernel';
-import { fixedClock } from '@/shared/kernel';
+import { fixedClock, type Clock, type LocalDate } from '@/shared/kernel';
 import { compose } from '../compose';
 import { openDatabase } from '../db';
 import planSeed from '../seed/plan-seed.json';
+import { putManualDeload } from './test-backup';
 
 // Spec 001 plan §5 (startup): `ready` resolves with a valid seed and rejects with an invalid one
 // or when the database does not open (AC-21, shown by use(ready) in T17).
@@ -19,9 +21,13 @@ vi.mock('@/shared/kernel', async (importOriginal) => {
 const clock = fixedClock('2026-11-18T08:00:00-06:00');
 const opened: Dexie[] = [];
 
-function start(seed: unknown, db: Dexie = openDatabase({ name: crypto.randomUUID() })) {
-  opened.push(db);
-  return compose({ db, clock, seed });
+function start(
+  seed: unknown,
+  db: Dexie = openDatabase({ name: crypto.randomUUID() }),
+  appClock: Clock = clock,
+) {
+  if (!opened.includes(db)) opened.push(db);
+  return compose({ db, clock: appClock, seed });
 }
 
 afterEach(async () => {
@@ -179,5 +185,145 @@ describe('openDatabase', () => {
       'templates',
       'workouts',
     ]);
+  });
+});
+
+// Spec 011 plan §6.4 (RN-PRG-23): compose gives training and the pages a plan whose getTodayPlan
+// applies plan.applyDeload while a manual deload is current. The program starts on Monday
+// 4-jan-2027 (seeded that day), and the app opens on Monday 1-feb-2027, in week 5.
+describe('plan decorado con el deload manual (RN-PRG-23)', () => {
+  const day = (s: string) => s as LocalDate;
+  const FEB_1 = day('2027-02-01');
+
+  async function deloadWorld() {
+    const db = openDatabase({ name: crypto.randomUUID() });
+    await start(planSeed, db, fixedClock('2027-01-04T08:00:00-06:00')).ready;
+    const app = start(planSeed, db, fixedClock('2027-02-01T08:00:00-06:00'));
+    await app.ready;
+    return { app, db };
+  }
+
+  type App = Awaited<ReturnType<typeof deloadWorld>>['app'];
+
+  async function activate(app: App, on = FEB_1) {
+    const started = await app.progression.startManualDeload(on);
+    if (!started.ok) throw new Error(started.error.code);
+  }
+
+  const items = (plan: TodayPlan) => (plan.kind === 'workout' ? plan.plannedItems : []);
+
+  it('AC-16: con el deload manual, getTodayPlan sale a la mitad y con RIR 4', async () => {
+    const { app } = await deloadWorld();
+    const before = await app.plan.getTodayPlan(FEB_1);
+    expect(before).toMatchObject({ kind: 'workout', position: { week: 5, isDeloadWeek: false } });
+
+    await activate(app);
+    const after = await app.plan.getTodayPlan(FEB_1);
+
+    expect(after).toEqual(applyDeload(before));
+    expect(after.position.isDeloadWeek).toBe(true);
+    expect(items(after).every((i) => i.targetRir[0] === 4 && i.targetRir[1] === 4)).toBe(true);
+    // Week 5 has a factor of 0.7 (seed): 0.5 replaces it (RN-PLN-30 (t)). With 3 sets both give 2,
+    // so the RIR is what changes the most this week.
+    expect(after.position.volumeFactor).toBe(0.5);
+  });
+
+  it('AC-17: la sesión que se empieza lleva las series de la tarjeta', async () => {
+    const { app } = await deloadWorld();
+    const planned = items(applyDeload(await app.plan.getTodayPlan(FEB_1)));
+    await activate(app);
+    expect(items(await app.plan.getTodayPlan(FEB_1))).toEqual(planned);
+
+    const started = await app.training.startWorkout(FEB_1);
+    if (!started.ok) throw new Error(started.error.code);
+
+    expect(started.value.items.map((i) => [i.order, i.plannedSets, i.targetRir]).sort()).toEqual(
+      planned.map((i) => [i.order, i.plannedSets, i.targetRir]).sort(),
+    );
+  });
+
+  it('AC-19: el domingo 7 sigue el deload; el lunes 8 vuelve al plan', async () => {
+    const { app } = await deloadWorld();
+    const monday8 = await app.plan.getTodayPlan(day('2027-02-08'));
+    await activate(app);
+
+    expect((await app.plan.getTodayPlan(day('2027-02-07'))).position.isDeloadWeek).toBe(true);
+    expect(await app.plan.getTodayPlan(day('2027-02-08'))).toEqual(monday8);
+  });
+
+  it('AC-20: terminar el deload devuelve el plan ese mismo día', async () => {
+    const { app } = await deloadWorld();
+    const before = await app.plan.getTodayPlan(FEB_1);
+    await activate(app);
+
+    const ended = await app.progression.endManualDeload(FEB_1);
+
+    expect(ended.ok).toBe(true);
+    expect(await app.plan.getTodayPlan(FEB_1)).toEqual(before);
+  });
+
+  it('AC-22: una sesión en curso no cambia al activar el deload', async () => {
+    const { app } = await deloadWorld();
+    const started = await app.training.startWorkout(FEB_1);
+    if (!started.ok) throw new Error(started.error.code);
+    const sets = (await app.training.getWorkoutView(started.value.id))?.sets.length;
+
+    await activate(app);
+
+    const workout = await app.training.getWorkout(started.value.id);
+    expect(workout?.items).toEqual(started.value.items);
+    expect((await app.training.getWorkoutView(started.value.id))?.sets).toHaveLength(sets ?? -1);
+  });
+
+  it('AC-29: si isManualDeloadActive falla, el día sale sin cambios y el error se registra', async () => {
+    const { app } = await deloadWorld();
+    const before = await app.plan.getTodayPlan(FEB_1);
+    await activate(app);
+    const boom = new Error('settings');
+    vi.spyOn(app.progression, 'isManualDeloadActive').mockRejectedValue(boom);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(await app.plan.getTodayPlan(FEB_1)).toEqual(before);
+    expect(error).toHaveBeenCalledWith(boom);
+  });
+
+  it('AC-1: en la semana 15, un manual que se solapa no cambia nada', async () => {
+    const { app, db } = await deloadWorld();
+    const week15 = day('2027-04-12');
+    const before = await app.plan.getTodayPlan(week15);
+    expect(before.position).toMatchObject({ week: 15, isDeloadWeek: true });
+
+    await putManualDeload(db, '2027-04-08');
+
+    expect(await app.plan.getTodayPlan(week15)).toEqual(before);
+  });
+
+  it('getWeekPlan no se decora (la tira de días no muestra series)', async () => {
+    const { app } = await deloadWorld();
+    const before = await app.plan.getWeekPlan(FEB_1);
+    await activate(app);
+
+    const after = await app.plan.getWeekPlan(FEB_1);
+    expect(after).toEqual(before);
+    expect(after.map((d) => d.position.isDeloadWeek)).toEqual(Array(7).fill(false));
+  });
+
+  it('progression lee el plan original: con el deload manual, la causa es solo manual', async () => {
+    const { app } = await deloadWorld();
+    await activate(app);
+
+    expect((await app.progression.getDeloadStatus(FEB_1)).activeReasons).toEqual(['manual']);
+    expect(await app.progression.getSuggestions([])).toEqual(new Map());
+  });
+
+  it('el deload manual da sugerencias de deload en la sesión (AC-17, RN-PRG-02)', async () => {
+    const { app } = await deloadWorld();
+    await activate(app);
+    const started = await app.training.startWorkout(FEB_1);
+    if (!started.ok) throw new Error(started.error.code);
+    const first = started.value.items[0]?.exerciseId;
+    if (!first) throw new Error('no item');
+
+    expect((await app.progression.getSuggestion(first))?.kind).toBe('deload');
   });
 });

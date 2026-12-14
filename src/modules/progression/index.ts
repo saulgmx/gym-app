@@ -5,23 +5,32 @@ import type { DataPort } from '@/shared/kernel';
 import {
   createProgression as createProgressionService,
   type ProgressionApi as ProgressionServiceApi,
-  type ProgressionDeps,
+  type ProgressionDeps as ProgressionServiceDeps,
 } from './application/service';
 import type { ProgressionBackup } from './domain/types';
 import { createProgressionDataPort } from './infrastructure/data-port';
+import { createSettingsRepository } from './infrastructure/settings-repository';
 
 // The service plus the backup port (RN-PRG-24, spec 011), which lives in infrastructure.
 export interface ProgressionApi extends ProgressionServiceApi {
   dataPort: DataPort<ProgressionBackup>;
 }
 
-export function createProgression(deps: ProgressionDeps & { db: Dexie }): ProgressionApi {
-  return { ...createProgressionService(deps), dataPort: createProgressionDataPort(deps.db) };
+/** Contract §4: the reads of the other modules, plus the database for progressionSettings. */
+export interface ProgressionDeps extends ProgressionServiceDeps {
+  db: Dexie;
 }
 
-export type { ProgressionDeps };
+export function createProgression(deps: ProgressionDeps): ProgressionApi {
+  const service = createProgressionService({
+    ...deps,
+    settings: createSettingsRepository(deps.db),
+  });
+  return { ...service, dataPort: createProgressionDataPort(deps.db) };
+}
+
 export { progressionStores } from './infrastructure/schema';
-export { useSuggestion, useSuggestions } from './ui/hooks';
+export { useDeloadStatus, useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
 
 // Domain types (contract §3), spec 010 T7.

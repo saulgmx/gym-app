@@ -7,8 +7,7 @@ import type { ProgressionBackup, ProgressionSettings } from '../domain/types';
 import { createProgressionDataPort } from '../infrastructure/data-port';
 
 // RN-PRG-24 (contract §4 and §6.2, plan of spec 011 §6.2): the progression backup port over
-// IndexedDB in memory, with the cases (l) and (m). The port reaches the public API through
-// createProgression in T11; until then it is tested from infrastructure.
+// IndexedDB in memory, with the cases (l) and (m). createProgression exposes it as `dataPort`.
 
 const opened: Dexie[] = [];
 
