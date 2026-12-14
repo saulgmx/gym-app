@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RedFlag } from '@/modules/health';
 import {
@@ -217,15 +217,13 @@ describe('useSuggestions', () => {
     await waitFor(() => {
       expect(result.current?.has(BENCH)).toBe(true);
     });
-    const calls = spy.mock.calls.length;
-
     rerender({ ids: [BENCH] }); // a new array, the same key
-    expect(spy.mock.calls.length).toBe(calls);
-
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     rerender({ ids: [PRESS] });
     await waitFor(() => {
       expect(result.current?.has(PRESS)).toBe(true);
     });
+    expect(spy.mock.calls.filter(([ids]) => ids.join() === BENCH)).toHaveLength(1);
     expect(seen.filter(([ids]) => ids === PRESS).map(([, got]) => got)).not.toContain(BENCH);
   });
 
