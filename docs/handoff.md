@@ -7,7 +7,7 @@
 - **Versión:** `v0.2.0` (specs 000 a 009), publicada el 13-dic-2026 con el PR #104. El tag apunta a `9fb5ed2`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
 - **Producción** (https://gym.saulgmx.com) sirve `v0.2.0`, el primer despliegue desde la rama `production` (ADR-0017). Se verificó en el iPhone: aviso de versión nueva, datos intactos y temporizador funcionando. **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
 - **ADR-0014** sigue en `Propuesto`: ya tiene las tres calibraciones (dominio, `application` y UI) y pasa a `Aceptado` después de la spec 012. En la 010, T15 y T19 (UI, `qwen3.8-27b-splash`) pasaron en el intento 1/3 sin ediciones del revisor; la evidencia está en el ADR.
-- **Spec 010 (progresión):** puntos de control A (dominio, PR #107), B (sugerencias y prellenado, PR #108) y C (banner y "Hoy subes", T14 a T20, PR del punto C) hechos. C deja `SuggestionBanner` en la tarjeta del ejercicio (en los dos modos), `TodayRises` en "Tu sesión de hoy" y `formatRiseValue`. **ADR-0020** sigue en `Propuesto`; pasa a `Aceptado` en T23.
+- **Spec 010 (progresión):** puntos de control A (dominio, PR #107), B (sugerencias y prellenado, PR #108) y C (banner y "Hoy subes", T14 a T20, PR #109) hechos. C deja `SuggestionBanner` en la tarjeta del ejercicio (en los dos modos), `TodayRises` en "Tu sesión de hoy" y `formatRiseValue`. **ADR-0020** sigue en `Propuesto`; pasa a `Aceptado` en T23.
 
 ## Siguiente tarea
 
