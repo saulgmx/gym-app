@@ -1,14 +1,14 @@
 # Plan técnico: Progresión de carga
 
-**Spec:** `specs/010-progresion/spec.md` · **Estado:** Borrador (pasos 1 a 4 aprobados) · **Fecha:** 13-dic-2026
+**Spec:** `specs/010-progresion/spec.md` · **Estado:** Aprobado (13-dic-2026) · **Fecha:** 13-dic-2026
 
-Se escribe por pasos, cada uno aprobado por el dueño del producto antes del siguiente, como el plan de la 009. Contratos actualizados antes del código: con el paso 1, `training.md` (`ExerciseSession.plannedSets`, decisión 41) y `progression.md` (firma de `suggest` y casos de borde, §6.1 del contrato, decisión 7); con el paso 2, `progression.md` §4 (API, hooks y prellenado, decisión 8); con el paso 3, `progression.md` §3 (`headline` y `detail`), RN-PRG-17 y §4 (`SuggestionBanner`, decisión 9). Ver §3.
+Escrito por pasos, cada uno aprobado por el dueño del producto antes del siguiente, como el plan de la 009. ADR nuevo: [ADR-0020](../../adr/0020-pruebas-de-mutacion-con-stryker.md) (Stryker, propuesto; §6.6). Contratos actualizados antes del código: con el paso 1, `training.md` (`ExerciseSession.plannedSets`, decisión 41) y `progression.md` (firma de `suggest` y casos de borde, §6.1 del contrato, decisión 7); con el paso 2, `progression.md` §4 (API, hooks y prellenado, decisión 8); con el paso 3, `progression.md` §3 (`headline` y `detail`), RN-PRG-17 y §4 (`SuggestionBanner`, decisión 9). Ver §3.
 
 ## 1. Resumen de la solución
 
 `progression` calcula la sugerencia de un ejercicio al leerla (spec decisión 12): su capa `application` pide a `training` las últimas sesiones del ejercicio y a `health` el dolor, y llama a `suggest`, una función pura de su dominio que aplica RN-PRG-00 a 07 y 10 a 17 en orden de precedencia. El mismo cálculo alimenta el prellenado (`suggestionProvider`, el puerto de `training`), el `SuggestionBanner` de la sesión y "Hoy subes".
 
-Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependencias nuevas, salvo lo que decida el paso de pruebas sobre Stryker (S-4).
+Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependencias de ejecución nuevas; Stryker entra como dependencia de desarrollo (ADR-0020).
 
 ## 2. Módulos afectados
 
@@ -31,7 +31,7 @@ Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependen
 
 **Paso 4:** sin cambios de contrato (todo en `app`). La spec §6.3, AC-21, AC-23 y AC-24 y `design-hoy.md` recogen cuándo se oculta, el diseño en dos columnas y la flecha.
 
-Pasos siguientes: presupuesto del bundle y estrategia de pruebas, con S-4.
+**Paso 6:** sin cambios de contrato. ADR-0020 (propuesto), su fila en el índice de ADRs y S-4 en la retrospectiva.
 
 ## 4. Datos
 
@@ -145,9 +145,30 @@ Fuente: el recuadro "Hoy subes" del tablero "Hoy D" (`HoyD.dc.html`, con `fases`
 - **La flecha se queda aquí:** en "Hoy subes" siempre es una subida, así que no aplica el motivo para quitarla del banner (§6.3). Si al terminar la spec el dueño del producto cambia la del banner, las dos quedan coherentes.
 - **Cargando:** con `useSuggestions` en `undefined` no se pinta nada ni se reserva espacio (spec §6.3).
 
-### 6.5
+### 6.5 Presupuesto del bundle (paso 5, aprobado 13-dic-2026)
 
-Pendiente: presupuesto del bundle.
+**Partida (13-dic, `main` en `v0.2.0`):** 179.64 kB gzip de 200 kB, con 20.36 kB de margen (la misma cifra que la 009 en T13).
+
+| Pieza | Estimación (gzip) |
+|---|---|
+| `domain`: `suggest`, rejilla y escalera, mensajes (los textos de la spec §6.2) | ~1.5-2 kB |
+| `application` y hooks | ~0.5 kB |
+| `SuggestionBanner` y su CSS | ~0.4 kB |
+| `TodayRises`, `formatRiseValue` y su CSS | ~0.4 kB |
+| **Total** | **~3 kB** → unos 183 kB |
+
+- **Sin carga diferida:** "Hoy" y la sesión son la primera pantalla y `progression` es pequeño; otro archivo costaría una petición más al abrir la app sin ahorrar casi nada. La regla general de carga diferida (S-7) es de la spec 012.
+- **Sin dependencias nuevas:** el redondeo, los textos y el formato de los números son propios (P-7).
+- **Tope de la 010: +5 kB (185 kB).** Se mide con `npm run size` en la última tarea de cada punto de control que toque UI, como en la 009. Si se pasa, se revisa antes de seguir: la 012 necesita margen para las gráficas (uPlot, cargado aparte, unos 20 kB).
+
+### 6.6 Mutaciones con Stryker (paso 6, aprobado 13-dic-2026; S-4)
+
+Detalle y motivo en [ADR-0020](../../adr/0020-pruebas-de-mutacion-con-stryker.md) (propuesto).
+
+- `@stryker-mutator/core` y `@stryker-mutator/vitest-runner` en `devDependencies`, con versión exacta; `stryker.config.json` con el runner de Vitest y `mutate: ["src/modules/progression/domain/**/*.ts"]`; `npm run mutate`.
+- Solo el dominio de `progression`, en local, en la tarea que lo pone en verde; no en el CI. Sin umbral de corte la primera vez: cada sobreviviente se mata con una prueba o se anota en `tasks.md` como equivalente.
+- La primera tarea de la 010 lo instala y lo prueba sobre el dominio en rojo (instala con `npm ci --strict-allow-scripts`, Trivy en verde, corre con Vitest 5). Si falla, ADR-0020 pasa a `Obsoleto` y se vuelve a los mutantes a mano (guía §3).
+- `application`, los hooks y la UI siguen con mutantes a mano cuando la tarea los pida (C-5).
 
 ## 7. Casos de borde por regla
 
@@ -176,7 +197,27 @@ Aprobados con el paso 1 (13-dic-2026). "Contadas" = las series hechas de una ses
 
 ## 8. Estrategia de pruebas
 
-Pendiente (paso de pruebas), con la decisión de S-4 (Stryker). Ya fijado: pruebas primero en todo `progression` (P-5, sin excepciones); el dominio con los ejemplos del contrato §7 y los casos de §7 de este plan, cada uno con su ID en el nombre.
+Paso 6, aprobado 13-dic-2026. **Pruebas primero** (P-5, ADR-0015) en todo `progression`, sin excepciones, y también en `formatRiseValue` y en `ExerciseSession.plannedSets`: commit en rojo en local, sin push. Las excepciones de `app` (estilos y colocación visual) se declaran en `tasks.md` con su motivo. Cada prueba cita su ID (`RN-PRG-06`, `AC-21`, `§7 (e)`). Cobertura del dominio > 80% (RNF-08). Mutaciones del dominio con Stryker (§6.6).
+
+| Criterio | Tipo de prueba | Archivo |
+|---|---|---|
+| RN-PRG-00 a 17, casos (a) a (r) de §7 y ejemplos del contrato §7 | Unitaria (dominio) | `modules/progression/__tests__/suggest.test.ts` |
+| Rejilla y escalera: RN-PRG-10, 11, 14; casos (h), (i), (j), (o) a (q) | Unitaria (dominio) | `modules/progression/__tests__/steps.test.ts` |
+| Textos, `headline` y `detail` (RN-PRG-17, spec §6.2) | Unitaria (dominio) | `modules/progression/__tests__/messages.test.ts` |
+| RN-PRG-00 y AC-27 como propiedad: bucle sobre un catálogo de prueba (con ejercicios `high`) y un juego de historiales, sin dependencias; AC-16 | Unitaria (dominio) | `modules/progression/__tests__/safety.test.ts` |
+| Lecturas en lote (cuenta de llamadas), ID desconocido, `deload: false`, dolor de `history[0]`, `limit: 5`, prellenado y `tone` (RN-PRG-16) | Contrato con API falsas en memoria | `modules/progression/__tests__/progression.test.ts` |
+| Hooks: `undefined` por clave, no lanzan (registran y dan `null` o `Map` vacío), `[]` sin consultar | Integración con `fake-indexeddb` | `modules/progression/__tests__/hooks.test.tsx` |
+| `ExerciseSession.plannedSets` (RN-TRN-08) | Unitaria y Dexie | `modules/training/__tests__/history.test.ts`, `dexie-repository.test.ts` |
+| `SuggestionBanner`: dos partes, sin `detail`, `data-kind` | Componente | `modules/progression/__tests__/suggestion-banner.test.tsx` |
+| `formatRiseValue` (AC-21, AC-24) | Unitaria | `app/__tests__/today-format.test.ts` |
+| AC-1 a 15, 17, 19 y 28: empezar Full body A con módulos reales, seed y `fake-indexeddb`; prellenado, banner en los dos modos, alternativa (AC-14), proveedor que falla (AC-15), restaurar un respaldo (AC-19) | Integración de página | `app/__tests__/session-suggestion.test.tsx` |
+| AC-18 (historial previo, sin nada que migrar) | Integración de página | `app/__tests__/session-suggestion.test.tsx` |
+| AC-21 a 24: "Hoy subes", orden, valores y cuándo se oculta | Integración de página | `app/__tests__/today-rises.test.tsx` |
+| AC-20: la base sigue en v3 | Sin cambios (la prueba existente sigue igual) | `app/__tests__/db.test.ts` |
+| AC-17 y AC-25: cerrar una sesión con 3 × 10 y ver la siguiente con 62.5 kg, el banner y "Hoy subes", también sin conexión | E2E | `tests/e2e/progression.spec.ts` |
+| AC-26: axe, banner y "Hoy subes" a 320 px | E2E | `tests/e2e/a11y.spec.ts` |
+| Presupuesto (§6.5) | `npm run size` | Última tarea de UI de cada punto de control |
+| Prellenado y banner en el iPhone, también en modo avión (C-6) | Manual | Tarea de verificación |
 
 ## 9. Riesgos
 
@@ -185,6 +226,11 @@ Pendiente (paso de pruebas), con la decisión de S-4 (Stryker). Ya fijado: prueb
 
 ## 10. Checklist de la constitución
 
-Se completa al aprobar el plan.
-
-- [ ] P-1 · [ ] P-2 · [ ] P-3 · [ ] P-4 · [ ] P-5 · [ ] P-6 · [ ] P-7 · [ ] P-8
+- [x] **P-1:** `suggest` nunca devuelve otro ejercicio y da `blocked` para `high` (propiedad en `safety.test.ts`); bandera roja o dolor ≥ 7 bloquean (RN-PRG-01, caso (n)); con dolor se baja hacia abajo y dos escalones; sin prellenado en `blocked` (RN-PRG-16); RIR sin anotar no sube (caso (e)).
+- [x] **P-2:** no cambia el esquema (sigue en v3) ni ningún formato de exportación; no se guarda nada.
+- [x] **P-3:** contratos de `progression` y `training` actualizados antes del código, con los casos de borde; sin `[POR DEFINIR]`.
+- [x] **P-4:** `progression` usa solo las API públicas de `training`, `plan` y `health`; `training` lo ve por su puerto; `compose` conecta sin ciclo; nadie toca tablas ajenas.
+- [x] **P-5:** dominio puro (`now` y los pasos entran como parámetros); pruebas primero en todo `progression`, sin excepciones; mutaciones con Stryker (ADR-0020).
+- [x] **P-6:** sin controles nuevos; contraste AA con tokens existentes; bundle con tope de +5 kB (§6.5).
+- [x] **P-7:** sin caché, eventos, `progressionSettings` ni dependencias de ejecución; Stryker solo en desarrollo y con ADR.
+- [x] **P-8:** no entra nada desde fuera; TypeScript estricto, sin `any` público.
