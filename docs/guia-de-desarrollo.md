@@ -94,6 +94,7 @@ Tras cada prueba en verde, romper el código a propósito y ver que falla la pru
 - `page.clock.install` (spec 003 T16): con el reloj pausado desde la carga, "Hoy" no sale del estado de carga (solo el `h1` oculto). Se deja fluir, y se pausa con `pauseAt` cuando la tarjeta ya se ve; desde ahí solo `runFor` lo mueve.
   - Se pausa respecto al `startedAt` guardado (en segundos enteros), no a una hora fija: en CI el clic de inicio puede llegar después de 1 s y se vería "18:41" (pasó en el PR #25; se reproduce con un `waitForTimeout(1500)` antes del clic).
   - El resto del E2E sigue con `setFixedTime` (`freezeClockAt`).
+  - Con el reloj pausado tampoco carga una recarga (se queda solo `main`) ni termina axe, que usa sus propios temporizadores. Para recargar o correr axe a una hora exacta tras `install`, `setFixedTime` respecto al instante guardado: congela `Date` y deja correr los temporizadores (spec 009 T14, `rest.spec.ts` y `a11y.spec.ts`).
 - Una serie sin valores no se marca hecha (RN-TRN-04): llenar kilos, reps y RIR antes del checkbox.
 - Recarga: un campo se guarda unos milisegundos después del Enter, y recargar antes corta la escritura. Las pruebas esperan a que IndexedDB tenga el valor (`waitForStoredSet` en `tests/e2e/helpers.ts`) y luego recargan.
 

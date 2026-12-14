@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+### Añadido
+
+- **Temporizador de descanso** (spec 009): al marcar una serie aparece una tarjeta en el pie de la sesión con el descanso del ejercicio, su rango y los controles "−15 s", "+15 s" y "Saltar". Avisa con un tono y un anuncio al llegar al mínimo y al terminar, sobrevive a una recarga, funciona sin conexión y mantiene la pantalla encendida mientras corre.
+
 ## [0.1.0] - 2026-11-23
 
 Primer release: el MVP. Agrupa las specs 000 a 008.

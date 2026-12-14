@@ -7,12 +7,14 @@ import {
   doSet,
   downloadBackup,
   freezeClockAt,
+  installClockAt,
   NOT_A_BACKUP,
   openTodayOn,
   openWednesday,
   painLevel,
   smallTouchTargets,
   startSession,
+  storedCompletedAt,
   TRAINED_TODAY,
   USER_TIME_ZONE,
   withoutShare,
@@ -492,6 +494,70 @@ test.describe('spec 007 AC-40: Ajustes y la vista previa', () => {
       await dialog.getByRole('button', { name: 'Reemplazar mis datos' }).click();
       await expect(section.getByRole('status')).toHaveText('Respaldo restaurado.');
       await expectAccessible(page);
+      expect(await fits(page)).toBe(true);
+    });
+  }
+});
+
+// Spec 009 AC-29: the session with the rest card, in both phases: axe, 44 × 44 px targets
+// ("−15 s", "+15 s" and "Saltar" among them), and nothing overflows at 320 px. At 320 px only the
+// card's buttons are measured: the SetTable fields are 37 px wide there, a bug from before
+// spec 009 (docs/ideas/set-table-320.md). The clock flows while the session loads and is then
+// fixed relative to the stored completedAt: a paused clock also stops axe's own timers, and the
+// analysis never ends.
+test.describe('spec 009 AC-29: la sesión con la tarjeta de descanso', () => {
+  test.use({ timezoneId: USER_TIME_ZONE });
+
+  const CARD_BUTTONS = ['−15 s', '+15 s', 'Saltar'];
+
+  /** The card's buttons smaller than 44 × 44 px, as `smallTouchTargets` reports them. */
+  async function smallCardButtons(page: Page) {
+    const card = page.locator('[data-rest]');
+    const small: string[] = [];
+    for (const name of CARD_BUTTONS) {
+      const box = await card.getByRole('button', { name, exact: true }).boundingBox();
+      if (!box || box.width < 44 || box.height < 44) {
+        const size = box
+          ? `${String(Math.round(box.width))} × ${String(Math.round(box.height))}`
+          : 'not on screen';
+        small.push(`button "${name}": ${size}`);
+      }
+    }
+    return small;
+  }
+
+  async function expectAccessible(page: Page, narrow: boolean) {
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    expect(await (narrow ? smallCardButtons(page) : smallTouchTargets(page))).toEqual([]);
+  }
+
+  const fits = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+
+  for (const viewport of [null, { width: 320, height: 640 }]) {
+    test(viewport ? 'a 320 px de ancho' : 'en el viewport por defecto', async ({ page }) => {
+      if (viewport) await page.setViewportSize(viewport);
+      await installClockAt(page, '2026-11-16T18:10:00-06:00');
+      await page.goto('/');
+      await startSession(page);
+      await doSet(page, 1, true);
+      const completedAt = await storedCompletedAt(page);
+
+      await page.clock.setFixedTime(completedAt + 60_000);
+      const resting = page.getByRole('group', { name: 'Descanso', exact: true });
+      await expect(resting.getByText('1:00', { exact: true })).toBeVisible();
+      for (const name of CARD_BUTTONS) {
+        await expect(resting.getByRole('button', { name, exact: true })).toBeVisible();
+      }
+      await expectAccessible(page, viewport !== null);
+      expect(await fits(page)).toBe(true);
+
+      await page.clock.setFixedTime(completedAt + 120_000); // the minimum
+      await expect(page.getByRole('group', { name: 'Ya puedes', exact: true })).toBeVisible();
+      await expectAccessible(page, viewport !== null);
       expect(await fits(page)).toBe(true);
     });
   }

@@ -112,6 +112,20 @@ export async function storedStartedAt(page: Page): Promise<string> {
   );
 }
 
+/**
+ * `completedAt` of the only done set, read from IndexedDB once it is written (an Instant, in whole
+ * seconds), in milliseconds. Spec 009 pauses the clock relative to it, like spec 003 does with
+ * `startedAt`.
+ */
+export async function storedCompletedAt(page: Page): Promise<number> {
+  const done = async () =>
+    (await storedRows<{ completedAt?: string }>(page, 'sets')).find((s) => s.completedAt);
+  await expect.poll(async () => Boolean(await done())).toBe(true);
+  const set = await done();
+  if (!set?.completedAt) throw new Error('No done set stored');
+  return Date.parse(set.completedAt);
+}
+
 /** Every row of a table of the app's `gym-app` database, read straight from IndexedDB. */
 export async function storedRows<Row>(page: Page, table: string): Promise<Row[]> {
   return page.evaluate(
