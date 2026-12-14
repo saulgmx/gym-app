@@ -68,6 +68,7 @@ Los textos exactos de los mensajes están en §6.2. Los criterios citan el resul
 | AC-14 | AC-2 y nunca hice Press de banca con mancuernas | En la sesión elijo "Cambiar a Press de banca con mancuernas" | Las series pasan a estar sin peso (RN-TRN-13) y el banner muestra la primera vez del ejercicio elegido |
 | AC-15 | `progression` falla al calcular una sugerencia | Empiezo Full body A | La sesión empieza igual, sin peso en ese ejercicio y sin banner (RN-TRN-16) |
 | AC-16 | Un ejercicio `lumbarRisk: 'high'` en un catálogo de prueba | Se calcula su sugerencia | `blocked`, nunca un peso (RN-PRG-00, P-1). Solo prueba de dominio: el seed no tiene ejercicios `high` |
+| AC-28 | La sesión anterior: Press de banca 3 × 10 con 60 kg, sin anotar el RIR de una serie | Empiezo Full body A | Las series empiezan con 60 kg y el banner dice "Mantén 60 kg. Anota el RIR para saber si puedes subir." (plan §7 (e)) |
 
 ### 4.2 Siempre al día
 
@@ -127,6 +128,7 @@ Aprobados con la spec (decisión 9); están en el contrato como RN-PRG-17. `X`, 
 | `blocked` | RN-PRG-00 | "Este ejercicio no está permitido por tu espalda. La app no sugiere carga para él." |
 | `increase` | RN-PRG-06, 13 | "Sube a X. La última vez hiciste N × M con Y, el tope del rango." (spec §6.1.1) |
 | `hold` | RN-PRG-07 | "Mantén X hasta llegar a N × max." (spec §6.1.2) |
+| `hold` por RIR sin anotar | RN-PRG-06 | "Mantén X. Anota el RIR para saber si puedes subir." Solo cuando el RIR vacío es lo único que impide subir (plan §7 (e)) |
 | `decrease` | RN-PRG-05 | "Baja a X. Las 2 últimas veces no llegaste a min reps con Y." |
 | `decrease` | RN-PRG-04 | "Baja a X. La última vez que hiciste este ejercicio la molestia lumbar fue de L/10." |
 | `add_rep` (reps) | RN-PRG-12 | "Haz M reps por serie. La última vez hiciste N × M′." |

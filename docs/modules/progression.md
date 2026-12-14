@@ -17,7 +17,7 @@ Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload y 
 ```ts
 interface ProgressionSettings {
   id: 'singleton';
-  incrementsKg: Record<Equipment, number>;   // por defecto barbell 2.5, dumbbell 2, machine 5, cable 2.5 [PROPUESTO], bodyweight 2.5 (lastre)
+  incrementsKg: Record<Equipment, number>;   // por defecto barbell 2.5, dumbbell 2, machine 5, cable 2.5, bodyweight 2.5 (lastre)
   assistanceStepKg: number;                  // por defecto 5: paso de la asistencia en Dominadas y Fondos (RN-PRG-14)
   manualDeloadFrom?: LocalDate;              // RF-36 "el usuario lo marca"
 }
@@ -54,17 +54,32 @@ interface DeloadStatus {
 interface WeeklyVolume { weekStart: LocalDate; byMuscle: Record<MuscleGroup, number> }  // series efectivas
 ```
 
-El núcleo es una función pura:
+El núcleo es una función pura (firma del plan de la spec 010 §6.1). El dominio no importa `training`, `plan` ni `health`: define la forma mínima de su entrada y `application` la arma con lo que devuelven sus API.
 
 ```ts
 // domain/suggest.ts
+interface SessionSet { weightKg: number | null; reps: number | null; rir: number | null; isExtra: boolean }
+interface SessionInput {
+  workoutId: ID;
+  repRange: [number, number];       // el de esa sesión (RN-PRG-15)
+  plannedSets: number;
+  sets: readonly SessionSet[];      // solo las hechas, por setNumber
+}
+interface ProgressionSteps {        // constantes del dominio hasta la spec 014
+  incrementsKg: Record<Equipment, number>;
+  assistanceStepKg: number;
+}
+
 function suggest(input: {
-  exercise: Exercise;
-  repRange: [number, number];
-  history: ExerciseSession[];       // más reciente primero
-  pain: { lastLevelInSessionWithExercise: number | null; threshold: number; redFlagActive: boolean; alertLevel: boolean };
-  incrementKg: number;
-  deload: boolean;
+  exercise: { id: ID; equipment: Equipment; metric: 'weight' | 'reps' | 'time'; lumbarRisk: LumbarRisk };
+  history: readonly SessionInput[];          // más reciente primero; application pide hasta 5
+  pain: {
+    lastSessionLevel: number | null;         // dolor de history[0]; null = sin entrada
+    latest: { level: number; redFlags: readonly string[] } | null;  // PainSummary.latest (RN-PRG-01)
+    threshold: number;
+  };
+  steps: ProgressionSteps;
+  deload: boolean;                           // false hasta la spec 011
   now: Instant;
 }): Suggestion;
 ```
@@ -126,6 +141,21 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | RN-PRG-21 | "Progreso" en una semana = la mejor serie de un ejercicio `isPrimary` supera a la de la semana anterior en peso, o en reps con el mismo peso. Un ejercicio que no se hizo en alguna de las dos semanas no cuenta ni como progreso ni como estancamiento (alternar dominadas y jalón no dispara el deload). | spec §6.3, pregunta 2 |
 | RN-PRG-30 | Serie efectiva para volumen: serie `done` con `RIR ≤ 4`; cuenta 1 para el músculo principal y 0.5 para cada secundario. [PROPUESTO] | RF-35 (v1.1) |
 
+### 6.1 Casos de borde (plan de la spec 010 §7)
+
+"Contadas" = las series hechas de una sesión que no son extra. Una sesión es **válida** si tiene al menos una serie contada; `suggest` evalúa las dos primeras válidas de `history`. `w` = el peso de la sesión.
+
+- **Peso de la sesión:** `w` = el menor peso de las series contadas (en asistencia, la mayor ayuda). RN-PRG-05 compara el `w` de las dos sesiones.
+- **Extras:** no cuentan ni para subir ni para bajar. Una sesión con solo extras no es válida; sin ninguna válida → `first_time`.
+- **RN-PRG-06:** necesita al menos `plannedSets` series contadas, todas con `reps ≥ max` y `rir ≥ 1`. Un RIR `null` no cumple (P-1) → `hold`; si es lo único que impide subir, el mensaje es "Mantén X. Anota el RIR para saber si puedes subir."
+- **RN-PRG-05:** alguna serie contada con `reps < min` en cada una de las dos últimas sesiones válidas, con el mismo `w`. Con una sola sesión válida no aplica.
+- **RN-PRG-04:** el dolor es el de `history[0]` (válida o no). Sin entrada de dolor → sin dolor. "Superó el umbral" = `nivel > threshold`.
+- **RN-PRG-01:** `latest.level ≥ 7` o alguna señal en `latest.redFlags`. Va antes que RN-PRG-03: sin historial y con alarma → `blocked`.
+- **Rejilla (RN-PRG-10, 11):** subir `max(arriba(w + paso), redondear(w × 1.025))`; bajar por rendimiento `min(abajo(w − paso), redondear(w × 0.95))`; por dolor `min(abajo(w − paso), abajo(w × 0.90))`. `arriba`, `abajo` y `redondear` llevan a múltiplos del paso; un empate en `redondear` va arriba. Nunca < 0; con `w = 0` (fuera de asistencia y lastre) → `hold` en 0. Cálculo en centésimas enteras y porcentajes como fracciones enteras.
+- **RN-PRG-12:** objetivo de `add_rep` = `min(max, menor rep contada + 1)` (+5 s en `time`); el tope cuenta solo si todas las contadas lo alcanzan.
+- **RN-PRG-14:** un peso fuera de la escalera sube al escalón superior más cercano y baja al inferior (por dolor, uno más). En un ejercicio `bodyweight` de peso, bajar por debajo de 0 solo si alguna serie contada de las sesiones evaluadas tuvo peso negativo; si no, `hold` en 0 (Puente de glúteo).
+- **`Suggestion`:** `targetReps` = el rango de la sesión evaluada, `[M, M]` en RN-PRG-12, `null` sin historial o en `blocked`; `targetRir` = `[3, 4]` en `first_time`, `[4, 4]` en `deload`, `null` en el resto; `reason.basedOnWorkoutId` = `history[0].workoutId` o `null`; `computedAt` = `now`.
+
 ## 7. Pruebas de dominio (escribir antes del código)
 
 - RN-PRG-06/10: 3 × 10 con 60 kg, rango 6-10, RIR 1, barra → `increase` a 62.5 kg (60 × 1.025 = 61.5 → redondea a 62.5).
@@ -156,5 +186,6 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 4. **Asistencia y lastre:** escalera de pasos fijos, 5 kg de asistencia y 2.5 kg de lastre (RN-PRG-14, `assistanceStepKg`, `incrementsKg.bodyweight` de 1.25 a 2.5). RN-PRG-12 decía que Dominadas y Fondos son `metric: 'reps'`, pero el seed los tiene en `weight` con asistencia negativa desde la spec 002.
 5. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.1); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
 6. **Spec 010 (13-dic-2026):** la spec construye `suggest` con RN-PRG-00 a 07 y 10 a 14, el cálculo al leer (`getSuggestion`, `getSuggestions`, hooks) y el `suggestionProvider`, sin tabla `suggestions`, sin eventos y sin `rebuild()`: la base sigue en v3 (decisión 12, enmienda al planear). RN-PRG-02 entra en el dominio con su prueba, pero la API pasa siempre `deload: false` hasta que la spec 011 conecte `getDeloadStatus` (spec 010, decisión 1). `progressionSettings`, `getSettings`, `updateSettings`, `setManualDeload` y `dataPort` esperan a la 014 y a la 011 (spec 010, decisión 2). Reglas nuevas: RN-PRG-15 (rango de la sesión anterior), RN-PRG-16 (prellenado) y RN-PRG-17 (textos); RN-PRG-01 precisa su fuente. "Para la próxima sesión" (`NextSessionList`) sale de la 010 y pasa a una spec posterior. Los casos de borde de cada regla los añade el plan de la 010.
+7. **Plan de la spec 010, paso 1 (13-dic-2026):** firma de `suggest` con tipos de entrada propios del dominio, `repRange` por sesión (RN-PRG-15), la última entrada de dolor en vez de booleanos (RN-PRG-01 se decide en el dominio) y los dos pasos de la escalera en `steps`. Casos de borde en §6.1. El incremento de polea (2.5) deja de ser propuesta. `training` añade `ExerciseSession.plannedSets` (su decisión 41).
 
 Preguntas abiertas: ninguna.
