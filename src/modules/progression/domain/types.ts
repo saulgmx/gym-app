@@ -1,0 +1,75 @@
+import type { ID, Instant } from '@/shared/kernel';
+
+// Domain types of `progression` (docs/modules/progression.md §3, plan of spec 010 §6.1). The domain
+// does not import `plan`, `training` or `health` (architecture §5.2): it declares the minimal shape
+// it needs, and `application` builds it from their APIs.
+
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight';
+
+/** Default steps until Ajustes makes them configurable (spec 014): contract §2. */
+export interface ProgressionSteps {
+  incrementsKg: Readonly<Record<Equipment, number>>;
+  /** Assistance step below 0 in Dominadas and Fondos (RN-PRG-14). */
+  assistanceStepKg: number;
+}
+
+export type LumbarRisk = 'low' | 'medium' | 'high';
+export type ExerciseMetric = 'weight' | 'reps' | 'time';
+
+export type SuggestionKind =
+  | 'first_time' // no history
+  | 'increase'
+  | 'hold'
+  | 'decrease'
+  | 'add_rep' // reps or time metric: +1 rep or +5 s per set (RN-PRG-12)
+  | 'deload'
+  | 'blocked'; // high lumbar risk, red flag or pain in alert
+
+export interface Suggestion {
+  exerciseId: ID;
+  kind: SuggestionKind;
+  targetWeightKg: number | null;
+  targetReps: [number, number] | null;
+  targetRir: [number, number] | null;
+  /** In Spanish, ready to show: the full text of RN-PRG-17. */
+  message: string;
+  /** The action, for the banner ("Sube a 62.5 kg."; "Primera vez" in first_time). */
+  headline: string;
+  /** The reason: the rest of `message`, or null. */
+  detail: string | null;
+  reason: { basedOnWorkoutId: ID | null; ruleId: string };
+  computedAt: Instant;
+}
+
+export interface SessionSet {
+  weightKg: number | null;
+  reps: number | null;
+  rir: number | null;
+  isExtra: boolean;
+}
+
+export interface SessionInput {
+  workoutId: ID;
+  /** The range of that session (RN-PRG-15). */
+  repRange: [number, number];
+  plannedSets: number;
+  /** Only the done sets, by setNumber. */
+  sets: readonly SessionSet[];
+}
+
+export interface SuggestInput {
+  exercise: { id: ID; equipment: Equipment; metric: ExerciseMetric; lumbarRisk: LumbarRisk };
+  /** Most recent first; application asks for up to 5. */
+  history: readonly SessionInput[];
+  pain: {
+    /** Pain of history[0], the last session with the exercise; null = no entry. */
+    lastSessionLevel: number | null;
+    /** PainSummary.latest, from any session (RN-PRG-01). */
+    latest: { level: number; redFlags: readonly string[] } | null;
+    threshold: number;
+  };
+  steps: ProgressionSteps;
+  /** Always false until spec 011 (spec 010 decision 1). */
+  deload: boolean;
+  now: Instant;
+}

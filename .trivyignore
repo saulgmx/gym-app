@@ -3,5 +3,7 @@
 
 # glob 11 / minimatch 10 via workbox-build (vite-plugin-pwa): build-only, own patterns, never
 # reach the bundle (docs/specs/000-fase-0/plan.md, risks). Fixed only in glob 14 / minimatch 11.
+# The same minimatch 10.2.6 comes with @stryker-mutator/core: local dev tool, own globs from
+# stryker.config.json (docs/specs/010-progresion/tasks.md, T1).
 CVE-2026-118764 exp:2027-02-28
 CVE-2026-118773 exp:2027-02-28
