@@ -2,14 +2,9 @@ import 'fake-indexeddb/auto';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RedFlag } from '@/modules/health';
-import {
-  createProgression,
-  useSuggestion,
-  useSuggestions,
-  type ProgressionApi,
-} from '@/modules/progression';
+import { createProgression, useSuggestion, useSuggestions } from '@/modules/progression';
 import type { ID, LocalDate } from '@/shared/kernel';
-import { closeTestDatabases } from './test-app';
+import { closeTestDatabases, lastTestDatabase } from './test-app';
 import { setup } from './test-sessions';
 
 // Hooks of `progression` (contract §4, plan of spec 010 §6.2, spec §6.4) with the real modules,
@@ -30,6 +25,7 @@ async function world() {
   const ctx = await setup('2026-11-23T08:00:00-06:00');
   const { services } = ctx;
   const progression = createProgression({
+    db: lastTestDatabase(),
     clock: services.clock,
     training: services.training,
     plan: services.plan,
@@ -70,8 +66,8 @@ async function finish({ services }: World, workoutId: ID) {
   if (!finished.ok) throw new Error(finished.error.code);
 }
 
-/** A ProgressionApi whose reads fail, to check that the hooks never throw (spec §6.4). */
-function failing(): ProgressionApi {
+/** The reads of a ProgressionApi, failing, to check that the hooks never throw (spec §6.4). */
+function failing(): Parameters<typeof useSuggestion>[0] {
   const boom = () => Promise.reject(new Error('storage'));
   return {
     getSuggestion: boom,
