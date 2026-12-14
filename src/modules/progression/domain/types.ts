@@ -1,4 +1,4 @@
-import type { ID, Instant } from '@/shared/kernel';
+import type { ID, Instant, LocalDate } from '@/shared/kernel';
 
 // Domain types of `progression` (docs/modules/progression.md §3, plan of spec 010 §6.1). The domain
 // does not import `plan`, `training` or `health` (architecture §5.2): it declares the minimal shape
@@ -72,4 +72,31 @@ export interface SuggestInput {
   /** Always false until spec 011 (spec 010 decision 1). */
   deload: boolean;
   now: Instant;
+}
+
+// Deload (contract §3, plan of spec 011 §6.1).
+
+export type DeloadActiveReason = 'scheduled' | 'manual';
+export type DeloadRecommendedReason = 'stalled_3_weeks' | 'pain_2_sessions';
+
+export interface DeloadStatus {
+  active: boolean;
+  /** In this order: scheduled, manual. */
+  activeReasons: DeloadActiveReason[];
+  /** Never true with `active` nor with an upcoming manual deload. */
+  recommended: boolean;
+  /** In this order: stalled_3_weeks, pain_2_sessions; empty when not recommended. */
+  recommendedReasons: DeloadRecommendedReason[];
+  /** null: no manual deload, or expired. */
+  manual: { from: LocalDate; to: LocalDate; state: 'current' | 'upcoming' } | null;
+}
+
+/** A session of an `isPrimary` exercise (RN-PRG-21). */
+export interface PrimarySession {
+  exerciseId: ID;
+  metric: ExerciseMetric;
+  /** Workout.date (RN-TRN-09). */
+  date: LocalDate;
+  /** The done sets, extras included. */
+  sets: readonly { weightKg: number | null; reps: number | null }[];
 }
