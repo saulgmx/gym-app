@@ -16,7 +16,7 @@ Al empezar o cerrar una spec se actualiza su fila: estado, PRs y versión public
 | 3 | [`007-respaldo`](007-respaldo/) | Módulo `data`, pestaña "Ajustes", respaldo JSON | — | — | Hecha | #58 a #65 |
 | 3 | [`008-csv`](008-csv/) | "Exportar series (CSV)" en Ajustes; cierra la fase 3 (publicada como `v0.1.0`, #86) | — | — | Hecha | #66 a #68, #70, #73, #75 y el de cierre |
 | 4 | [`009-temporizador`](009-temporizador/) | Temporizador de descanso al completar una serie; calibración de UI de Qwen (ADR-0014) | RF-15 | — | Hecha | #79, #80 (spec, plan y tareas), #98 (A), #99 (B), #102 (C), #103 (D); publicada como `v0.2.0` (#104) |
-| 4 | [`010-progresion`](010-progresion/) | Dominio RN-PRG-00 a 17 (pruebas primero), sugerencias calculadas al leer (sin tabla, base sin cambios), prellenado del peso, `SuggestionBanner`, "Hoy subes". "Para la próxima sesión" pasa a [`ideas/`](../ideas/para-la-proxima-sesion.md) | RF-12, 30 | — | En curso | Spec, plan y tareas aprobados el 13-dic-2026 (PR #106). Punto A (dominio): PR #107. Punto B (sugerencias y prellenado): PR #108. Punto C (banner y "Hoy subes"): PR #109 |
+| 4 | [`010-progresion`](010-progresion/) | Dominio RN-PRG-00 a 17 (pruebas primero), sugerencias calculadas al leer (sin tabla, base sin cambios), prellenado del peso, `SuggestionBanner`, "Hoy subes". "Para la próxima sesión" pasa a [`ideas/`](../ideas/para-la-proxima-sesion.md) | RF-12, 30 | — | Hecha | #106 (spec, plan y tareas), #107 (A), #108 (B), #109 (C), #110 (D) |
 | 4 | `011-deload` | RN-PRG-20 y 21, aviso en "Hoy", deload manual, 50% de series | RF-36, RF-05 | 010 | Pendiente | — |
 | 4 | `012-progreso` | Pestaña "Progreso": gráfica por ejercicio y de dolor; `shared/ui/Chart` con uPlot cargado aparte (el bundle inicial está cerca de su límite de 200 kB) | RF-31, RF-33 | — | Pendiente | — |
 | 4 | `013-peso-corporal` | Tabla `bodyMetrics` (base v4), registro y gráfica con meta semanal, respaldo | RF-34 | 012 | Pendiente | — |
@@ -27,6 +27,6 @@ Notas de la fase 4 (acordada el 20-nov-2026):
 - Al cerrar cada spec se publica un *minor*: la 009 será `v0.2.0` ([`release.md`](../release.md)).
 - Hasta la 014, los incrementos, el paso de asistencia y el umbral de dolor son constantes del dominio.
 - El plan editable (RF-04) queda en la fase 5 (v1.1). Las alertas de dolor ya llegaron con la spec 005.
-- Pendientes de la [retrospectiva del MVP](../retros/mvp-fases-0-3.md) por decidir: S-3, S-4, S-6, S-7, S-8, X-2, X-4, F-3 y las preguntas abiertas de su §5. S-4 (Stryker) se decidió al planear la 010 (ADR-0020, propuesto); S-3, con la aceptación de ADR-0014. Cuándo toca cada uno, en la tabla de la retrospectiva.
+- Pendientes de la [retrospectiva del MVP](../retros/mvp-fases-0-3.md) por decidir: S-3, S-4, S-6, S-7, S-8, X-2, X-4, F-3 y las preguntas abiertas de su §5. S-4 (Stryker) se decidió al planear la 010 (ADR-0020, aceptado al cerrarla); S-3, con la aceptación de ADR-0014. Cuándo toca cada uno, en la tabla de la retrospectiva.
 
 La versión narrativa del historial (hasta el 21-nov-2026) está en git: `git show 752b848:docs/handoff-history.md`.

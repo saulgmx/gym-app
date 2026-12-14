@@ -30,4 +30,4 @@ Reglas:
 | [0017](0017-ambientes-y-flujo-de-ramas.md) | Trunk-based con ambiente de desarrollo y producción por versión | Aceptado |
 | [0018](0018-versiones-fijadas-de-herramientas-de-ci.md) | Versiones fijadas de las herramientas de CI, revisadas contra avisos de seguridad | Aceptado |
 | [0019](0019-postura-de-seguridad-del-repositorio.md) | Postura de seguridad del repositorio: checks requeridos, reporte privado y CodeQL, sin Scorecard | Aceptado |
-| [0020](0020-pruebas-de-mutacion-con-stryker.md) | Pruebas de mutación del dominio con Stryker | Propuesto |
+| [0020](0020-pruebas-de-mutacion-con-stryker.md) | Pruebas de mutación del dominio con Stryker | Aceptado |

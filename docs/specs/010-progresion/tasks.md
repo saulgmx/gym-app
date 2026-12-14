@@ -59,7 +59,7 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 |---|---|---|---|---|---|---|
 | T21 | E2E: `tests/e2e/progression.spec.ts` (cerrar Full body A con Press de banca 3 × 10 con 60 kg y RIR 1, y en la siguiente Full body A ver 62.5 kg prellenado, el banner y "Hoy subes"; lo mismo sin conexión) y en `a11y.spec.ts` la sesión con el banner y "Hoy" con "Hoy subes" (axe, 320 px) | `tests/e2e` | Chromium y WebKit en verde; mutantes E2E detectados tras reconstruir (sin prellenado, recuadro sin contraste) | AC-17, 25, 26 | C | ☑ |
 | T22 | Verificación en el iPhone (C-6), en desarrollo después de fusionar C: prellenado, banner en los dos modos, "Hoy subes", modo avión. Decidir la flecha del banner (plan §6.3). Revisar el caso (o) en Dominadas (contrato, decisión 11): en 0 sin llegar al mínimo dos veces dice "Sigue sin asistencia…" en vez de proponer asistencia; si molesta, la salida recomendada es marcar en el catálogo de `plan` qué ejercicios admiten asistencia (spec aparte) | — | Lista de la spec revisada; decisión de la flecha anotada aquí | AC-1 a 28 (manual) | U | ☑ |
-| T23 | Cierre: ADR-0020 a `Aceptado` (u `Obsoleto` según T3 y T7) con su fila del índice; `CHANGELOG.md` `[Sin publicar]`; fila de la 010 en `specs/README.md` como "Hecha" con sus PR; `handoff.md` | docs | Revisión | — | C | ☐ |
+| T23 | Cierre: ADR-0020 a `Aceptado` (u `Obsoleto` según T3 y T7) con su fila del índice; `CHANGELOG.md` `[Sin publicar]`; fila de la 010 en `specs/README.md` como "Hecha" con sus PR; `handoff.md` | docs | Revisión | — | C | ☑ |
 
 **Punto de control D:** PR "progression: e2e and close".
 
