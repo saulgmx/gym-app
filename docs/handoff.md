@@ -13,8 +13,8 @@
 
 **Spec 010, T22** (tú, en el iPhone, en desarrollo), en dos días: la sugerencia sale del historial y solo se cierra una sesión por día (RN-TRN-27). Después T23 (cierre) en la misma rama, según [`specs/010-progresion/tasks.md`](specs/010-progresion/tasks.md).
 
-- **Día 1 (13-dic):** desde "Otra sesión de esta semana", una sesión que se repita en tu siguiente día de pesas; un solo ejercicio (por ejemplo, Press de banca) con todas las series al tope del rango y RIR 1-2; "Terminar y guardar lo hecho" con dolor 0. El banner de "Primera vez" ya se ve en cualquier ejercicio sin historial.
-- **Día 2:** "Hoy subes" en "Hoy"; al empezar, el peso prellenado y el banner en la tarjeta compacta y en la completa; lo mismo en modo avión.
+- **Día 1 (13-dic), hecho:** en desarrollo (programa desde el lunes 7-dic) se cerró "Mié 9 · Full body B" con dolor 0: Press inclinado con mancuernas 2 × 8 con 14 kg, RIR 2; Fondos en paralelas 1 × 10 con 25 kg de asistencia, RIR 1 (1 serie planificada en la semana 1); Prensa de piernas elegida en lugar de Hack squat, sin series.
+- **Día 2 (lunes 14-dic, semana 2, Full body B), esperado:** "Hoy subes" con una fila, "Fondos en paralelas, Asist. 20 kg". En la sesión, Fondos prellenado en −20 con "Con asistencia" y el banner "Baja la asistencia a 20 kg." / "La última vez hiciste 1 × 10 con 25 kg de asistencia, el tope del rango."; Press inclinado en 14 con "Mantén 14 kg hasta llegar a 2 × 12."; el resto sin peso y "Primera vez". Revisar en las dos tarjetas y en modo avión; el usuario manda capturas.
 - **Para revisar en T22 con el uso real:**
   - La flecha del banner (plan §6.3).
   - El caso (o) del contrato (decisión 11): Dominadas en 0 sin llegar al mínimo dos veces dice "Sigue sin asistencia…" en vez de proponer asistencia; en Puente de glúteo los textos en 0 dicen "sin asistencia".
