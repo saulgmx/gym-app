@@ -27,7 +27,8 @@ Restricción de producto: la app nunca sugiere peso muerto ni impacto (espondilo
 | Anterior / Siguiente | **Ya implementado** |
 | "Terminar y guardar", Cierre, PainGate | spec 005 |
 | Temporizador de descanso con "−15 s", "+15 s" y "Saltar" (reemplaza "+30 s"); Wake Lock solo durante el descanso | spec 009 |
-| Recuadro de sugerencia y "Última vez" | fase 4 |
+| Recuadro de sugerencia, en la tarjeta compacta y en la completa | spec 010 |
+| "Última vez" | No se construye: la columna "Anterior" y el mensaje del recuadro cubren RF-12 (spec 010, decisión 4) |
 
 El tablero dibuja piezas de fases futuras (descanso, sugerencia, "Última vez", "Terminar y guardar"); están marcadas o fuera del alcance de la spec 004 y **no deben construirse ahora**.
 
@@ -79,7 +80,7 @@ Opciones en la spec 004:
   - chips de series ("2 series", las planificadas), reps ("6-10 reps", o "30-45 s" en ejercicios por tiempo) y RIR ("RIR 3-4"), todos tomados del ejercicio;
   - consejo del ejercicio y nota de la plantilla (texto secundario, sin etiqueta);
   - "Cambiar a <alternativa>" (deshabilitado si hay series hechas, con "Para cambiar de ejercicio, desmarca las series hechas"; si no hay alternativa, no se muestra).
-- **Fase 4:** recuadro de sugerencia ("Sube a 52.5 kg") y "Última vez". En el tablero llevan la marca "Fase 4".
+- **Spec 010:** recuadro de sugerencia ("Sube a 52.5 kg") en los dos modos: en la compacta, debajo de la línea de series; en la completa, entre el nombre y los chips, como en el tablero. La compacta deja de ser "sin sugerencia" (spec 010 §6.1, decisión 5). **Sin la flecha del tablero:** solo encaja en las subidas, y el tono va en un borde izquierdo de color (spec 010 plan §6.3); el dueño del producto lo revisará al terminar la spec. "Última vez", marcada "Fase 4" en el tablero, no se construye (decisión 4).
 - Botón "Ver detalles" / "Ocultar detalles" con `aria-expanded`, 44 px de alto.
 - Valores del tablero que son de ejemplo: el chip de RIR sale del ejercicio y "Máximo N series" depende del ejercicio.
 

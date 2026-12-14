@@ -58,6 +58,7 @@ interface SetLog {
 
 interface ExerciseSession {          // salida de getExerciseHistory
   workoutId: ID; date: LocalDate; repRange: [number, number];
+  plannedSets: number;              // del ítem del ejercicio en ese workout, como repRange (spec 010)
   sets: SetLog[];                   // solo las completadas, en orden
 }
 
@@ -263,7 +264,7 @@ No escucha eventos. Los eventos se publican desde que un módulo los escuche (`W
 | RN-TRN-05 | Al marcar `done` se fija `completedAt = clock.now()`; al desmarcar se borra y los valores se conservan. | RF-11 |
 | RN-TRN-06 | `finishWorkout` exige `painGate.hasPainEntry(workoutId)`; si no, `training/pain-required`. | RF-21 |
 | RN-TRN-07 | `completed` y `discarded` son estados finales en v1: ninguna operación cambia sus series ni sus `notes`, y todas devuelven `training/workout-closed`. Un workout `discarded` no se recupera. Mientras está `in_progress` todo se puede editar, también las series ya hechas. | P-7, decisión 1 |
-| RN-TRN-08 | `getExerciseHistory` devuelve solo workouts `completed` y series `done`, del más reciente al más antiguo (por `date` y, si coinciden, por `startedAt`). `before` es exclusivo (`date < before`); sin `limit`, todas. Las series van por `setNumber` y `repRange` sale del ítem de ese ejercicio en ese workout. Un workout sin series hechas del ejercicio no aparece. | RF-12, RF-31, decisión 9 |
+| RN-TRN-08 | `getExerciseHistory` devuelve solo workouts `completed` y series `done`, del más reciente al más antiguo (por `date` y, si coinciden, por `startedAt`). `before` es exclusivo (`date < before`); sin `limit`, todas. Las series van por `setNumber`, y `repRange` y `plannedSets` salen del ítem de ese ejercicio en ese workout. Un workout sin series hechas del ejercicio no aparece. | RF-12, RF-31, decisión 9 |
 | RN-TRN-09 | `date` del workout es el día local en que empezó, aunque termine después de medianoche. | ADR-0009 |
 | RN-TRN-10 | `removeSet` solo aplica a series no hechas y nunca deja un ejercicio sin series; renumera `setNumber`. Si no aplica, `training/set-not-removable`. `addExtraSet` añade la serie `n + 1` con `isExtra: true` mientras `n < maxSets` (cuenta todas las series del ejercicio); si no, `training/max-sets-reached`. La serie nueva copia el `weightKg` de la última serie del ejercicio, con `reps` y `rir` en `null`. Renumerar conserva `isExtra`. | RF-16, RN-PLN-05, decisión 8 |
 | RN-TRN-11 | Al marcar una serie como hecha, la serie `setNumber + 1` del mismo ejercicio, si no está hecha y su `weightKg` es `null`, recibe ese `weightKg`, en la misma transacción. Reps y RIR no se copian. | P-6, decisión 2 |
@@ -369,3 +370,4 @@ RF-10 a RF-17, RF-18 (solo durante el descanso, spec 009), RF-19 a RF-21, RF-23,
 38. **Plan de la spec 009 (contrato v1.36, 20-nov-2026):** `restOf(state, restSeconds, now, adjustment)` pura en `domain/rest.ts`, y `restTimer(view, now, adjustment)` pública en `application/rest.ts`, como `progressOf` y `workoutProgress`. El ajuste lleva el `setId` de su serie: si no es la de referencia, se ignora, así que el reinicio de RN-TRN-34 es puro y el store de `app` no vigila la vista. `restSignal(prev, next, byTime)` pura (RN-TRN-35): 1 tono al pasar a `ready` y 2 al terminar, solo con `byTime`; el paso a `ready` sin `byTime` (control o vuelta a primer plano) se anuncia sin tono; con `min = max` el fin por tiempo da 2 tonos. `RestTimer` es solo presentación; los ajustes (Zustand), el sonido (Web Audio), el Wake Lock y el foco viven en `app`. Casos de borde en el plan §6.1.
 39. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.36); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
 40. **Spec 009 T1 (12-dic-2026):** casos de borde de RN-TRN-32, aprobados por el dueño del producto antes de las pruebas: serie hecha sin `completedAt` (no es referencia ni pendiente), serie hecha sin ítem (lanza si compite por la referencia) y cuándo lanza `restTimer` por un ejercicio que falta en la vista (solo si necesita el rango).
+41. **Plan de la spec 010 (13-dic-2026):** `ExerciseSession` gana `plannedSets`, del ítem del ejercicio en ese workout (RN-TRN-08). `progression` lo necesita para "todas las series planificadas" (RN-PRG-06) y para "N × M" en sus mensajes. Es aditivo: "Anterior" y `useLastSession` no cambian.

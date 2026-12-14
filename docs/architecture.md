@@ -87,7 +87,7 @@ flowchart TD
 |---|---|---|---|
 | `plan` | Catálogo de ejercicios, programa, bloques, plantillas; qué toca hoy | `exercises`, `programs`, `blocks`, `templates` | [modules/plan.md](modules/plan.md) |
 | `training` | Sesión en curso, series, historial | `workouts`, `sets` | [modules/training.md](modules/training.md) |
-| `progression` | Sugerencia de carga, deload, volumen semanal | `suggestions`, `progressionSettings` | [modules/progression.md](modules/progression.md) |
+| `progression` | Sugerencia de carga, deload, volumen semanal | `progressionSettings` (spec 014); las sugerencias se calculan al leerlas | [modules/progression.md](modules/progression.md) |
 | `health` | Dolor lumbar, banderas rojas, alertas, peso corporal | `painEntries`, `bodyMetrics`, `healthSettings` | [modules/health.md](modules/health.md) |
 | `data` | Exportar/importar JSON y CSV, respaldo, borrado | `dataMeta` | [modules/data.md](modules/data.md) |
 | `shared` | Kernel (tipos, `Result`, `Clock`), bus de eventos, UI genérica, tokens | Ninguna | [modules/shared.md](modules/shared.md) |
@@ -185,23 +185,16 @@ sequenceDiagram
   participant CP as ClosePage
   participant H as health
   participant T as training
-  participant B as bus
   participant PR as progression
   CP->>H: recordPain(workoutId, {level, redFlags})
-  H->>B: publish('health/PainRecorded')
-  opt umbral superado o tendencia
-    H->>B: publish('health/PainAlertRaised')
-  end
   CP->>T: finishWorkout(workoutId, {notes})
-  T->>B: publish('training/WorkoutCompleted')
-  B-->>PR: onWorkoutCompleted
-  PR->>T: getExerciseHistory(exerciseIds)
-  PR->>H: getPainSummary()
-  PR->>PR: calcula sugerencias y deload (domain)
-  PR->>PR: guarda suggestions
+  Note over PR: después, al leer una sugerencia (Hoy, sesión):
+  PR->>T: getExerciseHistory(exerciseId, {limit: 2})
+  PR->>H: getPainSummary(), getPainForWorkouts(...)
+  PR->>PR: suggest (domain)
 ```
 
-Si `recordPain` falla, no se llama a `finishWorkout`: la sesión sigue `in_progress` y se puede reintentar. El orden garantiza que `progression` siempre vea el dolor de la sesión cuando recalcula.
+Si `recordPain` falla, no se llama a `finishWorkout`: la sesión sigue `in_progress` y se puede reintentar. Las sugerencias no se guardan: se calculan al leerlas, así que siempre ven la sesión cerrada y su dolor (spec 010, decisión 12).
 
 ### 6.4 Recuperar sesión en curso (RF-19)
 
@@ -226,7 +219,7 @@ sequenceDiagram
   D->>Ports: transacción rw: current() otra vez e importData en orden (plan → training → health)
 ```
 
-La importación es todo o nada: se ejecuta en una sola transacción Dexie sobre todas las tablas afectadas. Desde la fase 4, `data` llamará a `progression.rebuild()` al terminar. Detalle: [modules/data.md](modules/data.md) y spec 007 plan §6.9.
+La importación es todo o nada: se ejecuta en una sola transacción Dexie sobre todas las tablas afectadas. No hace falta reconstruir nada después: las sugerencias se calculan al leerlas (spec 010, decisión 12). Detalle: [modules/data.md](modules/data.md) y spec 007 plan §6.9.
 
 ## 7. Conceptos transversales
 
@@ -261,12 +254,14 @@ Catálogo completo en cada contrato de módulo; resumen:
 | Evento | Publica | Escuchan |
 |---|---|---|
 | `training/WorkoutStarted` | training | — (el Wake Lock depende del descanso, que `app` calcula; spec 009 plan §6.5) |
-| `training/SetLogged` | training | progression (volumen, v1.1) |
-| `training/WorkoutCompleted` | training | progression |
-| `training/WorkoutDiscarded` | training | progression |
-| `health/PainRecorded` | health | progression |
+| `training/SetLogged` | training | progression (volumen, v1.1; su spec decide si lo necesita) |
+| `training/WorkoutCompleted` | training | — (`progression` calcula al leer, spec 010 decisión 12) |
+| `training/WorkoutDiscarded` | training | — |
+| `health/PainRecorded` | health | — |
 | `health/PainAlertRaised` | health | app (aviso en Hoy) |
-| `plan/PlanChanged` | plan | progression |
+| `plan/PlanChanged` | plan | — |
+
+Hasta la spec 010 ningún módulo publica eventos: cada uno se publica cuando alguien lo escuche (P-7).
 
 ### 7.3 Persistencia
 
@@ -274,7 +269,7 @@ Catálogo completo en cada contrato de módulo; resumen:
 - `app/db.ts` compone los esquemas y es el único lugar donde se declara `db.version(n)`. Cada módulo aporta sus funciones `upgrade` para la versión en que cambia.
 - Escrituras de más de una tabla del mismo módulo van en una transacción. **No hay transacciones entre módulos**, salvo la importación de `data` (§6.5), que es la única excepción permitida.
 - La UI lee con `useLiveQuery` a través de hooks expuestos por cada módulo (por ejemplo `useWorkout(id)`), nunca con consultas Dexie directas.
-- Las sugerencias de `progression` son una **caché derivada**: se pueden borrar y reconstruir con `progression.rebuild()`. Por eso no se exportan; sí se exportan sus ajustes (`progressionSettings`) [PROPUESTO].
+- Las sugerencias de `progression` **no se guardan**: se calculan al leerlas desde `training` y `health` (spec 010, decisión 12). Sí se exportarán sus ajustes (`progressionSettings`, spec 014).
 - **Ajustes repartidos por dueño** [PROPUESTO]: la tabla única `settings` de spec §9 se divide en `progressionSettings` (incrementos), `healthSettings` (umbral de dolor, meta de peso) y `uiPreferences` en `app` (unidad de visualización, acento), para que ningún módulo lea tablas ajenas.
 
 Tablas e índices: ver el contrato de cada módulo. La versión 1 de la base solo tiene las tablas de `plan` (spec 001); cada módulo añade las suyas en una versión nueva cuando llega su fase (agregar tablas no requiere `upgrade`). Esquema compuesto objetivo:
@@ -290,7 +285,6 @@ db.version(n).stores({ // n = versión en la que ya existen todas (fin del MVP)
   workouts: 'id, date, status, templateId',
   sets: 'id, workoutId, exerciseId, [exerciseId+completedAt]',
   // progression
-  suggestions: 'exerciseId',
   progressionSettings: 'id',
   // health
   painEntries: 'id, &workoutId',   // sin índice en recordedAt: un Instant no se ordena como string (ADR-0009)
@@ -443,7 +437,7 @@ Cada escenario se convierte en al menos una prueba automática.
 | Riesgo | Mitigación |
 |---|---|
 | Safari iOS borra IndexedDB tras inactividad | `storage.persist()`, recordatorio mensual de respaldo, exportación en 2 toques |
-| Evento perdido si la app se cierra entre la escritura y el handler | Handlers idempotentes y `progression.rebuild()` al arrancar si hay sesiones más nuevas que la última sugerencia |
+| Evento perdido si la app se cierra entre la escritura y el handler | Handlers idempotentes. `progression` no depende de eventos: calcula al leer (spec 010, decisión 12) |
 | Sobreingeniería para un solo usuario | P-7: eventos solo donde evitan ciclos; revisar la lista de módulos en cada fase |
 | *Declaration merging* de eventos difícil de seguir | Si molesta, pasar a un mapa explícito en `app/events.ts` (decisión reversible) |
 

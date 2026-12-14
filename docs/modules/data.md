@@ -31,7 +31,7 @@ export interface DataPort<T = unknown> {
 
 `ImportFacts`, `LocalFacts`, `DataDescription` y `SeriesRow` están en [`shared.md`](shared.md) §2. `wipe` entra con RF-43. Ningún puerto ve los datos de otro: las referencias entre módulos (RN-DAT-11) se cruzan en `data` con `describe`.
 
-En la spec 007 hay tres puertos: `plan`, `training` y `health`. El de `progression` (solo `progressionSettings`; las `suggestions` son derivadas y se reconstruyen con `rebuild()`) y el de `app` (`uiPreferences`) entran cuando esos módulos tengan datos.
+En la spec 007 hay tres puertos: `plan`, `training` y `health`. El de `progression` (solo `progressionSettings`, spec 014; las sugerencias se calculan al leerlas y no se guardan, spec 010 decisión 12) y el de `app` (`uiPreferences`) entran cuando esos módulos tengan datos.
 
 ## 4. Formato de exportación
 
@@ -100,7 +100,7 @@ interface ImportPreview {                // RN-DAT-13
 }
 ```
 
-`previewImport` junta los `facts` de `describe` de cada puerto y el `current()` local (spec 007 plan §6.3). Los datos validados viven dentro de `commit`, que no se puede llamar con una vista previa inventada. La transacción sobre las tablas de todos los puertos la abre `data` con `db`. `onImported` (para `progression.rebuild()`) vuelve en la fase 4.
+`previewImport` junta los `facts` de `describe` de cada puerto y el `current()` local (spec 007 plan §6.3). Los datos validados viven dentro de `commit`, que no se puede llamar con una vista previa inventada. La transacción sobre las tablas de todos los puertos la abre `data` con `db`. No hay `onImported`: `progression` calcula sus sugerencias al leerlas y no tiene nada que reconstruir (spec 010, decisión 12).
 
 ## 6. Reglas de negocio
 
