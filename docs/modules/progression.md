@@ -24,7 +24,7 @@ interface ProgressionSettings {
 }
 ```
 
-Hasta que Ajustes los haga configurables (RF-50, spec 014), los valores por defecto son constantes del dominio (P-7), como el umbral de dolor en `health`.
+Hasta que Ajustes los haga configurables (RF-50, spec 014), los valores por defecto son constantes del dominio (P-7), como el umbral de dolor en `health`. La spec 010 crea solo `suggestions` (base v4); `progressionSettings` llega con la 014.
 
 ## 3. Modelo de dominio
 
@@ -120,7 +120,7 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | ID | Regla | Origen |
 |---|---|---|
 | RN-PRG-00 | **Nunca** se produce una sugerencia para un ejercicio `lumbarRisk: 'high'`; `suggest` devuelve `blocked` con mensaje de ejercicio no permitido. | P-1, QS-01 |
-| RN-PRG-01 | Bandera roja activa o último dolor en nivel de alerta (7-10) → `blocked`: "No subas carga. Consulta a tu traumatólogo o fisioterapeuta antes de seguir con este ejercicio." | spec §6.2 |
+| RN-PRG-01 | Bandera roja activa o último dolor en nivel de alerta (7-10) → `blocked`: "No subas carga. Consulta a tu traumatólogo o fisioterapeuta antes de seguir con este ejercicio." Las dos condiciones se leen de la **última entrada de dolor de cualquier sesión** (`PainSummary.latest`), no solo de las sesiones con el ejercicio: una alarma afecta a toda la zona. RN-PRG-04, en cambio, mira la última sesión que incluyó el ejercicio. | spec §6.2, spec 010 decisión 10 |
 | RN-PRG-02 | Deload activo (ver RN-PRG-20) → `deload`: mismo peso de la última sesión, 50% de series, RIR 4. | spec §6.3 |
 | RN-PRG-03 | Sin historial → `first_time`, sin peso, RIR 3-4: "Primera vez: elige un peso que te deje 3-4 repeticiones en reserva." | spec §6.1.4 |
 | RN-PRG-04 | El dolor superó el umbral en la última sesión que incluyó el ejercicio → `decrease` 10% (bajada por dolor de RN-PRG-11; en asistencia o lastre, 2 escalones, RN-PRG-14; en `reps` o `time`, RN-PRG-12). | spec §6.1.3 |
@@ -132,6 +132,9 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | RN-PRG-12 | Ejercicios sin peso, métrica `reps` (Dead bug) o `time` (Plancha, Pallof isométrico; los segundos van en `reps`): por debajo del tope → `add_rep`, +1 rep o +5 s por serie sin pasar del tope; en el tope en todas las series → `hold` en el tope (no hay lastre: estas métricas no guardan peso, RN-TRN-04). Bajada: por dolor (RN-PRG-04) → `decrease` al mínimo del rango; por rendimiento (RN-PRG-05) → `hold` en el mínimo. `targetWeightKg` siempre `null`. | spec §6.1.5, preguntas 3 y 4 |
 | RN-PRG-14 | Asistencia y lastre (`equipment: 'bodyweight'` con `metric: 'weight'`: Dominadas, Fondos; peso negativo = asistencia, RN-TRN-04): sin porcentajes. El peso se mueve por una **escalera** de escalones: `assistanceStepKg` (5) por debajo de 0 e `incrementsKg.bodyweight` (2.5) desde 0 hacia arriba (… −10, −5, 0, 2.5, 5 …). Subir (RN-PRG-06) = 1 escalón arriba; bajar por rendimiento (RN-PRG-05) = 1 escalón abajo; por dolor (RN-PRG-04) = 2 escalones abajo. Un peso fuera de la escalera (bandas, −7.5) sube al escalón superior más cercano y baja al inferior. Cruza el 0 sin casos especiales. El mensaje dice la zona: bajar la asistencia, hacerlo sin asistencia, añadir lastre (texto en la spec 010). | spec §6.1.5, plan.md, pregunta 4 |
 | RN-PRG-13 | El mensaje usa el formato de la spec: "Sube a X kg. La última vez hiciste N × M con Y kg, el tope del rango." | spec §6.1.1 |
+| RN-PRG-15 | RN-PRG-05, 06, 07 y 12 se evalúan con el rango de la sesión anterior (`ExerciseSession.repRange`), contra el que se midió el rendimiento, no con el de la plantilla de hoy; los mensajes citan ese rango. | spec 010 decisión 8 |
+| RN-PRG-16 | Prellenado (`suggestionProvider.getPrefill`): el peso es `targetWeightKg`; en `blocked` y `first_time` es `null`, para no proponer carga cuando no se debe (P-1). Sin sugerencia (fallo o caché vacía sin historial que calcular) → `null` y `training` empieza sin peso (RN-TRN-16). | spec 010 decisión 11 |
+| RN-PRG-17 | Textos de `message` por tipo y regla, y los de asistencia y lastre por zona (RN-PRG-14): tablas de la [spec 010 §6.2](../specs/010-progresion/spec.md). Viven en `domain/messages.ts`. | spec 010 decisión 9 |
 | RN-PRG-20 | Deload recomendado si: semana de deload del plan, **o** 3 semanas seguidas sin progreso en ningún ejercicio `isPrimary`, **o** dolor > umbral en 2 sesiones seguidas, **o** deload manual. | spec §6.3 |
 | RN-PRG-21 | "Progreso" en una semana = la mejor serie de un ejercicio `isPrimary` supera a la de la semana anterior en peso, o en reps con el mismo peso. Un ejercicio que no se hizo en alguna de las dos semanas no cuenta ni como progreso ni como estancamiento (alternar dominadas y jalón no dispara el deload). | spec §6.3, pregunta 2 |
 | RN-PRG-30 | Serie efectiva para volumen: serie `done` con `RIR ≤ 4`; cuenta 1 para el músculo principal y 0.5 para cada secundario. [PROPUESTO] | RF-35 (v1.1) |
@@ -166,5 +169,6 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 3. **Ejercicios por tiempo y por reps:** +5 s o +1 rep por serie hasta el tope y mantener en el tope (RN-PRG-12). Se quita `add_load`: esas métricas no guardan peso.
 4. **Asistencia y lastre:** escalera de pasos fijos, 5 kg de asistencia y 2.5 kg de lastre (RN-PRG-14, `assistanceStepKg`, `incrementsKg.bodyweight` de 1.25 a 2.5). RN-PRG-12 decía que Dominadas y Fondos son `metric: 'reps'`, pero el seed los tiene en `weight` con asistencia negativa desde la spec 002.
 5. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.1); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
+6. **Spec 010 (13-dic-2026):** la spec construye `suggest` con RN-PRG-00 a 07 y 10 a 14, la tabla `suggestions` (base v4), el `suggestionProvider` y los recálculos por evento. RN-PRG-02 entra en el dominio con su prueba, pero la API pasa siempre `deload: false` hasta que la spec 011 conecte `getDeloadStatus` (spec 010, decisión 1). `progressionSettings`, `getSettings`, `updateSettings`, `setManualDeload` y `dataPort` esperan a la 014 y a la 011 (spec 010, decisión 2). Reglas nuevas: RN-PRG-15 (rango de la sesión anterior), RN-PRG-16 (prellenado) y RN-PRG-17 (textos); RN-PRG-01 precisa su fuente. "Para la próxima sesión" (`NextSessionList`) sale de la 010 y pasa a una spec posterior. Los casos de borde de cada regla los añade el plan de la 010.
 
 Preguntas abiertas: ninguna.

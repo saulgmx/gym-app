@@ -43,7 +43,7 @@ Restricción de producto: la app nunca sugiere peso muerto ni impacto. Los mensa
   - Tras guardar, la sesión cuenta **como hecha** en la tira "Esta semana" de Hoy (✓ igual que una completa). No hay marca propia para parcial; el detalle se verá en el historial.
 
 ## 5. Fuera de alcance de la spec 005
-- "Para la próxima sesión" (sugerencias de progresión): depende de `progression` (fase 4). Se quitó del tablero.
+- "Para la próxima sesión" (sugerencias de progresión): se quitó del tablero. No entra en la spec 010 y necesita su propio diseño antes de su spec ([`ideas/para-la-proxima-sesion.md`](ideas/para-la-proxima-sesion.md)).
 - Alerta persistente en Hoy y bloqueo de progresión: fase 4.
 - Historial y exportar: fases posteriores.
 
