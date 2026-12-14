@@ -13,6 +13,7 @@ import {
   renderRoute,
   type FakeScreenWake,
 } from './test-app';
+import { restTicking, restTicks, spyOnRestTicks } from './rest-ticks';
 import { movableClock } from './test-sessions';
 
 // The screen stays on during a rest (spec 009 AC-35 to AC-38, plan §6.5, T12), in the session page
@@ -39,6 +40,7 @@ const settle = () =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  spyOnRestTicks();
   visibility = 'visible';
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
   useSessionStore.setState({ restAdjustment: null });
@@ -81,6 +83,7 @@ async function session(
   set(now);
   const router = await renderRoute(`/sesion/${workout.id}/1`, services);
   await screen.findByRole('heading', { level: 1 });
+  if (rest) await restTicking(); // always before the maximum, 18:13:00
   await settle();
   return { services, workout, router, set, user: userEvent.setup() };
 }
@@ -119,8 +122,10 @@ describe('pantalla encendida (AC-35 a AC-38)', () => {
     const { services, workout, set } = await session(wake, { rest: false });
 
     set('18:10:00');
+    const before = restTicks();
     await act(() => done(services.training, workout, 1, 1));
     await screen.findByRole('group', { name: 'Descanso' });
+    await restTicking(before);
     await settle();
 
     expect(wake.held()).toBe(1);
