@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { ID, LocalDate } from '@/shared/kernel';
 import {
+  applyDeload,
   blockOfWeek,
   getDayPlan,
   getPosition,
   getWeekPlan,
   type PlanSnapshot,
 } from '../domain/schedule';
-import type { Block, Exercise, ScheduleEntry, SessionTemplate, TodayPlan } from '../domain/types';
+import type {
+  Block,
+  Exercise,
+  PlannedItem,
+  ScheduleEntry,
+  SessionTemplate,
+  TodayPlan,
+} from '../domain/types';
 
 // Small 6-week program, starting Monday 2026-11-16 (dates checked with Node):
 // block 1 = weeks 1-3 (A/B alternation), block 2 = weeks 4-5 (starts on an even program week),
@@ -398,5 +406,111 @@ describe('blockOfWeek', () => {
     expect(blockOfWeek(shuffled, 2)).toBe(block1);
     expect(blockOfWeek(shuffled, 4)).toBe(block2);
     expect(blockOfWeek(shuffled, 6)).toBe(deload);
+  });
+});
+
+describe('applyDeload (spec 011)', () => {
+  const day = (snap: PlanSnapshot, d: string) => getDayPlan(snap, date(d));
+  const asWorkout = (plan: TodayPlan) => {
+    if (plan.kind !== 'workout') throw new Error(`Expected a workout, got ${plan.kind}`);
+    return plan;
+  };
+  /** The snapshot with the sets of tpl-a's Prensa changed. */
+  const withPrensaSets = (sets: [number, number]): PlanSnapshot => ({
+    ...snapshot,
+    templates: templates.map((t) =>
+      t.id === 'tpl-a'
+        ? {
+            ...t,
+            items: t.items.map((i) => (i.exerciseId === 'prensa' ? { ...i, sets } : i)),
+          }
+        : t,
+    ),
+  });
+
+  it('RN-PLN-30 (s): un día que ya es de deload sale igual, el mismo objeto', () => {
+    const week6 = day(snapshot, '2026-12-21');
+    expect(applyDeload(week6)).toBe(week6);
+  });
+
+  it('RN-PLN-30: en workout marca el deload, factor 0.5 y RIR [4, 4]', () => {
+    const plan = asWorkout(applyDeload(day(snapshot, '2026-11-16')));
+    expect(plan.position).toMatchObject({ isDeloadWeek: true, volumeFactor: 0.5 });
+    expect(plan.plannedItems.map((i) => i.targetRir)).toEqual([
+      [4, 4],
+      [4, 4],
+    ]);
+    // round(3 × 0.5) = 2 and round(2 × 0.5) = 1.
+    expect(plan.plannedItems.map((i) => i.plannedSets)).toEqual([2, 1]);
+  });
+
+  it('RN-PLN-30 (t): 0.5 reemplaza al factor de la semana: 4 series al 70% → 2, no 1', () => {
+    const snap = withPrensaSets([4, 4]);
+    expect(asWorkout(day(snap, '2026-11-16')).plannedItems[0]?.plannedSets).toBe(3);
+    expect(asWorkout(applyDeload(day(snap, '2026-11-16'))).plannedItems[0]?.plannedSets).toBe(2);
+  });
+
+  it('RN-PLN-30 (t): en una semana al 100%, 3 → 2 (1.5 redondea arriba) y 1 → 1', () => {
+    const plancha = asWorkout(applyDeload(day(snapshot, '2026-11-18')));
+    expect(plancha.plannedItems[0]?.plannedSets).toBe(2);
+    const one = asWorkout(applyDeload(day(withPrensaSets([1, 2]), '2026-11-25')));
+    expect(one.plannedItems.map((i) => i.plannedSets)).toEqual([1, 1]);
+  });
+
+  it('RN-PLN-30 (t): las series salen del mínimo del rango de la plantilla, ítem por ítem', () => {
+    // tpl-a is stored with Curl femoral first (order 2): each item reads its own template item.
+    const plan = asWorkout(applyDeload(day(withPrensaSets([6, 6]), '2026-11-25')));
+    expect(plan.plannedItems.map((i) => [i.exercise.id, i.plannedSets])).toEqual([
+      ['prensa', 3],
+      ['curl-femoral', 1],
+    ]);
+  });
+
+  it('RN-PLN-30 (u): cardio y descanso solo cambian isDeloadWeek y volumeFactor', () => {
+    const cardioDay = day(snapshot, '2026-11-17');
+    expect(applyDeload(cardioDay)).toEqual({
+      ...cardioDay,
+      position: { ...cardioDay.position, isDeloadWeek: true, volumeFactor: 0.5 },
+    });
+    const restDay = day(snapshot, '2026-11-19');
+    const restDeload = applyDeload(restDay);
+    expect(restDeload).toEqual({
+      ...restDay,
+      position: { ...restDay.position, isDeloadWeek: true, volumeFactor: 0.5 },
+    });
+    expect(restDeload).not.toHaveProperty('note');
+  });
+
+  it('RN-PLN-30 (u): fuera del programa (none) sale igual', () => {
+    const before = day(snapshot, '2026-11-15');
+    const after = day(snapshot, '2026-12-28');
+    expect(applyDeload(before)).toBe(before);
+    expect(applyDeload(after)).toBe(after);
+  });
+
+  it('RN-PLN-30 (v): no modifica su entrada', () => {
+    const original = day(snapshot, '2026-11-16');
+    const copy = structuredClone(original);
+    applyDeload(original);
+    expect(original).toEqual(copy);
+  });
+
+  it('RN-PLN-30 (v): plantilla, semana, bloque, alternativas y nota no cambian', () => {
+    const original = asWorkout(day(snapshot, '2026-11-16'));
+    const plan = asWorkout(applyDeload(original));
+    expect(plan.template).toBe(original.template);
+    expect(plan.position.week).toBe(1);
+    expect(plan.position.block).toBe(original.position.block);
+    expect(plan.position.status).toBe('active');
+    const unchanged = (i: PlannedItem) => ({
+      exercise: i.exercise,
+      alternatives: i.alternatives,
+      order: i.order,
+      repRange: i.repRange,
+      note: i.note,
+    });
+    expect(plan.plannedItems.map(unchanged)).toEqual(original.plannedItems.map(unchanged));
+    expect(plan.plannedItems[0]?.note).toBe('Pelvis pegada al respaldo');
+    expect(plan.plannedItems[1]?.alternatives).toHaveLength(2);
   });
 });

@@ -295,6 +295,44 @@ describe('consultas sobre el repositorio', () => {
     expect(await service.getExercises([])).toEqual([]);
   });
 
+  it('listExercises → todo el catálogo por id (spec 011)', async () => {
+    const [prensa, jalon] = seed().exercises;
+    if (!prensa || !jalon) throw new Error('fixture without exercises');
+    const abdominal = exercise('abdominal', { lumbarRisk: 'medium' });
+    const remo = exercise('remo', { lumbarRisk: 'high' });
+    const { service } = setup({
+      initial: { ...loaded(), exercises: [remo, prensa, abdominal, jalon] },
+    });
+
+    expect(await service.listExercises()).toEqual([abdominal, jalon, prensa, remo]);
+    expect(await service.listExercises({})).toEqual([abdominal, jalon, prensa, remo]);
+  });
+
+  it('listExercises con maxRisk → solo los de ese riesgo o menos (spec 011)', async () => {
+    const [prensa, jalon] = seed().exercises;
+    if (!prensa || !jalon) throw new Error('fixture without exercises');
+    const abdominal = exercise('abdominal', { lumbarRisk: 'medium' });
+    const remo = exercise('remo', { lumbarRisk: 'high' });
+    const { service } = setup({
+      initial: { ...loaded(), exercises: [remo, prensa, abdominal, jalon] },
+    });
+
+    expect(await service.listExercises({ maxRisk: 'low' })).toEqual([jalon, prensa]);
+    expect(await service.listExercises({ maxRisk: 'medium' })).toEqual([abdominal, jalon, prensa]);
+    expect(await service.listExercises({ maxRisk: 'high' })).toEqual([
+      abdominal,
+      jalon,
+      prensa,
+      remo,
+    ]);
+  });
+
+  it('RN-PLN-22: sin programa cargado, listExercises lanza', async () => {
+    const { service } = setup();
+
+    await expect(service.listExercises()).rejects.toThrow(/RN-PLN-22/);
+  });
+
   it('RN-PLN-22: sin programa cargado, getExercise y getExercises lanzan', async () => {
     const { service } = setup();
 

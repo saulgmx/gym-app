@@ -134,6 +134,11 @@ export function getDayPlan(snapshot: PlanSnapshot, date: LocalDate): TodayPlan {
   return { kind: 'workout', position, template, plannedItems };
 }
 
+/** RN-PLN-30 (spec 011): the day with the plan's deload applied; compose calls it (RN-PRG-23). */
+export const applyDeload: (day: TodayPlan) => TodayPlan = () => {
+  throw new Error('not implemented');
+};
+
 // RN-PLN-10: Monday to Sunday of the week that contains `date`.
 export function getWeekPlan(snapshot: PlanSnapshot, date: LocalDate): TodayPlan[] {
   const monday = startOfIsoWeek(date);

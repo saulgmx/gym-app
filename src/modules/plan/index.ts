@@ -32,7 +32,7 @@ export {
   plannedSessionSeconds,
   setSeconds,
 } from './domain/duration';
-export { blockOfWeek } from './domain/schedule';
+export { applyDeload, blockOfWeek } from './domain/schedule';
 export { formatRir } from './ui/format';
 export { planStores } from './infrastructure/schema';
 export { useBlocks, useTodayPlan, useWeekPlan } from './ui/hooks';
