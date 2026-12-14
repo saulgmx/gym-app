@@ -271,6 +271,11 @@ describe('RN-PRG-21: isStalled', () => {
     expect(stalled(sessions)).toBe(false);
   });
 
+  it('(d) varias sesiones en una semana: una peor después no tapa a la mejor', () => {
+    const sessions = [primary('bench', addTo(S4, 0), [[60, 9]]), ...AC5()];
+    expect(stalled(sessions)).toBe(false);
+  });
+
   it('AC-11: una semana sin entrenar corta la racha', () => {
     expect(stalled(AC5().filter((s) => s.date !== addTo(S3, 1)))).toBe(false);
   });
@@ -305,6 +310,10 @@ describe('RN-PRG-21: isStalled', () => {
 
     it('(f) un deload manual que empieza en S4 y sigue en la semana en curso corta la racha', () => {
       expect(stalled(AC5(), { manualDeloadFrom: d('2027-01-27') })).toBe(false);
+    });
+
+    it('(f) un deload manual que empieza el domingo de S4 corta la racha', () => {
+      expect(stalled(AC5(), { manualDeloadFrom: d('2027-01-31') })).toBe(false);
     });
 
     it('(f) un deload manual que termina el domingo antes de S1 no cuenta', () => {

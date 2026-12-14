@@ -9,4 +9,10 @@ export { useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
 
 // Domain types (contract §3), spec 010 T7.
-export type { Suggestion, SuggestionKind } from './domain/types';
+export type {
+  DeloadActiveReason,
+  DeloadRecommendedReason,
+  DeloadStatus,
+  Suggestion,
+  SuggestionKind,
+} from './domain/types';
