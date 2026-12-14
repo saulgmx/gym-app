@@ -250,9 +250,58 @@ describe('getExerciseHistory', () => {
 
     const [session] = await service.getExerciseHistory(prensa.id);
 
-    expect(session).toMatchObject({ workoutId: workout.id, date: '2026-11-21', repRange: [8, 12] });
+    expect(session).toMatchObject({
+      workoutId: workout.id,
+      date: '2026-11-21',
+      repRange: [8, 12],
+      plannedSets: 2, // the item's, not the one done set (spec 010 T8)
+    });
     expect(session?.sets.map((s) => s.id)).toEqual([setId]);
     expect(await service.getExerciseHistory(jalon.id)).toEqual([]);
+  });
+
+  it('RN-TRN-08: plannedSets de cada workout guardado, con dos planificaciones distintas', async () => {
+    const db = openDb();
+    const service = training(db);
+    const workout = ok(await service.startWorkout(date('2026-11-21')));
+    const setId = await firstSet(db, 'prensa');
+    ok(await service.logSet(setId, { weightKg: 60, reps: 10 }));
+    ok(await service.toggleSetDone(setId));
+    const stored = await db.table<Workout>('workouts').get(workout.id);
+    if (!stored) throw new Error('workout not stored');
+    await db.table<Workout>('workouts').update(workout.id, {
+      status: 'completed',
+      finishedAt: '2026-11-21T10:30:00-06:00' as Instant,
+    });
+    // A second, older session where the plan had 5 sets of prensa (another block).
+    const older = 'older' as ID;
+    await db.table<Workout>('workouts').add({
+      ...stored,
+      id: older,
+      date: date('2026-11-14'),
+      plannedFor: date('2026-11-14'),
+      startedAt: '2026-11-14T09:00:00-06:00' as Instant,
+      status: 'completed',
+      items: stored.items.map((i) => (i.exerciseId === prensa.id ? { ...i, plannedSets: 5 } : i)),
+    });
+    await db.table<SetLog>('sets').add({
+      id: 'older-1' as ID,
+      workoutId: older,
+      exerciseId: prensa.id,
+      setNumber: 1,
+      weightKg: 57.5,
+      reps: 10,
+      rir: 2,
+      done: true,
+      isExtra: false,
+    });
+
+    const sessions = await service.getExerciseHistory(prensa.id);
+
+    expect(sessions.map((s) => [s.workoutId, s.plannedSets])).toEqual([
+      [workout.id, 2],
+      [older, 5],
+    ]);
   });
 });
 
