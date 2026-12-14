@@ -63,7 +63,13 @@ describe('exerciseHistory', () => {
           ...base.workout,
           date: d as LocalDate,
           items: [
-            { ...prensa, exerciseId: id('jalon'), options: [id('jalon')], order: 1, plannedSets: 4 },
+            {
+              ...prensa,
+              exerciseId: id('jalon'),
+              options: [id('jalon')],
+              order: 1,
+              plannedSets: 4,
+            },
             { ...prensa, order: 2, plannedSets: prensaSets, maxSets: prensaSets },
           ],
         },
