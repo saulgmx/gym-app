@@ -171,10 +171,19 @@ async function type(page: Page, name: string, value: string) {
 
 /** Logs set `n` of the exercise on screen and marks it done (RN-TRN-04: values first). */
 export async function doSet(page: Page, n: number, withKilos: boolean) {
+  await logSet(page, n, { kg: withKilos ? 40 : undefined, reps: 10, rir: 3 });
+}
+
+/** Logs set `n` with the given values and marks it done; `kg` is left out for reps-only exercises. */
+export async function logSet(
+  page: Page,
+  n: number,
+  { kg, reps, rir }: { kg?: number | undefined; reps: number; rir: number },
+) {
   const set = `Serie ${String(n)}`;
-  if (withKilos) await type(page, `${set}, kilos`, '40');
-  await type(page, `${set}, repeticiones`, '10');
-  await type(page, `${set}, RIR`, '3');
+  if (kg !== undefined) await type(page, `${set}, kilos`, String(kg));
+  await type(page, `${set}, repeticiones`, String(reps));
+  await type(page, `${set}, RIR`, String(rir));
   const check = page.getByRole('checkbox', { name: `${set} hecha` });
   await check.click();
   await expect(check).toBeChecked();
@@ -255,6 +264,40 @@ export async function closeMondayWithFlags(page: Page, offline?: () => Promise<v
   await page.getByRole('button', { name: 'Guardar sesión' }).click();
   await expect(page).toHaveURL('/');
   return id;
+}
+
+// Spec 010: progression, shared by progression.spec and a11y.spec. Week 1 has 2 sets of Press
+// de banca (factor 0.7); week 3 has 3, with Full body A on Monday 30-nov and Friday 4-dic.
+
+export const BENCH = 'Press de banca con barra';
+
+/** From the session's first exercise, moves to Press de banca (exercise 2). */
+export async function goToBench(page: Page) {
+  await page.getByRole('link', { name: 'Siguiente' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(BENCH);
+}
+
+/**
+ * Opens "Hoy" on Monday 30-nov and closes Full body A with Press de banca 3 × 10 with 60 kg and
+ * RIR 1, pain 0. Ends on "Hoy". `offline` runs after the first page load of week 3.
+ */
+export async function closeMondayBench(page: Page, offline?: () => Promise<void>) {
+  await openTodayOn(page, '2026-11-30T18:00:00-06:00');
+  await expect(page.getByRole('button', { name: 'Empezar sesión' })).toBeVisible();
+  if (offline) await offline();
+  await startSession(page);
+  await goToBench(page);
+  for (const n of [1, 2, 3]) await logSet(page, n, { kg: 60, reps: 10, rir: 1 });
+
+  await page.getByRole('button', { name: 'Salir de la sesión' }).click();
+  await page
+    .getByRole('dialog', { name: '¿Salir de la sesión?' })
+    .getByRole('link', { name: 'Terminar y guardar lo hecho' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sesión terminada' })).toBeVisible();
+  await painLevel(page, 0).click();
+  await page.getByRole('button', { name: 'Guardar sesión' }).click();
+  await expect(page).toHaveURL('/');
 }
 
 // Spec 007: the backup, shared by backup.spec and a11y.spec.
