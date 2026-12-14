@@ -1,5 +1,5 @@
 import { displayMinutes, type Exercise } from '@/modules/plan';
-import type { Suggestion } from '@/modules/progression';
+import type { DeloadStatus, Suggestion } from '@/modules/progression';
 import type { LocalDate } from '@/shared/kernel';
 import { formatWeekday } from '../../format-date';
 
@@ -66,3 +66,33 @@ export function formatRiseValue(
   if (kg < 0) return `Asist. ${String(-kg)} kg`;
   return kg === 0 ? 'Sin asistencia' : `Lastre ${String(kg)} kg`;
 }
+
+/** The deload notice of "Hoy" (spec 011 §6.1): its text and its button. */
+export interface DeloadNoticeText {
+  message: string;
+  action: 'start' | 'end';
+  actionLabel: string;
+}
+
+export function formatDeloadNotice(_status: DeloadStatus): DeloadNoticeText | null {
+  throw new Error('not implemented');
+}
+
+/** The texts of a ConfirmDialog (spec 011 §6.3). */
+export interface DeloadDialogText {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+}
+
+export function formatStartDeloadDialog(_until: LocalDate): DeloadDialogText {
+  throw new Error('not implemented');
+}
+
+export const END_DELOAD_DIALOG: DeloadDialogText = {
+  title: '',
+  message: '',
+  confirmLabel: '',
+  cancelLabel: '',
+};

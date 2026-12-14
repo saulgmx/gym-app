@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Suggestion } from '@/modules/progression';
+import type { DeloadStatus, Suggestion } from '@/modules/progression';
 import type { ID, Instant, LocalDate } from '@/shared/kernel';
 import { formatLongDate, formatShortDateTitle, formatWeekday } from '../format-date';
 import {
+  END_DELOAD_DIALOG,
   formatCurrent,
+  formatDeloadNotice,
   formatItemsDone,
+  formatStartDeloadDialog,
   formatRiseValue,
   formatRemaining,
   formatSessionSummary,
@@ -192,5 +195,131 @@ describe('formatRiseValue', () => {
   it('sin el objetivo que pide la métrica no hay valor (null): la fila no se pinta', () => {
     expect(formatRiseValue(rise('increase', null), barbell)).toBeNull();
     expect(formatRiseValue(rise('add_rep', null, null), deadBug)).toBeNull();
+  });
+});
+
+// Spec 011 §6.1 and §6.3 (T15): the deload notice of "Hoy" and its dialogs.
+describe('formatDeloadNotice (spec 011 §6.1)', () => {
+  const status = (over: Partial<DeloadStatus>): DeloadStatus => ({
+    active: false,
+    activeReasons: [],
+    recommended: false,
+    recommendedReasons: [],
+    manual: null,
+    ...over,
+  });
+  const start = { action: 'start', actionLabel: 'Empezar descarga' } as const;
+  const end = { action: 'end', actionLabel: 'Terminar descarga' } as const;
+
+  it('AC-5: recomendado por estancamiento', () => {
+    expect(
+      formatDeloadNotice(status({ recommended: true, recommendedReasons: ['stalled_3_weeks'] })),
+    ).toEqual({
+      ...start,
+      message:
+        'Llevas 3 semanas sin progresar en los ejercicios principales. Una semana de descarga te ayuda a recuperarte.',
+    });
+  });
+
+  it('AC-13: recomendado por dolor', () => {
+    expect(
+      formatDeloadNotice(status({ recommended: true, recommendedReasons: ['pain_2_sessions'] })),
+    ).toEqual({
+      ...start,
+      message:
+        'Tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga baja la carga mientras mejora.',
+    });
+  });
+
+  it('AC-15: recomendado por las dos causas, un solo texto que nombra las dos', () => {
+    expect(
+      formatDeloadNotice(
+        status({ recommended: true, recommendedReasons: ['stalled_3_weeks', 'pain_2_sessions'] }),
+      ),
+    ).toEqual({
+      ...start,
+      message:
+        'Llevas 3 semanas sin progresar y tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga te ayuda a recuperarte.',
+    });
+  });
+
+  it('AC-16: deload manual vigente, hasta su último día (to, no from)', () => {
+    expect(
+      formatDeloadNotice(
+        status({
+          active: true,
+          activeReasons: ['manual'],
+          manual: { from: date('2027-02-01'), to: date('2027-02-07'), state: 'current' },
+        }),
+      ),
+    ).toEqual({
+      ...end,
+      message:
+        'Descarga hasta el domingo 7 de febrero: la mitad de las series, el mismo peso y RIR 4.',
+    });
+  });
+
+  it('spec §7: deload manual programado, del primer al último día', () => {
+    expect(
+      formatDeloadNotice(
+        status({ manual: { from: date('2027-02-08'), to: date('2027-02-14'), state: 'upcoming' } }),
+      ),
+    ).toEqual({ ...end, message: 'Descarga programada del lunes 8 al domingo 14 de febrero.' });
+  });
+
+  it('spec §6.1: programado entre dos meses, con el mes en las dos partes', () => {
+    expect(
+      formatDeloadNotice(
+        status({ manual: { from: date('2027-01-29'), to: date('2027-02-04'), state: 'upcoming' } }),
+      ),
+    ).toEqual({
+      ...end,
+      message: 'Descarga programada del viernes 29 de enero al jueves 4 de febrero.',
+    });
+  });
+
+  it('AC-4: semana de deload del plan sin deload manual → sin aviso', () => {
+    expect(formatDeloadNotice(status({ active: true, activeReasons: ['scheduled'] }))).toBeNull();
+  });
+
+  it('spec §6.1: semana del plan con un deload manual vigente → el aviso del manual, para terminarlo', () => {
+    expect(
+      formatDeloadNotice(
+        status({
+          active: true,
+          activeReasons: ['scheduled', 'manual'],
+          manual: { from: date('2027-04-10'), to: date('2027-04-16'), state: 'current' },
+        }),
+      ),
+    ).toEqual({
+      ...end,
+      message:
+        'Descarga hasta el viernes 16 de abril: la mitad de las series, el mismo peso y RIR 4.',
+    });
+  });
+
+  it('sin deload ni recomendación → sin aviso', () => {
+    expect(formatDeloadNotice(status({}))).toBeNull();
+  });
+});
+
+describe('diálogos del deload (spec 011 §6.3)', () => {
+  it('AC-16: activar, con el último día del deload', () => {
+    expect(formatStartDeloadDialog(date('2027-02-07'))).toEqual({
+      title: '¿Empezar una semana de descarga?',
+      message:
+        'Hasta el domingo 7 de febrero, cada sesión tendrá la mitad de las series, con el mismo peso y RIR 4. Puedes terminarla antes.',
+      confirmLabel: 'Empezar descarga',
+      cancelLabel: 'Cancelar',
+    });
+  });
+
+  it('AC-20: terminar', () => {
+    expect(END_DELOAD_DIALOG).toEqual({
+      title: '¿Terminar la descarga?',
+      message: 'Las sesiones vuelven a las series y al RIR del plan desde hoy.',
+      confirmLabel: 'Terminar descarga',
+      cancelLabel: 'Seguir con la descarga',
+    });
   });
 });
