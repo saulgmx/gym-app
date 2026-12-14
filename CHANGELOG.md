@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-14
+
+Cierra la spec 010.
+
 ### Añadido
 
 - **Progresión de carga** (spec 010): al empezar la sesión, el peso de cada ejercicio ya viene puesto según la última vez (subir, mantener o bajar), y la tarjeta del ejercicio dice qué hacer y por qué. Respeta el rango, el RIR, el equipo, la asistencia y el lastre, y no sugiere subir con dolor alto o señales de alarma. "Hoy" muestra en "Hoy subes" los ejercicios que suben en la sesión del día. Funciona sin conexión; la base y el respaldo no cambian.
@@ -34,6 +38,7 @@ Primer release: el MVP. Agrupa las specs 000 a 008.
 - **Respaldo** (spec 007): exportar e importar todos los datos en JSON, validado con Zod.
 - **Exportar las series a CSV** (spec 008).
 
-[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.2.0...HEAD
+[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.3.0
 [0.2.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.2.0
 [0.1.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.1.0
