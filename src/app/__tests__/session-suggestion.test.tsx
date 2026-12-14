@@ -492,7 +492,7 @@ describe('banner de sugerencia en la sesión (spec 010 §6.1, T16)', () => {
     await bannerTexts();
 
     const name = screen.getByRole('heading', { level: 1 });
-    const line = screen.getByText(/^3 × 6-10 reps · RIR/);
+    const line = screen.getByText(/^3 × 6-10 · RIR \d/);
     const box = banner();
     if (!box) throw new Error('no banner');
     expect(follows(line, box)).toBe(true);
