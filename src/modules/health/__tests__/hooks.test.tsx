@@ -49,6 +49,7 @@ describe('usePainSummary', () => {
         latest: null,
         latestAssessment: null,
         persistentAlert: null,
+        overThresholdTwice: false,
         notice: null,
         threshold: 3,
       });

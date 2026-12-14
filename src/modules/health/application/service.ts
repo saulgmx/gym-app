@@ -7,7 +7,13 @@ import {
   type LocalDate,
   type Result,
 } from '@/shared/kernel';
-import { assessPain, checkPainInput, noticeOf, persistentAlert } from '../domain/pain';
+import {
+  assessPain,
+  checkPainInput,
+  noticeOf,
+  overThresholdTwice,
+  persistentAlert,
+} from '../domain/pain';
 import type {
   HealthError,
   PainAssessment,
@@ -28,6 +34,8 @@ export interface PainSummary {
   latest: PainEntry | null;
   latestAssessment: PainAssessment | null;
   persistentAlert: PersistentAlert | null;
+  /** RN-HLT-04 without the priority of RN-HLT-08: true even when persistentAlert is red_flag (spec 011). */
+  overThresholdTwice: boolean;
   notice: PainNoticeInfo | null;
   threshold: number;
 }
@@ -92,6 +100,7 @@ export function createHealthService(deps: {
         latest,
         latestAssessment: latest ? assessPain(latest.level, latest.redFlags) : null,
         persistentAlert: persistentAlert(ordered, PAIN_THRESHOLD),
+        overThresholdTwice: overThresholdTwice(ordered, PAIN_THRESHOLD),
         notice: noticeOf(ordered, PAIN_THRESHOLD),
         threshold: PAIN_THRESHOLD,
       };

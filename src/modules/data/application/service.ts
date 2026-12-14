@@ -128,7 +128,11 @@ export function createDataService({
 
       const envelope = parseEnvelope(await file.text());
       if (!envelope.ok) return envelope;
-      const infos = list.map((p) => ({ name: p.name, version: p.version }));
+      const infos = list.map((p) => ({
+        name: p.name,
+        version: p.version,
+        optional: p.missingData !== undefined,
+      }));
       const versions = checkVersions(envelope.value, infos);
       if (!versions.ok) return versions;
       const modules = checkModules(envelope.value, infos);
@@ -136,7 +140,12 @@ export function createDataService({
 
       const validated: unknown[] = [];
       for (const port of list) {
-        const part = envelope.value.modules[port.name];
+        // Step 4 let a module through only if the file has it or its port has missingData.
+        const part =
+          envelope.value.modules[port.name] ??
+          (port.missingData === undefined
+            ? undefined
+            : { version: port.version, data: port.missingData });
         if (!part) throw new Error(`Module ${port.name} missing after checkModules`);
         const result = port.validate(part.data, part.version);
         if (!result.ok) {

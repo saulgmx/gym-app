@@ -6,9 +6,9 @@ import { parseEnvelope } from '../infrastructure/envelope-schema';
 // RN-DAT-02, steps 2 to 4 (contract v1.3, §6 "Detalle de la revisión"): envelope, versions, modules.
 
 const PORTS: PortInfo[] = [
-  { name: 'plan', version: 1 },
-  { name: 'training', version: 1 },
-  { name: 'health', version: 1 },
+  { name: 'plan', version: 1, optional: false },
+  { name: 'training', version: 1, optional: false },
+  { name: 'health', version: 1, optional: false },
 ];
 
 const base = () => ({
@@ -174,6 +174,48 @@ describe('checkModules (paso 4)', () => {
       module: null,
       cause: 'data/module-mismatch',
       details: { missing: ['plan', 'training', 'health'], unexpected: [] },
+    });
+  });
+
+  describe('(n) puertos con missingData (spec 011)', () => {
+    const WITH_OPTIONAL: PortInfo[] = [
+      ...PORTS.slice(0, 2),
+      { name: 'progression', version: 1, optional: true },
+      ...PORTS.slice(2),
+    ];
+
+    it('RN-DAT-02: falta un puerto optional → ok', () => {
+      expect(checkModules(envelope(), WITH_OPTIONAL)).toEqual({ ok: true, value: undefined });
+    });
+
+    it('RN-DAT-02: con el optional presente también → ok', () => {
+      const e = envelope();
+      const modules = { ...e.modules, progression: { version: 1, data: {} } };
+      expect(checkModules({ ...e, modules }, WITH_OPTIONAL)).toEqual({
+        ok: true,
+        value: undefined,
+      });
+    });
+
+    it('RN-DAT-02: falta uno sin missingData → module-mismatch, sin nombrar al optional', () => {
+      const e = envelope();
+      const result = checkModules({ ...e, modules: without(e.modules, 'training') }, WITH_OPTIONAL);
+      expect(!result.ok && result.error.details).toEqual({
+        module: null,
+        cause: 'data/module-mismatch',
+        details: { missing: ['training'], unexpected: [] },
+      });
+    });
+
+    it('RN-DAT-02: un módulo inesperado sigue siendo module-mismatch aunque falte el optional', () => {
+      const e = envelope();
+      const modules = { ...e.modules, app: { version: 1, data: {} } };
+      const result = checkModules({ ...e, modules }, WITH_OPTIONAL);
+      expect(!result.ok && result.error.details).toEqual({
+        module: null,
+        cause: 'data/module-mismatch',
+        details: { missing: [], unexpected: ['app'] },
+      });
     });
   });
 

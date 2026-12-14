@@ -162,18 +162,19 @@ describe('compose', () => {
 });
 
 describe('openDatabase', () => {
-  it("abre 'gym-app' en la versión 3 con las tablas de plan, training y health", async () => {
+  it("abre 'gym-app' en la versión 4 con las tablas de plan, training, health y progression", async () => {
     const db = openDatabase();
     opened.push(db);
     await db.open();
 
     expect(db.name).toBe('gym-app');
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     expect(db.tables.map((t) => t.name).sort()).toEqual([
       'blocks',
       'exercises',
       'painEntries',
       'programs',
+      'progressionSettings',
       'sets',
       'templates',
       'workouts',

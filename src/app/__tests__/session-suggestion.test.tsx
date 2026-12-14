@@ -230,7 +230,8 @@ describe('siempre al día (spec 010 §4.2)', () => {
       ),
     );
 
-    expect(db.verno).toBe(3); // AC-20: no migration
+    // AC-20: spec 010 added no migration; v4 (spec 011) only adds progressionSettings.
+    expect(db.verno).toBe(4);
     expect(await prefilled(env, BENCH)).toEqual([62.5, 62.5, 62.5]);
   });
 

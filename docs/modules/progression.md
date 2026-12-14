@@ -235,7 +235,7 @@ S1 a S4 son las 4 semanas ISO completas anteriores a la de `today`, de la más a
 - **(g) Estancamiento:** los tres pares (S1-S2, S2-S3, S3-S4) son "sin progreso".
 - **(h) Activo (RN-PRG-20):** con `scheduled`, con el manual vigente (`from ≤ today ≤ from + 6`) o con los dos; `activeReasons` en ese orden.
 - **(i) Fuera de la ventana (RN-PRG-22):** `from > today` → `state: 'upcoming'`, no activo. `today > from + 6` → `manual: null` (vencido).
-- **(j) Recomendado:** solo sin deload activo; razones en orden fijo: `stalled_3_weeks`, `pain_2_sessions`.
+- **(j) Recomendado:** solo sin deload activo; razones en orden fijo: `stalled_3_weeks`, `pain_2_sessions`. Sin recomendación, `recommendedReasons` va vacío aunque se cumplan sus causas (con el deload activo o programado).
 - **(k) Manual programado:** un deload manual `upcoming` también apaga la recomendación (y el botón de activar de "Hoy"): ya hay una descarga programada.
 - **(o) Activar:** con `scheduled`, o con el manual `current` o `upcoming` → `deload-already-active`, sin escribir. Con el manual vencido, escribe `manualDeloadFrom = today` (reemplaza al anterior).
 - **(p) Terminar:** con el manual `current` o `upcoming` → reescribe la fila sin el campo. Con `manual: null` (sin fila, sin campo o vencido) → `no-manual-deload`, sin escribir. Terminar en semana 15 un manual que se solapa deja el deload activo por `scheduled`.

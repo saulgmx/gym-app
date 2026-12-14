@@ -117,14 +117,14 @@ describe('Descargar respaldo', () => {
     expect(file.type).toBe('application/json');
   });
 
-  it('AC-7: el sobre con app, schemaVersion, exportedAt y los tres módulos en versión 1', async () => {
+  it('AC-7: el sobre con app, schemaVersion, exportedAt y los módulos en versión 1 (con progression, spec 011)', async () => {
     const { user } = await openSettings();
     const backup = await read(await download(user));
 
     expect(backup.app).toBe('gym-app');
     expect(backup.schemaVersion).toBe(1);
     expect(backup.exportedAt).toBe('2026-11-19T22:30:00-06:00');
-    expect(Object.keys(backup.modules)).toEqual(['plan', 'training', 'health']);
+    expect(Object.keys(backup.modules)).toEqual(['plan', 'training', 'health', 'progression']);
     for (const part of Object.values(backup.modules)) expect(part.version).toBe(1);
   });
 

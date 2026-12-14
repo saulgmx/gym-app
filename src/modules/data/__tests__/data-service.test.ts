@@ -35,7 +35,13 @@ const opened: Dexie[] = [];
 
 function openDb(): Dexie {
   const db = new Dexie(crypto.randomUUID());
-  db.version(1).stores({ planRows: 'id', trainingRows: 'id', active: 'id', healthRows: 'id' });
+  db.version(1).stores({
+    planRows: 'id',
+    trainingRows: 'id',
+    active: 'id',
+    healthRows: 'id',
+    extraRows: 'id',
+  });
   opened.push(db);
   return db;
 }
@@ -364,6 +370,88 @@ describe('previewImport', () => {
       throw new Error('bug in plan');
     });
     await expect(data.previewImport(fileOf(backup()))).rejects.toThrow('bug in plan');
+  });
+});
+
+describe('missingData (RN-DAT-02 paso 4, caso (n), spec 011)', () => {
+  /** setup() plus an optional port at order 25, between training and health, with version 2. */
+  function setupWithOptional(missingRows: Row[] = [{ id: 'default' }]) {
+    const base = setup();
+    const port = fakePort(base.db, {
+      name: 'extra',
+      order: 25,
+      table: 'extraRows',
+      needs: 'workout',
+    });
+    const extra: DataPort<Rows> = { ...port, version: 2, missingData: { rows: missingRows } };
+    const validate = vi.spyOn(extra, 'validate');
+    const describeSpy = vi.spyOn(extra, 'describe');
+    base.data.registerDataPort(extra);
+    return { ...base, extra, validate, describe: describeSpy };
+  }
+
+  it('RN-DAT-02: un archivo sin el módulo optional se revisa sin error', async () => {
+    const { data } = setupWithOptional();
+    const result = await data.previewImport(fileOf(backup()));
+    expect(result.ok).toBe(true);
+  });
+
+  it('RN-DAT-02: missingData pasa por validate con la versión actual del puerto', async () => {
+    const { data, validate } = setupWithOptional();
+    await pending(data);
+    expect(validate).toHaveBeenCalledTimes(1);
+    expect(validate).toHaveBeenCalledWith({ rows: [{ id: 'default' }] }, 2);
+  });
+
+  it('RN-DAT-02: missingData pasa por describe (sus referencias se revisan, paso 6)', async () => {
+    const { data, describe: described } = setupWithOptional([{ id: 'x-1', ref: 'w-nope' }]);
+    const result = await data.previewImport(fileOf(backup()));
+    expect(described).toHaveBeenCalledWith({ rows: [{ id: 'x-1', ref: 'w-nope' }] });
+    expect(!result.ok && result.error.details).toEqual({
+      module: 'extra',
+      cause: 'data/missing-reference',
+      details: { kind: 'workout', id: 'w-nope' },
+    });
+  });
+
+  it('RN-DAT-10: al restaurar, missingData se importa en su lugar del orden y reemplaza lo local', async () => {
+    const { db, data } = setupWithOptional();
+    await db.table('extraRows').bulkAdd([{ id: 'local' }]);
+    const { commit } = await pending(data);
+
+    expect(await commit()).toEqual({ ok: true, value: undefined });
+    expect(calls).toEqual(['plan', 'training', 'extra', 'health']);
+    expect(await db.table('extraRows').toArray()).toEqual([{ id: 'default' }]);
+  });
+
+  it('RN-DAT-02: si el módulo viene, se usa el del archivo y no missingData', async () => {
+    const { db, data, validate } = setupWithOptional();
+    const modules = { ...fileModules(), extra: { version: 1, data: { rows: [{ id: 'file' }] } } };
+    const { commit } = await pending(data, backup({ modules }));
+    expect(validate).toHaveBeenCalledWith({ rows: [{ id: 'file' }] }, 1);
+    await commit();
+    expect(await db.table('extraRows').toArray()).toEqual([{ id: 'file' }]);
+  });
+
+  it('RN-DAT-02 (n): el módulo presente e inválido → invalid-module-data, no missingData', async () => {
+    const { data } = setupWithOptional();
+    const modules = { ...fileModules(), extra: { version: 1, data: {} } };
+    const result = await data.previewImport(fileOf(backup({ modules })));
+    expect(!result.ok && result.error).toMatchObject({
+      code: 'data/invalid-module-data',
+      details: { module: 'extra', cause: 'extra/invalid' },
+    });
+  });
+
+  it('RN-DAT-02 (n): sin un módulo que no declara missingData → module-mismatch, sin el optional', async () => {
+    const { data } = setupWithOptional();
+    const { plan, health } = fileModules();
+    const result = await data.previewImport(fileOf(backup({ modules: { plan, health } })));
+    expect(!result.ok && result.error.details).toEqual({
+      module: null,
+      cause: 'data/module-mismatch',
+      details: { missing: ['training'], unexpected: [] },
+    });
   });
 });
 

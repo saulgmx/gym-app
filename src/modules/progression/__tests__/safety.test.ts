@@ -89,6 +89,18 @@ describe('P-1: seguridad lumbar como propiedad', () => {
     expect(checked).toBe(5 * 3 * 8 * 5 * 2);
   });
 
+  it('AC-28 (spec 011) y RN-PRG-00: con el deload activo, un ejercicio high sigue en blocked', () => {
+    let checked = 0;
+    for (const c of cases()) {
+      if (c.exercise.lumbarRisk !== 'high' || !c.deload) continue;
+      const s = suggest(c);
+      expect(s.kind).toBe('blocked');
+      expect(s.targetWeightKg).toBeNull();
+      checked++;
+    }
+    expect(checked).toBe(5 * 3 * 8 * 5);
+  });
+
   it('AC-27: la salida es siempre para el mismo ejercicio de la entrada', () => {
     for (const c of cases()) {
       expect(suggest(c).exerciseId).toBe(c.exercise.id);

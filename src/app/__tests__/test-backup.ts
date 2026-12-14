@@ -40,6 +40,11 @@ export async function freshDevice(seedOn = '2026-12-02T09:00:00-06:00') {
   return { services, db: lastTestDatabase() };
 }
 
+/** Spec 011: a manual deload as startManualDeload leaves it (RN-PRG-22), written to the table. */
+export async function putManualDeload(db: Dexie, from: string) {
+  await db.table('progressionSettings').put({ id: 'singleton', manualDeloadFrom: from });
+}
+
 export async function exportText(services: AppServices) {
   const { blob } = await services.data.exportAll();
   return blob.text();
@@ -53,6 +58,7 @@ const TABLES = [
   'workouts',
   'sets',
   'painEntries',
+  'progressionSettings',
 ] as const;
 
 /** Every table of the backup, rows sorted by id: two dumps compare deeply (AC-26). */
