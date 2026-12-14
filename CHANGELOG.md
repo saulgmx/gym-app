@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+### Corregido
+
+- **Tabla de series en pantallas angostas** (spec 004 AC-35): por debajo de 360 px de ancho, los campos de kilos, repeticiones y RIR medían 37 px de ancho; ahora miden al menos 44 × 44 px, como el resto de los controles. Las columnas "Serie" y "Anterior" se hacen más angostas para dejarles lugar.
+
 ## [0.3.0] - 2026-12-14
 
 Cierra la spec 010.

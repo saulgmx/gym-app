@@ -42,6 +42,18 @@
   width: 2.75rem;
 }
 
+/* Below a 360 px phone, Serie and Anterior give up width so kg, reps and RIR keep 44 px
+   (P-6, spec 004 AC-35); the previous set wraps to two lines if it must. */
+@media (width < 22.5rem) {
+  .table thead th:nth-child(1) {
+    width: 2.25rem;
+  }
+
+  .table thead th:nth-child(2) {
+    width: 3.5rem;
+  }
+}
+
 .table td {
   padding: 0.25rem 0.125rem;
   text-align: center;
