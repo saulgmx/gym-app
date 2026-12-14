@@ -226,6 +226,7 @@ describe('RN-PRG-04: dolor sobre el umbral en la última sesión con el ejercici
       message: `Mantén 0 kg. ${PAIN_5}`,
       ruleId: 'RN-PRG-04',
     });
+    expect(s.targetReps).toEqual([6, 10]);
   });
 
   it('RN-PRG-14: dos escalones; cruza el 0 si hubo asistencia en las sesiones evaluadas', () => {
@@ -265,6 +266,16 @@ describe('RN-PRG-04: dolor sobre el umbral en la última sesión con el ejercici
       message: `Sigue sin asistencia. ${PAIN_5}`,
       ruleId: 'RN-PRG-04',
     });
+  });
+
+  it('§7 (o): basta una serie contada con asistencia', () => {
+    const mixed = session('w1', [
+      [-5, 8, 2],
+      [0, 8, 2],
+      [0, 8, 2],
+    ]);
+    const at0 = session('w2', times(3, [0, 8, 2]));
+    expect(suggest(input(PULL_UP, [at0, mixed], { painLevel: 5 })).targetWeightKg).toBe(-10);
   });
 
   it('§7 (o): la asistencia de la segunda sesión válida cuenta; la de la tercera, no', () => {
@@ -339,6 +350,11 @@ describe('RN-PRG-05: bajo el mínimo en las 2 últimas sesiones con el mismo pes
       message: 'Mantén 60 kg hasta llegar a 3 × 10.',
       ruleId: 'RN-PRG-07',
     });
+  });
+
+  it('§7 (f): justo en el mínimo no es "bajo el mínimo"', () => {
+    const atMin = (id: string) => session(id, times(3, [60, 6, 2]));
+    expect(suggest(input(BENCH, [atMin('w2'), atMin('w1')])).kind).toBe('hold');
   });
 
   it('§7 (g): con una sola sesión válida no aplica', () => {

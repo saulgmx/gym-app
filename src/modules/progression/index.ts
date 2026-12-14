@@ -6,3 +6,6 @@ export type ProgressionApi = Record<string, never>;
 export function createProgression(): ProgressionApi {
   return {};
 }
+
+// Domain types (contract §3), spec 010 T7.
+export type { Suggestion, SuggestionKind } from './domain/types';

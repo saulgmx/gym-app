@@ -1,3 +1,5 @@
+import type { ID, Instant } from '@/shared/kernel';
+
 // Domain types of `progression` (docs/modules/progression.md §3, plan of spec 010 §6.1). The domain
 // does not import `plan`, `training` or `health` (architecture §5.2): it declares the minimal shape
 // it needs, and `application` builds it from their APIs.

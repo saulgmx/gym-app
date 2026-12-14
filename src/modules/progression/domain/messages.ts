@@ -43,10 +43,10 @@ const MISSING_RIR = 'Anota el RIR para saber si puedes subir.';
 const kg = (weightKg: number): string => `${String(Math.round(weightKg * 100) / 100)} kg`;
 
 /** Reps or seconds: "9 reps" / "45 s" in actions, "8" / "40 s" in counts. */
-const amount = (unit: RepUnit, n: number): string =>
-  `${String(n)} ${unit === 'time' ? 's' : 'reps'}`;
-const count = (unit: RepUnit, n: number): string =>
-  unit === 'time' ? `${String(n)} s` : String(n);
+const UNIT_LABEL: Readonly<Record<RepUnit, string>> = { reps: 'reps', time: 's' };
+const COUNT_SUFFIX: Readonly<Record<RepUnit, string>> = { reps: '', time: ' s' };
+const amount = (unit: RepUnit, n: number): string => `${String(n)} ${UNIT_LABEL[unit]}`;
+const count = (unit: RepUnit, n: number): string => `${String(n)}${COUNT_SUFFIX[unit]}`;
 
 /** The load of a past session after a verb: "con 60 kg", "con 10 kg de asistencia", "sin asistencia". */
 function withLoad(weightKg: number, zones: boolean): string {
@@ -83,9 +83,12 @@ const painDetail = (level: number): string =>
   `La última vez que hiciste este ejercicio la molestia lumbar fue de ${String(level)}/10.`;
 
 function decreaseDetail(reason: DecreaseReason, fromKg: number, zones: boolean): string {
-  return reason.cause === 'pain'
-    ? painDetail(reason.level)
-    : `Las 2 últimas veces no llegaste a ${String(reason.minReps)} reps ${withLoad(fromKg, zones)}.`;
+  switch (reason.cause) {
+    case 'pain':
+      return painDetail(reason.level);
+    case 'performance':
+      return `Las 2 últimas veces no llegaste a ${String(reason.minReps)} reps ${withLoad(fromKg, zones)}.`;
+  }
 }
 
 function parts(input: TextInput): [headline: string, detail: string | null] {
