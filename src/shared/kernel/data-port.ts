@@ -37,6 +37,7 @@ export interface DataPort<T = unknown> {
   describe(data: T): DataDescription; // pure
   current(): Promise<LocalFacts>; // Dexie reads only: it also runs inside the import transaction
   importData(data: T): Promise<void>; // clears its tables and writes; runs inside the transaction
+  missingData?: T; // a file without this module restores with this, as if in `version` (RN-DAT-02, spec 011)
   seriesRows?(): Promise<SeriesRow[]>; // training only, already in RN-DAT-14 order (spec 008 plan §3)
 }
 

@@ -128,7 +128,11 @@ export function createDataService({
 
       const envelope = parseEnvelope(await file.text());
       if (!envelope.ok) return envelope;
-      const infos = list.map((p) => ({ name: p.name, version: p.version }));
+      const infos = list.map((p) => ({
+        name: p.name,
+        version: p.version,
+        optional: p.missingData !== undefined,
+      }));
       const versions = checkVersions(envelope.value, infos);
       if (!versions.ok) return versions;
       const modules = checkModules(envelope.value, infos);

@@ -27,6 +27,8 @@ export interface UnsupportedVersionDetails {
 export interface PortInfo {
   name: string;
   version: number;
+  /** The port declares missingData: a file without it is not a mismatch (RN-DAT-02, spec 011). */
+  optional: boolean;
 }
 
 /** The parsed file, before each module's data is validated by its port. */
