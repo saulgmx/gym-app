@@ -2,3 +2,4 @@
 export { cx } from './cx';
 export { ConfirmDialog } from './ConfirmDialog';
 export { Dialog } from './Dialog';
+export { Note, type NoteProps, type NoteTone } from './Note';
