@@ -4,26 +4,24 @@
 
 ## Estado
 
-- **Versión:** `v0.1.0` (MVP, specs 000 a 008). `CHANGELOG.md` ya tiene en `[Sin publicar]` la entrada de la spec 009.
-- **Producción** (https://gym.saulgmx.com) sirve todavía el último despliegue hecho desde `main` antes de ADR-0017 (`5f6c7ff`), con el mismo código de la app que `v0.1.0`. **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
-- **Spec 009 (temporizador de descanso): cerrada** al fusionar el PR #103 (punto de control D: E2E de T14, verificación en el iPhone de T15 y estos docs). Los cuatro puntos de control están en `main`: #98 (A), #99 (B), #102 (C) y #103 (D).
+- **Versión:** `v0.2.0` (specs 000 a 009), publicada el 13-dic-2026 con el PR #104. El tag apunta a `9fb5ed2`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
+- **Producción** (https://gym.saulgmx.com) sirve `v0.2.0`, el primer despliegue desde la rama `production` (ADR-0017). Se verificó en el iPhone: aviso de versión nueva, datos intactos y temporizador funcionando. **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
 - **ADR-0014** sigue en `Propuesto`: ya tiene las tres calibraciones (dominio, `application` y UI) y pasa a `Aceptado` después de la spec 012.
 
 ## Siguiente tarea
 
-**Publicar `v0.2.0`** siguiendo [`release.md`](release.md), después de fusionar el PR #103. Será el primer despliegue desde la rama `production` (ADR-0017).
+**Spec 010 (progresión):** empieza por su spec, plan y tareas (`specs/010-progresion/`, plantillas en [`templates/`](templates/)). Alcance en la fila de la 010 de [`specs/README.md`](specs/README.md): dominio RN-PRG-00 a 14, tabla `suggestions`, prellenado del peso, `SuggestionBanner`, "Para la próxima sesión" en el Cierre y "Hoy subes".
 
-- "Antes de empezar": el último commit de `main` con los checks requeridos en verde, y la versión usada en desarrollo. El flujo del temporizador ya se probó ahí en T15; no cambió `schemaVersion` ni ningún formato de exportación (AC-33), así que no hay migración que probar.
-- En el PR de release, la entrada de `[Sin publicar]` pasa a `## [0.2.0] - AAAA-MM-DD`. En `specs/README.md`, la fila de la 009 anota "publicada como `v0.2.0`" con el PR de release.
-
-Después del release toca la spec 010 (progresión), que empieza por su spec, plan y tareas.
+- **Fuente de diseño** (puerta Spec → Plan): "Hoy subes" está en [`design-hoy.md`](design-hoy.md) y el recuadro de sugerencia, en [`design-sesion-activa.md`](design-sesion-activa.md). "Para la próxima sesión" se quitó del tablero de [`design-cierre.md`](design-cierre.md), así que necesita un diseño elegido antes del plan.
+- **Esquema:** la tabla `suggestions` sube la base a v4. Requiere migración con prueba de ida y vuelta (P-2) y, antes de publicar, probar la migración en desarrollo con un respaldo importado ([`release.md`](release.md), "Ojo con el esquema").
+- Al planearla se decide S-4 (Stryker), de la [retrospectiva del MVP](retros/mvp-fases-0-3.md).
 
 ## Avisos
 
-- **Checks requeridos en `main`:** `ci`, `Trivy Dependency Scan`, `Secrets Detection` y `Pinned Tool Advisories` (ADR-0019). Si un check de seguridad se pone rojo sin relación con el código, es un aviso de seguridad nuevo, no un fallo del release: se sube la versión en el `env` de `security.yml` o se acepta el riesgo en `.trivyignore` (ADR-0016 y ADR-0018), en un PR aparte.
-- **Fallo pendiente:** a 320 px, los campos de `SetTable` miden 37 × 44 px ([`ideas/set-table-320.md`](ideas/set-table-320.md)). Ya estaba antes de la 009; no bloquea el release y va en su propio PR de corrección (un *patch*).
+- **Checks requeridos en `main`:** `ci`, `Trivy Dependency Scan`, `Secrets Detection` y `Pinned Tool Advisories` (ADR-0019). Si un check de seguridad se pone rojo sin relación con el código, es un aviso de seguridad nuevo, no un fallo de la feature: se sube la versión en el `env` de `security.yml` o se acepta el riesgo en `.trivyignore` (ADR-0016 y ADR-0018), en un PR aparte.
+- **Fallo pendiente:** a 320 px, los campos de `SetTable` miden 37 × 44 px ([`ideas/set-table-320.md`](ideas/set-table-320.md)). Va en su propio PR de corrección y se publica como *patch* (`v0.2.1`).
 - **Qwen en la 010:** la restricción lumbar y el dominio de `progression` no se delegan (ADR-0014). Al escribir sus tareas, solo las hojas de UI pueden ser `Q`.
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos a publicar v0.2.0, que cierra la spec 009 (temporizador de descanso). El PR #103 ya está fusionado. Lee primero docs/README.md, docs/constitution.md y docs/handoff.md, y luego docs/release.md y CHANGELOG.md. Guíame paso a paso, una tarea a la vez."
+"Vamos a empezar la spec 010 (progresión). Lee primero docs/README.md, docs/constitution.md y docs/handoff.md, y luego docs/spec.md, docs/modules/progression.md y docs/templates/. Guíame paso a paso, una tarea a la vez."
