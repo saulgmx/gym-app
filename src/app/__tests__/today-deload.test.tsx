@@ -301,10 +301,24 @@ describe('activar y terminar (spec §6.3, AC-16 a AC-21)', () => {
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(error).not.toHaveBeenCalled();
+    // Nothing was written, so the state does not change again: the focus goes there at once.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Terminar descarga' })).toHaveFocus();
+    });
   });
 });
 
 describe('estados de "Hoy" (spec §6.5)', () => {
+  it('D2: sin recomendación tampoco está el botón del final', async () => {
+    const env = await setup();
+    await start(env, FEB_1);
+
+    await openToday(env);
+
+    expect(screen.getByRole('region', { name: 'Sesión en curso' })).toBeInTheDocument();
+    expect(startButton()).not.toBeInTheDocument();
+  });
+
   it('D2: con una sesión en curso no hay nada del deload', async () => {
     const env = await setup();
     await painful(env);

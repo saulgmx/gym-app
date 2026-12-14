@@ -1,16 +1,30 @@
-import { Suspense, use } from 'react';
+import { Suspense, use, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTodayPlan, useWeekPlan } from '@/modules/plan';
 import { PainNotice, usePainSummary } from '@/modules/health';
-import { useSuggestions, type Suggestion } from '@/modules/progression';
+import {
+  manualWindow,
+  useDeloadStatus,
+  useSuggestions,
+  type DeloadStatus,
+  type Suggestion,
+} from '@/modules/progression';
 import { useActiveWorkoutView, useCompletedWorkouts, useWorkoutView } from '@/modules/training';
 import type { PlannedItem } from '@/modules/plan';
 import { addDays, startOfIsoWeek, type ID } from '@/shared/kernel';
+import { ConfirmDialog } from '@/shared/ui';
 import { useApp } from '../context';
 import { useToday } from '../hooks/useToday';
 import { ActiveSessionCard } from './today/ActiveSessionCard';
 import { DayCard } from './today/DayCard';
+import { DeloadNotice } from './today/DeloadNotice';
+import { DeloadStartButton } from './today/DeloadStartButton';
 import { ExerciseDetails } from './today/ExerciseDetails';
-import { formatRiseValue } from './today/format';
+import {
+  END_DELOAD_DIALOG,
+  formatDeloadNotice,
+  formatRiseValue,
+  formatStartDeloadDialog,
+} from './today/format';
 import { OtherDays } from './today/OtherDays';
 import { TodayHeader } from './today/TodayHeader';
 import type { Rise } from './today/TodayRises';
@@ -19,20 +33,32 @@ import { WeekSection } from './today/WeekSection';
 // "Hoy" (spec 003 §6, plan §6.6). The container: it runs the queries and picks the state; the
 // parts live in ./today. Nothing shows until every query answers, so "Empezar sesión" never
 // flashes before "Continuar" (§6.7). A rejected `ready` is thrown by use() and shown by the
-// route's ErrorFallback. The h1 stays for screen readers; the date is the first thing seen.
+// route's ErrorFallback. The h1 stays for screen readers; the date is the first thing seen. It
+// takes the focus when a deload dialog closes and neither deload button is left (spec 011 §6.3).
 export function TodayPage() {
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <>
       <title>Hoy · Gym</title>
-      <h1 className="visually-hidden">Hoy</h1>
+      <h1 ref={heading} tabIndex={-1} className="visually-hidden">
+        Hoy
+      </h1>
       <Suspense fallback={null}>
-        <TodayContent />
+        <TodayContent heading={heading} />
       </Suspense>
     </>
   );
 }
 
-function TodayContent() {
+/** Spec 011 §6.2: the button at the end, only with no deload active, upcoming or recommended. */
+const offersStart = (status: DeloadStatus) =>
+  !status.active && !status.recommended && status.manual === null;
+
+/** Whether the notice offers to end a manual deload (spec 011 §6.1). */
+const offersEnd = (status: DeloadStatus | null) =>
+  status !== null && formatDeloadNotice(status)?.action === 'end';
+
+function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
   const { plan, training, health, progression, clock, ready } = useApp();
   use(ready);
   const date = useToday(clock);
@@ -59,9 +85,64 @@ function TodayContent() {
     !completed.some((w) => w.plannedFor === date || w.date === date);
   const riseIds = pendingWorkout ? today.plannedItems.map((item) => item.exercise.id) : [];
   const suggestions = useSuggestions(progression, riseIds);
-  if (!today || !week || active === undefined || !completed || !pain || doneView === undefined) {
+  // Spec 011 (plan §6.5): "Hoy" waits for the deload state too, since the notice goes above the
+  // card; an error gives null and shows nothing of the deload (AC-29).
+  const deload = useDeloadStatus(progression, date);
+  const [dialog, setDialog] = useState<{ open: boolean; kind: 'start' | 'end' }>({
+    open: false,
+    kind: 'start',
+  });
+  const noticeButton = useRef<HTMLButtonElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  // After confirming, the focus waits for useLiveQuery to show the new state (plan §6.5): the
+  // notice's button, else the button at the end, else the h1. Cancelling gives it back to the
+  // button that opened the dialog (Dialog does that).
+  const pendingFocus = useRef<'start' | 'end' | null>(null);
+  // No dependencies: it checks a ref on every render, and the guard waits for the new state.
+  // The notice and the button at the end never show together.
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    if (pending === null || deload === undefined) return;
+    if (offersEnd(deload) !== (pending === 'start')) return;
+    pendingFocus.current = null;
+    (noticeButton.current ?? startButton.current ?? heading.current)?.focus();
+  });
+
+  if (
+    !today ||
+    !week ||
+    active === undefined ||
+    !completed ||
+    !pain ||
+    doneView === undefined ||
+    deload === undefined
+  ) {
     return null;
   }
+
+  async function confirmDeload() {
+    const { kind } = dialog;
+    setDialog({ open: false, kind });
+    pendingFocus.current = kind;
+    try {
+      // deload-already-active and no-manual-deload only happen when another tab changed the state
+      // (plan §6.5): no message; nothing was written and the screen already shows the real state,
+      // so the effect above moves the focus on the render that closes the dialog.
+      await (kind === 'start'
+        ? progression.startManualDeload(date)
+        : progression.endManualDeload(date));
+    } catch (error) {
+      // Unexpected: the generic notice (ADR-0010), through the global handler.
+      pendingFocus.current = null;
+      throw error;
+    }
+  }
+
+  // D2 shows nothing of the deload, as the pain notice (spec 011 §6.5).
+  const notice = deload ? formatDeloadNotice(deload) : null; // only drawn outside D2
+  const showStart = !active && deload !== null && offersStart(deload);
+  const dialogText =
+    dialog.kind === 'end' ? END_DELOAD_DIALOG : formatStartDeloadDialog(manualWindow(date).to);
 
   const inProgram = today.position.status === 'active';
   const done = new Set(completed.map((w) => w.plannedFor));
@@ -95,6 +176,17 @@ function TodayContent() {
       ) : (
         <>
           {pain.notice && <PainNotice notice={pain.notice} />}
+          {/* Spec 011 §6.1: below the pain notice, which is the safety signal (P-1). */}
+          {notice && (
+            <DeloadNotice
+              message={notice.message}
+              actionLabel={notice.actionLabel}
+              buttonRef={noticeButton}
+              onAction={() => {
+                setDialog({ open: true, kind: notice.action });
+              }}
+            />
+          )}
           <DayCard
             today={today}
             date={date}
@@ -116,6 +208,23 @@ function TodayContent() {
       {!active && inProgram && others.length > 0 && (
         <OtherDays days={others} trainedToday={closedToday !== undefined} />
       )}
+      {/* Spec 011 §6.2: at the end, so it does not compete with "Empezar sesión". */}
+      {showStart && (
+        <DeloadStartButton
+          buttonRef={startButton}
+          onAction={() => {
+            setDialog({ open: true, kind: 'start' });
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={dialog.open}
+        {...dialogText}
+        onConfirm={() => void confirmDeload()}
+        onCancel={() => {
+          setDialog({ open: false, kind: dialog.kind });
+        }}
+      />
     </>
   );
 }
