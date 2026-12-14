@@ -21,6 +21,8 @@ import type { PlanRepository, SeedParser } from './ports';
 // Use cases of the plan module (docs/modules/plan.md §4, phase 1 and 2 operations).
 // Only repository promises are awaited, so useLiveQuery can track the tables (plan §6.4).
 
+const RISK_ORDER: readonly LumbarRisk[] = ['low', 'medium', 'high'];
+
 export interface PlanApi {
   ensureSeeded(seed: unknown): Promise<Result<void, PlanError>>;
   getPosition(date: LocalDate): Promise<ProgramPosition>;
@@ -70,7 +72,12 @@ export function createPlanService(deps: {
       const byId = new Map((await load()).exercises.map((e) => [e.id, e]));
       return ids.flatMap((id) => byId.get(id) ?? []);
     },
-    listExercises: () => Promise.reject(new Error('not implemented')),
+    async listExercises(filter = {}) {
+      const { maxRisk = 'high' } = filter;
+      return (await load()).exercises
+        .filter((e) => RISK_ORDER.indexOf(e.lumbarRisk) <= RISK_ORDER.indexOf(maxRisk))
+        .sort((a, b) => (a.id < b.id ? -1 : 1));
+    },
     getBlocks: async () => [...(await load()).blocks].sort((a, b) => a.startWeek - b.startWeek),
   };
 }

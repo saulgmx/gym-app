@@ -13,6 +13,7 @@ import type {
   Program,
   ProgramPosition,
   SessionTemplate,
+  TemplateItem,
   TodayPlan,
 } from './types';
 
@@ -27,6 +28,13 @@ export interface PlanSnapshot {
 
 const DELOAD_FACTOR = 0.5; // RN-PLN-04
 const DELOAD_RIR = 4; // RN-PLN-06
+
+const deloadRir = (): [number, number] => [DELOAD_RIR, DELOAD_RIR];
+
+// RN-PLN-05: minimum of the range; Math.round rounds .5 up. Shared by getDayPlan and applyDeload.
+function plannedSetsOf(item: TemplateItem, volumeFactor: number): number {
+  return Math.max(1, Math.round(item.sets[0] * volumeFactor));
+}
 
 type Located =
   | { position: ProgramPosition; block: null; week: null }
@@ -109,7 +117,7 @@ export function getDayPlan(snapshot: PlanSnapshot, date: LocalDate): TodayPlan {
   if (!template) throw new Error(`Template ${entry.templateId} not found (RN-PLN-16)`);
 
   const targetRir: [number, number] = block.isDeload
-    ? [DELOAD_RIR, DELOAD_RIR]
+    ? deloadRir()
     : (block.weekRir?.[week] ?? block.targetRir);
 
   const exerciseById = (exerciseId: ID): Exercise => {
@@ -124,8 +132,7 @@ export function getDayPlan(snapshot: PlanSnapshot, date: LocalDate): TodayPlan {
       exercise: exerciseById(item.exerciseId),
       alternatives: (item.alternatives ?? []).map(exerciseById), // RN-PLN-11
       order: item.order,
-      // RN-PLN-05: minimum of the range; Math.round rounds .5 up.
-      plannedSets: Math.max(1, Math.round(item.sets[0] * position.volumeFactor)),
+      plannedSets: plannedSetsOf(item, position.volumeFactor),
       repRange: item.reps,
       targetRir,
       ...(item.note === undefined ? {} : { note: item.note }),
@@ -135,9 +142,25 @@ export function getDayPlan(snapshot: PlanSnapshot, date: LocalDate): TodayPlan {
 }
 
 /** RN-PLN-30 (spec 011): the day with the plan's deload applied; compose calls it (RN-PRG-23). */
-export const applyDeload: (day: TodayPlan) => TodayPlan = () => {
-  throw new Error('not implemented');
-};
+export function applyDeload(day: TodayPlan): TodayPlan {
+  // (s) Already a deload day; (u) outside the program there is no week to mark.
+  if (day.position.isDeloadWeek || day.kind === 'none') return day;
+
+  // (t) 0.5 replaces the week's factor, it does not multiply it.
+  const position = { ...day.position, isDeloadWeek: true, volumeFactor: DELOAD_FACTOR };
+  if (day.kind !== 'workout') return { ...day, position };
+
+  const plannedItems = day.plannedItems.map((planned): PlannedItem => {
+    const item = day.template.items.find((i) => i.order === planned.order);
+    if (!item) throw new Error(`No template item with order ${String(planned.order)} (RN-PLN-16)`);
+    return {
+      ...planned,
+      plannedSets: plannedSetsOf(item, DELOAD_FACTOR),
+      targetRir: deloadRir(),
+    };
+  });
+  return { ...day, position, plannedItems };
+}
 
 // RN-PLN-10: Monday to Sunday of the week that contains `date`.
 export function getWeekPlan(snapshot: PlanSnapshot, date: LocalDate): TodayPlan[] {
