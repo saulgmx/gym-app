@@ -266,6 +266,14 @@ test.describe('spec 004 AC-35: la sesión rediseñada', () => {
       await expect(page.getByRole('dialog', { name: '¿Salir de la sesión?' })).toBeVisible();
       expect(await fits(page)).toBe(true);
     });
+
+    // The kg, reps and RIR fields were 37 px wide here (docs/ideas/set-table-320.md).
+    test('los campos de la tabla de series miden al menos 44 × 44 px', async ({ page }) => {
+      await openPressDeBanca(page);
+      await expect(page.getByRole('table')).toBeVisible();
+      expect(await smallTouchTargets(page)).toEqual([]);
+      expect(await fits(page)).toBe(true);
+    });
   });
 });
 
