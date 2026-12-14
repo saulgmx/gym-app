@@ -42,6 +42,8 @@ Se agrega una nota cuando algo costó tiempo y puede volver a pasar. Se borra cu
 - El foco que se mueve en un `useEffect` llega después del render: esperarlo con `waitFor`, no con un `expect` justo después del texto nuevo.
 - Pruebas de `app` que exportan o importan (spec 007): con la suite completa, IndexedDB tarda más que el `act` del clic. Esperar el efecto con `waitFor` (que se llamó a `deliverFile`, que el botón volvió), no suponerlo tras el `act`.
 - Una prueba que dispara una exportación y termina sin esperarla deja la lectura de IndexedDB corriendo: con la suite completa, el archivo llega al `deliverFile` de la prueba siguiente (spec 008 T11). Esperar a que se llame `deliverFile` antes de terminar.
+- Que algo se vea no quiere decir que sus efectos ya corrieron: `findBy*` termina en cuanto el DOM cambia, y React corre los `useEffect` de ese render después, en otra tarea. En un runner cargado, un `vi.advanceTimersByTime` o un `visibilitychange` enviado en ese hueco se pierde, porque el intervalo o el listener todavía no existen. AC-12 y AC-26 de la spec 009 fallaron así en el CI. Las pruebas de la sesión con descanso esperan el tick con `restTicking()` (`src/app/__tests__/rest-ticks.ts`) antes de mover el reloj o la visibilidad.
+- Con `vi.useFakeTimers({ toFake: ['setInterval', …] })`, el `waitFor` de Testing Library solo vuelve a revisar cuando cambia el DOM, porque sondea con `setInterval`. Para esperar algo que no toca el DOM (que se registró un intervalo), un ciclo con `setTimeout` real dentro de `act`, como `restTicking()`.
 - `Promise.withResolvers` no está en el `lib` de TypeScript del proyecto: en pruebas, una promesa con `resolve` a mano.
 - Un `vi.fn` que devuelve una promesa rechazada la marca como manejada: Vitest le engancha su propio `then` para registrar el resultado. Para probar que el código captura un rechazo, el falso devuelve la promesa desde un método simple y la prueba escucha `unhandledRejection` de `process` tras un `setTimeout` (spec 009 T7, `rest-sound.test.ts`).
 - `vi.spyOn(Promise.prototype, 'then')` entra en recursión (Vitest usa promesas): reemplazar `then` a mano solo durante la llamada y restaurarlo en `finally` (`src/app/__tests__/compose.test.ts`).
@@ -60,6 +62,15 @@ Se agrega una nota cuando algo costó tiempo y puede volver a pasar. Se borra cu
 ### Depurar y medir
 
 - Vitest 5 oculta la consola de las pruebas que pasan: para depurar con `console.log`, hacer fallar la prueba a propósito.
+- Una prueba intermitente que depende de cuándo corren los efectos se reproduce frenando el *scheduler* de React, que en Node usa `setImmediate` y lo captura al importarse. Un setup temporal que va **antes** de `tests/setup/unit.ts` en `setupFiles` de `vitest.config.ts` (después, React ya está importado):
+
+  ```ts
+  const real = globalThis.setImmediate;
+  globalThis.setImmediate = ((fn: (...a: unknown[]) => void, ...args: unknown[]) =>
+    real(() => setTimeout(() => fn(...args), 1))) as unknown as typeof setImmediate;
+  ```
+
+  Con 1 a 7 ms aparecen las carreras; con 10 ms o más, las pruebas fallan por lentitud (`findBy*` agota su segundo), no por carrera. No se commitea. Con 1 ms falla también AC-22 de la spec 007 (`settings-restore.test.tsx`, el foco vuelve en un efecto); nunca ha fallado en el CI, y si lo hace, el arreglo es esperar el foco con `waitFor`.
 - El reporte de cobertura en texto oculta los archivos al 100%; para verlos, usar `--coverage.reporter=json-summary`. Las pruebas de tipos (`*.test-d.ts`) no cuentan para la cobertura.
 
 ## 3. Mutaciones

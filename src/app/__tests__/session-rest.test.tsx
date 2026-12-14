@@ -14,6 +14,7 @@ import {
   renderRoute,
   tapToNavigate,
 } from './test-app';
+import { restTicking, restTicks, spyOnRestTicks } from './rest-ticks';
 import { movableClock } from './test-sessions';
 
 // The rest card in the active session (spec 009 AC-1 to AC-25, AC-34; plan §6.2 and §6.6, T12),
@@ -51,6 +52,7 @@ function setVisibility(state: DocumentVisibilityState) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  spyOnRestTicks();
   visibility = 'visible';
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
   useSessionStore.setState({ restAdjustment: null }); // a reload starts without adjustments
@@ -116,13 +118,14 @@ const noCard = () => {
 const region = () => screen.getByRole('status');
 const button = (name: '−15 s' | '+15 s' | 'Saltar') => screen.getByRole('button', { name });
 
-/** The 18:10 rest, with the page opened at `now`. */
+/** The 18:10 rest, with the page opened at `now` (always before the maximum) and ticking. */
 async function rest1810(now = '18:10:00', index = 1) {
   const session = await withWorkout();
   session.set('18:10:00');
   await done(session.services.training, session.workout, 1, 1);
   session.set(now);
   const page = await open(session.services, session.workout, index);
+  await restTicking();
   return { ...session, ...page };
 }
 
@@ -267,8 +270,10 @@ describe('fases y aviso (RN-TRN-33, RN-TRN-35)', () => {
     await user.click(button('Saltar')); // no announcement
 
     set('18:12:30');
+    const before = restTicks();
     await act(() => done(services.training, workout, 1, 2));
     await findCard();
+    await restTicking(before);
     expect(region()).toHaveTextContent('');
 
     tick(set, '18:14:30');
@@ -339,6 +344,7 @@ describe('controles (RN-TRN-34)', () => {
     await done(services.training, workout, 1, 2);
     set('18:11:00');
     const { user } = await open(services, workout, 1);
+    await restTicking();
 
     await user.click(button('Saltar'));
 
