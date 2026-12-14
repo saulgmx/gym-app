@@ -1,8 +1,8 @@
 # Plan técnico: Progresión de carga
 
-**Spec:** `specs/010-progresion/spec.md` · **Estado:** Borrador (paso 1 aprobado) · **Fecha:** 13-dic-2026
+**Spec:** `specs/010-progresion/spec.md` · **Estado:** Borrador (pasos 1 y 2 aprobados) · **Fecha:** 13-dic-2026
 
-Se escribe por pasos, cada uno aprobado por el dueño del producto antes del siguiente, como el plan de la 009. Contratos actualizados con el paso 1, antes del código: `training.md` (`ExerciseSession.plannedSets`, decisión 41) y `progression.md` (firma de `suggest` y casos de borde, §6.1 del contrato). Ver §3.
+Se escribe por pasos, cada uno aprobado por el dueño del producto antes del siguiente, como el plan de la 009. Contratos actualizados antes del código: con el paso 1, `training.md` (`ExerciseSession.plannedSets`, decisión 41) y `progression.md` (firma de `suggest` y casos de borde, §6.1 del contrato, decisión 7); con el paso 2, `progression.md` §4 (API, hooks y prellenado, decisión 8). Ver §3.
 
 ## 1. Resumen de la solución
 
@@ -14,9 +14,10 @@ Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependen
 
 | Módulo | Cambio | ¿Cambia el contrato? |
 |---|---|---|
-| `progression` | `domain/` (`suggest`, rejilla y escalera, mensajes); el resto, en los pasos siguientes | Sí: `modules/progression.md` §3 y §6.1 |
+| `progression` | `domain/` (`suggest`, rejilla y escalera, mensajes); `application/` (`createProgression`: lecturas en lote, `getSuggestion`, `getSuggestions`, `suggestionProvider`); `ui/hooks.ts` (`useSuggestion`, `useSuggestions`); `ui/SuggestionBanner` (paso 3) | Sí: `modules/progression.md` §3, §4 y §6.1 |
 | `training` | `ExerciseSession.plannedSets` en `getExerciseHistory` | Sí: `modules/training.md` §3 y RN-TRN-08, decisión 41 |
-| `app`, `health`, `plan`, `data`, `shared` | Pendiente de los pasos 2 a 4 | — |
+| `app` | `compose.ts`: proveedor que delega en `progression` y `createProgression` con sus dependencias; `AppServices` ya expone `progression`. La sesión y "Hoy", en los pasos 3 y 4 | No (no es un módulo) |
+| `health`, `plan`, `data`, `shared` | Ninguno: `progression` usa API que ya existen | No |
 
 ## 3. Cambios de contrato
 
@@ -24,7 +25,9 @@ Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependen
 
 **`progression` (paso 1).** La firma de `suggest` cambia respecto a la del contrato (§6.1 de este plan) y sus casos de borde pasan al contrato como §6.1. El incremento de polea (2.5) deja de ser `[PROPUESTO]`.
 
-Pasos siguientes: la API y los hooks (`getSuggestion`, `getSuggestions`, `useSuggestion`), el `suggestionProvider`, `SuggestionBanner` y "Hoy subes".
+**`progression` (paso 2).** §4 del contrato reescrita (§6.2 de este plan): `createProgression` sin `db` ni `bus` y con menos dependencias; la API de la 010 (`getSuggestion`, `getSuggestions`, `suggestionProvider`); hooks que reciben la API y no lanzan; la correspondencia con `PrefillSuggestion`. Lo que no entra en la 010 queda anotado con la spec que lo trae.
+
+Pasos siguientes: `SuggestionBanner` (paso 3) y "Hoy subes" (paso 4).
 
 ## 4. Datos
 
@@ -34,7 +37,32 @@ Pasos siguientes: la API y los hooks (`getSuggestion`, `getSuggestions`, `useSug
 
 ## 5. Flujo
 
-Pendiente (paso 2): lectura de una sugerencia desde la sesión y desde "Hoy".
+Empezar la sesión (prellenado) y mostrar el banner:
+
+```mermaid
+sequenceDiagram
+  actor U as Usuario
+  participant P as Hoy / SessionPage (app)
+  participant T as training
+  participant PR as progression
+  participant PL as plan
+  participant H as health
+  U->>P: Empezar sesión
+  P->>T: startWorkout(date)
+  par un ejercicio por ítem (RN-TRN-16)
+    T->>PR: suggestionProvider.getPrefill(exerciseId)
+    PR->>PL: getExercises([id])
+    PR->>H: getPainSummary()
+    PR->>T: getExerciseHistory(id, {limit: 5})
+    PR->>H: getPainForWorkouts([history[0]])
+    PR->>PR: suggest (domain) → PrefillSuggestion
+  end
+  T-->>P: workout con weightKg prellenado
+  P->>PR: useSuggestion(progression, exerciseId) (useLiveQuery)
+  PR-->>P: Suggestion → SuggestionBanner
+```
+
+"Hoy subes" hace lo mismo con `useSuggestions(progression, ids)` y las lecturas en lote (§6.2).
 
 ## 6. Decisiones
 
@@ -76,9 +104,21 @@ function suggest(input: {
 - **Mensajes** (RN-PRG-17): en `domain/messages.ts`, funciones que reciben los números y devuelven el texto de la spec §6.2. El formato del peso (`62.5 kg`, sin ceros de más) es del dominio, sin importar el de `training/ui`.
 - **`Suggestion`:** `targetWeightKg` según la regla (null en `first_time`, `blocked`, `add_rep` y métricas `reps` o `time`); `targetReps` = `repRange` de la sesión evaluada, `[M, M]` en `add_rep` y en las bajadas o mantenimientos de RN-PRG-12, `null` sin historial o en `blocked`; `targetRir` = `[3, 4]` en `first_time`, `[4, 4]` en `deload`, `null` en el resto (ninguna pantalla lo usa todavía); `reason.ruleId` = la regla que decidió; `reason.basedOnWorkoutId` = `history[0].workoutId` o `null`; `computedAt` = `now`.
 
-### 6.2 a 6.5
+### 6.2 API, hooks y prellenado (paso 2, aprobado 13-dic-2026)
 
-Pendientes: API, hooks y prellenado (paso 2); `SuggestionBanner` (paso 3); "Hoy subes" (paso 4); presupuesto del bundle.
+Firmas en el contrato §4. Lo que decide este paso:
+
+- **Dependencias mínimas** (P-7): `createProgression({ clock, training, plan, health })` con `Pick` de lo que usa: `getExerciseHistory`, `getExercises`, `getPainSummary` y `getPainForWorkouts`. Sin `db` (llega con `progressionSettings`, spec 014) ni `bus` (decisión 12). Se quitan del contrato `getWorkoutExerciseIds`, `listWorkouts`, `getPosition` y `getTodayPlan`, que nadie usaba.
+- **Lecturas en lote:** `getSuggestions(ids)` lee el catálogo y el resumen de dolor una vez, el historial de cada ejercicio en paralelo (`limit: 5`, §6.1) y el dolor de los `history[0]` en una sola llamada. Para Full body A son unas 10 lecturas. `getSuggestion(id)` es `getSuggestions([id])`. Un ID que no está en el catálogo no tiene sugerencia: `null`, o fuera del `Map`.
+- **Hooks** en `ui/hooks.ts`, como `usePainForWorkouts`: reciben la API, la clave es el texto de los IDs y devuelven `undefined` mientras cargan o mientras el resultado es de otra clave. `useLiveQuery` sigue las tablas que leen las API de los otros módulos (el patrón que ya usa `usePainSummary`), así que no hacen falta eventos.
+- **Los hooks no lanzan** (a diferencia de RN-TRN-19): dentro de la consulta, un error se registra con `console.error` y se devuelve `null` o un `Map` vacío. La spec §6.4 pide que un fallo nunca bloquee "Hoy" ni la sesión, y el límite de errores de la ruta los bloquearía.
+- **Prellenado:** `suggestionProvider.getPrefill(id)` = `getSuggestion(id)` traducido a `PrefillSuggestion` (contrato §4). No atrapa errores: `training` ya los atrapa y los registra (RN-TRN-16). `training` lo llama una vez por ítem al empezar (unas 4 lecturas por ejercicio); no es la ruta de registrar una serie, así que no toca el objetivo de 100 ms.
+- **`compose` sin ciclo** (spec 002 plan §6.2): `training` se crea con un `SuggestionProvider` que delega en `progression` si ya existe y devuelve `null` si no; `progression` se crea justo después con `training`, `plan` y `health`. El `nullSuggestions` actual desaparece.
+- **Quién pinta:** `SuggestionBanner` vive en `progression/ui` y recibe una `Suggestion`. La sesión (`app/pages`) lo pone con `useSuggestion` del ejercicio elegido del ítem; "Hoy subes" (`app/pages/today`) usa `useSuggestions` con el ejercicio principal de cada ítem (spec decisión 7).
+
+### 6.3 a 6.5
+
+Pendientes: `SuggestionBanner` (paso 3); "Hoy subes" (paso 4); presupuesto del bundle.
 
 ## 7. Casos de borde por regla
 
@@ -112,7 +152,7 @@ Pendiente (paso de pruebas), con la decisión de S-4 (Stryker). Ya fijado: prueb
 ## 9. Riesgos
 
 - **Reglas que no encajan en el gym** (spec §14): (e) y (f) pueden ser demasiado conservadoras. Se revisan con el uso real y, si hace falta, se cambian con una spec, no en el código.
-- **Lecturas por ejercicio:** unas 3 por ejercicio al empezar la sesión y al abrir "Hoy". Se mide en el paso 2.
+- **Lecturas al empezar la sesión:** unas 4 por ejercicio con el prellenado (§6.2). Se mide en la prueba de integración de la sesión; si pasa de unos 100 ms, `getPrefill` puede pedir el lote completo una sola vez.
 
 ## 10. Checklist de la constitución
 

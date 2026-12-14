@@ -86,30 +86,35 @@ function suggest(input: {
 
 ## 4. API pública (`index.ts`)
 
+Lo que construye la spec 010 (plan §6.2). Lo demás entra con su spec: `getDeloadStatus` y `setManualDeload` (011), `getSettings`, `updateSettings`, `dataPort` y `db` (014), `getWeeklyVolume` (v1.1) y `NextSessionList` (spec de "Para la próxima sesión").
+
 ```ts
 export function createProgression(deps: {
-  db: ProgressionDb; clock: Clock;                                  // db, desde la 014 (progressionSettings)
-  training: Pick<TrainingApi, 'getExerciseHistory' | 'getWorkoutExerciseIds' | 'listWorkouts'>;
-  plan: Pick<PlanApi, 'getPosition' | 'getExercises' | 'getTodayPlan'>;
+  clock: Clock;
+  training: Pick<TrainingApi, 'getExerciseHistory'>;
+  plan: Pick<PlanApi, 'getExercises'>;
   health: Pick<HealthApi, 'getPainSummary' | 'getPainForWorkouts'>;
 }): ProgressionApi;
 
 interface ProgressionApi {
-  getSuggestion(exerciseId: ID): Promise<Suggestion | null>;
-  getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>>;
-  getDeloadStatus(date: LocalDate): Promise<DeloadStatus>;
-  getWeeklyVolume(weekStart: LocalDate): Promise<WeeklyVolume>;      // v1.1
-  setManualDeload(from: LocalDate | null): Promise<Result<void>>;
-  getSettings(): Promise<ProgressionSettings>;
-  updateSettings(patch: Partial<Omit<ProgressionSettings, 'id'>>): Promise<Result<void>>;
-  suggestionProvider: SuggestionProvider;                            // implementa el puerto de training
-  dataPort: DataPort;                                                // solo progressionSettings
+  getSuggestion(exerciseId: ID): Promise<Suggestion | null>;          // null si el ejercicio no está en el catálogo
+  getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>>;    // sin los que no están en el catálogo
+  suggestionProvider: SuggestionProvider;                             // implementa el puerto de training (RN-PRG-16)
 }
 
-export function useSuggestion(exerciseId: ID): Suggestion | null | undefined;
-export function useDeloadStatus(date: LocalDate): DeloadStatus | undefined;
-export { SuggestionBanner, NextSessionList } from './ui';
+// Hooks (useLiveQuery): undefined mientras cargan o mientras el resultado es de otra clave.
+// No lanzan: un error se registra con console.error y da null o un Map vacío (spec 010 §6.4).
+export function useSuggestion(progression: ProgressionApi, exerciseId: ID): Suggestion | null | undefined;
+export function useSuggestions(progression: ProgressionApi, exerciseIds: ID[]): Map<ID, Suggestion> | undefined;
+export { SuggestionBanner } from './ui';                              // props en el paso 3 del plan de la 010
+
+// Después: getDeloadStatus, setManualDeload, useDeloadStatus (011); getSettings, updateSettings,
+// dataPort (014); getWeeklyVolume (v1.1); NextSessionList.
 ```
+
+- **Lecturas en lote** (`getSuggestions`): una llamada a `plan.getExercises`, una a `health.getPainSummary`, un `training.getExerciseHistory(id, { limit: 5 })` por ejercicio en paralelo y un solo `health.getPainForWorkouts` con el `history[0]` de cada ejercicio. `getSuggestion` es el mismo cálculo con un ejercicio. `deload` es siempre `false` hasta la spec 011, y `steps` son las constantes del dominio hasta la 014.
+- **Prellenado** (`suggestionProvider.getPrefill`, RN-PRG-16): `weightKg` según RN-PRG-16; `message` = el de la sugerencia; `tone`: `increase` y `add_rep` → `up`, `hold` → `hold`, `decrease` → `down`, `first_time` y `deload` → `neutral`, `blocked` → `blocked`; `reps` sin definir (`training` no lo usa). Un ejercicio que no está en el catálogo → `null`. Los errores no se atrapan aquí: los atrapa `training` (RN-TRN-16).
+- **Hooks:** la clave de `useSuggestions` es el texto de los IDs unidos, como `usePainForWorkouts`, para que un arreglo nuevo con los mismos IDs no vuelva a consultar. `useLiveQuery` sigue las tablas de `training`, `health` y `plan` que leen sus API, así que la sugerencia cambia sola al cerrar una sesión, registrar dolor o restaurar un respaldo.
 
 ## 5. Eventos
 
@@ -187,5 +192,7 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 5. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.1); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
 6. **Spec 010 (13-dic-2026):** la spec construye `suggest` con RN-PRG-00 a 07 y 10 a 14, el cálculo al leer (`getSuggestion`, `getSuggestions`, hooks) y el `suggestionProvider`, sin tabla `suggestions`, sin eventos y sin `rebuild()`: la base sigue en v3 (decisión 12, enmienda al planear). RN-PRG-02 entra en el dominio con su prueba, pero la API pasa siempre `deload: false` hasta que la spec 011 conecte `getDeloadStatus` (spec 010, decisión 1). `progressionSettings`, `getSettings`, `updateSettings`, `setManualDeload` y `dataPort` esperan a la 014 y a la 011 (spec 010, decisión 2). Reglas nuevas: RN-PRG-15 (rango de la sesión anterior), RN-PRG-16 (prellenado) y RN-PRG-17 (textos); RN-PRG-01 precisa su fuente. "Para la próxima sesión" (`NextSessionList`) sale de la 010 y pasa a una spec posterior. Los casos de borde de cada regla los añade el plan de la 010.
 7. **Plan de la spec 010, paso 1 (13-dic-2026):** firma de `suggest` con tipos de entrada propios del dominio, `repRange` por sesión (RN-PRG-15), la última entrada de dolor en vez de booleanos (RN-PRG-01 se decide en el dominio) y los dos pasos de la escalera en `steps`. Casos de borde en §6.1. El incremento de polea (2.5) deja de ser propuesta. `training` añade `ExerciseSession.plannedSets` (su decisión 41).
+
+8. **Plan de la spec 010, paso 2 (13-dic-2026):** `createProgression` recibe solo lo que usa (`clock` y una API de lectura de `training`, `plan` y `health`), sin `db` ni `bus`. La API de la 010 es `getSuggestion`, `getSuggestions` y `suggestionProvider`; las lecturas van en lote. Los hooks reciben la API, como los de `health`, y **no lanzan**: registran el error y dan `null` o un `Map` vacío, porque un fallo de la sugerencia nunca bloquea "Hoy" ni la sesión (spec §6.4), a diferencia de RN-TRN-19. Correspondencia con `PrefillSuggestion` en §4.
 
 Preguntas abiertas: ninguna.
