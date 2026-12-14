@@ -103,8 +103,8 @@ export type PlanErrorCode =
   | 'plan/invalid-seed' | 'plan/high-risk-exercise' | 'plan/template-not-found' | 'plan/week-out-of-range';
 
 // Fase 1 implementa ensureSeeded, getPosition, getTodayPlan y getWeekPlan; fase 2, getExercise y getExercises.
-// spec 006, getBlocks; spec 007, dataPort (catálogo, programa con startDate, bloques y plantillas).
-// El resto entra en PlanApi cuando se implementa (listExercises cuando alguien la use; v1.0: RF-03, RF-04).
+// spec 006, getBlocks; spec 007, dataPort (catálogo, programa con startDate, bloques y plantillas);
+// spec 011, listExercises (progression busca los isPrimary). El resto entra cuando se implementa (v1.0: RF-03, RF-04).
 
 interface PlanApi {
   ensureSeeded(seed: unknown): Promise<Result<void>>;                // RN-PLN-13 a 15: valida y carga si está vacío
@@ -113,7 +113,7 @@ interface PlanApi {
   getWeekPlan(weekStart: LocalDate): Promise<TodayPlan[]>;            // para WeekStrip
   getExercise(id: ID): Promise<Exercise | undefined>;
   getExercises(ids: ID[]): Promise<Exercise[]>;                     // uno por ID pedido, en su orden, sin los que no existen
-  listExercises(filter?: { maxRisk?: LumbarRisk }): Promise<Exercise[]>;
+  listExercises(filter?: { maxRisk?: LumbarRisk }): Promise<Exercise[]>;  // todo el catálogo, por id; con maxRisk, solo los de ese riesgo o menos (spec 011)
   setStartDate(date: LocalDate): Promise<Result<void>>;              // RF-03
   jumpToWeek(week: number, today: LocalDate): Promise<Result<void>>; // RF-03: recalcula startDate
   updateTemplate(id: ID, items: TemplateItem[]): Promise<Result<void>>; // RF-04 (v1.0)
@@ -126,6 +126,7 @@ export function useTodayPlan(plan: PlanApi, date: LocalDate): TodayPlan | undefi
 export function useWeekPlan(plan: PlanApi, weekStart: LocalDate): TodayPlan[] | undefined;
 export function useBlocks(plan: PlanApi): Block[] | undefined;      // RN-PLN-26 con clave fija (spec 006)
 export function blockOfWeek(blocks: Block[], week: number): Block | null; // RN-PLN-28, pura (domain/schedule.ts)
+export function applyDeload(day: TodayPlan): TodayPlan;                  // RN-PLN-30, pura (domain/schedule.ts); la usa compose (spec 011)
 
 // Duración estimada (RN-PLN-27, spec 003): funciones puras del dominio. training reutiliza setSeconds
 // y EXERCISE_CHANGE_SECONDS para el tiempo restante (RN-TRN-20).
@@ -195,6 +196,7 @@ No escucha eventos.
 | RN-PLN-28 | **Bloque de una semana del programa:** el bloque cuya `startWeek ≤ week ≤ endWeek`, o ninguno si `week` está fuera del programa. Depende solo de `week`, no de `startDate`: si se cambia la fecha de inicio (RF-03), las semanas ya entrenadas conservan su bloque, porque `Workout.programWeek` es parte de la instantánea. No depende del orden de `blocks` (RN-PLN-15 (b) impide solapes, así que hay como mucho un candidato); `getBlocks` los devuelve ordenados por `startWeek` porque el almacenamiento los lee por `programId` sin orden. No valida que `week` sea entero: `programWeek` siempre lo es o es `null`. | RF-32, spec 006 |
 
 | RN-PLN-29 | **Respaldo del plan** (`dataPort`: `name 'plan'`, `version 1`, `order 10`). Formato `{ exercises, program, blocks, templates }`: el del seed con `startDate` dentro de `program`. `validate` aplica `planBackupSchema` (el esquema del seed, RN-PLN-24, con `program.startDate`) y después `validateSeed` sobre lo mismo sin `startDate` (RN-PLN-07 primero, RN-PLN-15, 19): un fallo de esquema es `plan/invalid-seed` con sus `issues`; uno de reglas, su propio código. `describe`: `provides.exercise` = IDs del catálogo y `facts.programStartDate`. `current`: `{}`. `exportData` lee las 4 tablas en una transacción `r` (más de un programa lanza, RN-PLN-25); `importData` vacía las 4 y escribe con `bulkAdd`. **Casos de borde** (decisión 25): (a) las filas salen ordenadas por `id` (clave primaria), no en el orden del seed; el orden dentro de cada objeto (`blockIds`, `items`, `schedule`) se conserva, así que exportar → importar → exportar da lo mismo; (b) `exportData` lee **todos** los bloques de la tabla, y sin programa lanza (como RN-PLN-22); (c) `validate` solo acepta `fromVersion` 1 y con otra lanza (no hay migraciones; `data` ya rechaza versiones mayores); (d) primero el esquema y después las reglas: un archivo con un error de forma y un ejercicio `high` da `plan/invalid-seed`; entre reglas, `high` va primero (RN-PLN-19); (e) `startDate` es cualquier `LocalDate` real, no tiene que ser lunes (RF-03 decidirá); (f) `exportData` e `importData` abren su propia transacción (`r` y `rw`) sobre las 4 tablas, que se anida en la de `data`; (g) `describe`: `provides.exercise` en el orden de `exercises`, `requires` vacío, `facts` solo con `programStartDate`. | RF-40, RF-41, P-1, spec 007 |
+| RN-PLN-30 | **Deload aplicado a un día** (`applyDeload`, pura): un día que ya es de deload (`isDeloadWeek: true`) sale igual. Si no: en `workout`, `isDeloadWeek: true`, `volumeFactor: 0.5` **en lugar** del de la semana y `plannedItems` recalculados con el mismo código de RN-PLN-04, 05 y 06 (`max(1, round(sets[0] × 0.5))`, RIR `[4, 4]`); en `cardio` y `rest`, solo `isDeloadWeek` y `volumeFactor`; `none` sale igual. No modifica su entrada; `template`, `week`, `block`, `alternatives` y `note` no cambian. `plan` no sabe del deload manual: la llama `compose` cuando `progression` dice que está vigente (RN-PRG-23). **Casos de borde** (plan de la spec 011 §7): (s) semana 15 → el mismo objeto; (t) 0.5 reemplaza al factor de la semana: con 4 series en una semana al 70%, 2 (no 1); 1 → 1; 3 → 2 (1.5 redondea arriba, como RN-PLN-04); (u) cardio, descanso y fuera del programa como arriba; (v) pureza. | RF-05, spec §6.3, spec 011 |
 
 ## 7. Errores
 
@@ -268,3 +270,4 @@ RF-01, RF-02, RF-03, RF-04, RF-05, RF-17 (`cue`), RF-32 (bloque de una semana, s
 24. **Plan de la spec 007 (contrato v1.21, 19-nov-2026):** RN-PLN-29. El formato es el del seed con `startDate` dentro de `program` (no `programs: []`), para reutilizar `planSeedSchema` y `validateSeed`; los IDs del catálogo salen en `describe` como `provides.exercise`. `id` del esquema del seed pasa a `idSchema` de `shared/kernel/schemas.ts`.
 25. **Casos de borde de RN-PLN-29, antes de T5 de la spec 007 (contrato v1.22, 19-nov-2026):** orden de las filas por `id`; todos los bloques; sin programa lanza; solo `fromVersion` 1; esquema antes que reglas; `startDate` sin exigir lunes; transacciones propias que se anidan; `describe` sin `requires`.
 26. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.22); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
+27. **Plan de la spec 011 (14-dic-2026):** RN-PLN-30, `applyDeload`: el 50% de series y el RIR 4 del deload manual se calculan en `plan`, con el mismo código de la semana 15, para que la regla viva en un solo sitio; `plan` sigue sin depender de nadie y `compose` decide cuándo aplicarla. `listExercises` entra en `PlanApi`: `progression` la usa para los ejercicios `isPrimary` (RN-PRG-21).

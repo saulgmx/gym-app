@@ -87,7 +87,7 @@ flowchart TD
 |---|---|---|---|
 | `plan` | Catálogo de ejercicios, programa, bloques, plantillas; qué toca hoy | `exercises`, `programs`, `blocks`, `templates` | [modules/plan.md](modules/plan.md) |
 | `training` | Sesión en curso, series, historial | `workouts`, `sets` | [modules/training.md](modules/training.md) |
-| `progression` | Sugerencia de carga, deload, volumen semanal | `progressionSettings` (spec 014); las sugerencias se calculan al leerlas | [modules/progression.md](modules/progression.md) |
+| `progression` | Sugerencia de carga, deload, volumen semanal | `progressionSettings` (spec 011); las sugerencias y el deload se calculan al leerlos | [modules/progression.md](modules/progression.md) |
 | `health` | Dolor lumbar, banderas rojas, alertas, peso corporal | `painEntries`, `bodyMetrics`, `healthSettings` | [modules/health.md](modules/health.md) |
 | `data` | Exportar/importar JSON y CSV, respaldo, borrado | `dataMeta` | [modules/data.md](modules/data.md) |
 | `shared` | Kernel (tipos, `Result`, `Clock`), bus de eventos, UI genérica, tokens | Ninguna | [modules/shared.md](modules/shared.md) |
@@ -138,6 +138,8 @@ src/app/
 ```
 
 Las páginas son las únicas que combinan componentes de varios módulos. Contienen composición, no reglas de negocio.
+
+**`plan` decorado (spec 011, plan §6.4):** `compose` arma un `PlanApi` igual al de `plan` salvo `getTodayPlan(date)`, que aplica `plan.applyDeload` (RN-PLN-30) cuando `progression.isManualDeloadActive(date)` es true; si esa consulta falla, registra el error y devuelve el día sin cambios. Ese objeto es el `PlanReader` de `training` y el `plan` que reciben las páginas, así que la sesión, "Hoy" y la vista previa del día ven el deload manual sin cambiar su código. `progression` recibe el `plan` original, porque necesita la semana de deload **del plan**. `getWeekPlan` no se decora: la tira de días no muestra series.
 
 ## 6. Vista de ejecución
 
@@ -269,10 +271,10 @@ Hasta la spec 010 ningún módulo publica eventos: cada uno se publica cuando al
 - `app/db.ts` compone los esquemas y es el único lugar donde se declara `db.version(n)`. Cada módulo aporta sus funciones `upgrade` para la versión en que cambia.
 - Escrituras de más de una tabla del mismo módulo van en una transacción. **No hay transacciones entre módulos**, salvo la importación de `data` (§6.5), que es la única excepción permitida.
 - La UI lee con `useLiveQuery` a través de hooks expuestos por cada módulo (por ejemplo `useWorkout(id)`), nunca con consultas Dexie directas.
-- Las sugerencias de `progression` **no se guardan**: se calculan al leerlas desde `training` y `health` (spec 010, decisión 12). Sí se exportarán sus ajustes (`progressionSettings`, spec 014).
+- Las sugerencias y el estado de deload de `progression` **no se guardan**: se calculan al leerlos desde `plan`, `training` y `health` (spec 010, decisión 12; spec 011). Lo único que guarda es `progressionSettings` (base v4, spec 011: el deload manual; la 014 añade los incrementos), que va en el respaldo.
 - **Ajustes repartidos por dueño** [PROPUESTO]: la tabla única `settings` de spec §9 se divide en `progressionSettings` (incrementos), `healthSettings` (umbral de dolor, meta de peso) y `uiPreferences` en `app` (unidad de visualización, acento), para que ningún módulo lea tablas ajenas.
 
-Tablas e índices: ver el contrato de cada módulo. La versión 1 de la base solo tiene las tablas de `plan` (spec 001); cada módulo añade las suyas en una versión nueva cuando llega su fase (agregar tablas no requiere `upgrade`). Esquema compuesto objetivo:
+Tablas e índices: ver el contrato de cada módulo. La versión 1 de la base solo tiene las tablas de `plan` (spec 001); cada módulo añade las suyas en una versión nueva cuando llega su fase (agregar tablas no requiere `upgrade`): v2 `training` (spec 002), v3 `painEntries` (spec 005), v4 `progressionSettings` (spec 011). Esquema compuesto objetivo:
 
 ```ts
 db.version(n).stores({ // n = versión en la que ya existen todas (fin del MVP)

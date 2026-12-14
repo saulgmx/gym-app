@@ -1,6 +1,6 @@
 # Spec: Deload
 
-**ID:** 011 · **Estado:** En revisión · **Fecha:** 14-dic-2026
+**ID:** 011 · **Estado:** Aprobada (14-dic-2026) · **Fecha:** 14-dic-2026
 **Requerimientos cubiertos:** RF-36, RF-05 · **Fase:** 4 (spec §13), tercera de seis specs (009 a 014)
 **Fuente de diseño:** sin tablero propio; reutiliza piezas de [`docs/design-hoy.md`](../../design-hoy.md), tablero "Hoy D": la caja del aviso de dolor (con tono neutro), los botones secundarios de "Otra sesión de esta semana", el chip "Descarga" y `ConfirmDialog` de `shared/ui` (decisión 5, §6)
 **ADRs aplicados:** 0001, 0002, 0003, 0005, 0006, 0008, 0009, 0010, 0012, 0013, 0015; 0014 (propuesto) en `tasks.md`: el dominio de `progression` no se delega
@@ -133,7 +133,7 @@ Sin tablero nuevo (decisión 5): reutiliza piezas de "Hoy" ([`design-hoy.md`](..
 ### 6.1 Aviso de deload (Hoy)
 
 - **Dónde:** arriba de la tarjeta "Tu sesión de hoy", como el aviso de dolor. Si están los dos, el de dolor va primero y el de deload debajo: el de dolor es la señal de seguridad (P-1).
-- **Forma:** la caja del aviso de dolor (borde, radio, relleno e icono a la izquierda), con tono **neutro** (`--border`, sin ámbar): una recomendación de descarga no es una alarma. Debajo del texto, un botón secundario de 48 px con borde neutro, como los de "Otra sesión de esta semana". Es un componente propio, sin importar `SafetyNote` de `health` (P-4); si la caja pasa a `shared/ui` lo decide el plan.
+- **Forma:** la caja del aviso de dolor (borde, radio, relleno e icono a la izquierda), con tono **neutro** (`--border`, sin ámbar): una recomendación de descarga no es una alarma. Debajo del texto, un botón secundario de 48 px con borde neutro, como los de "Otra sesión de esta semana". La caja pasa de `health` a `shared/ui` (`Note`, con tono `warn` o `neutral`; plan §6.5), para no importar `SafetyNote` de `health` (P-4); el tono neutro lleva un icono de información, no el triángulo de alerta.
 - **Cuándo y qué dice:**
 
 | Estado | Texto | Botón |
@@ -141,7 +141,7 @@ Sin tablero nuevo (decisión 5): reutiliza piezas de "Hoy" ([`design-hoy.md`](..
 | Recomendado por estancamiento | "Llevas 3 semanas sin progresar en los ejercicios principales. Una semana de descarga te ayuda a recuperarte." | "Empezar descarga" |
 | Recomendado por dolor | "Tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga baja la carga mientras mejora." | "Empezar descarga" |
 | Recomendado por las dos | "Llevas 3 semanas sin progresar y tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga te ayuda a recuperarte." | "Empezar descarga" |
-| Deload manual vigente | "Descarga hasta el domingo 7 de febrero: la mitad de las series, el mismo peso y RIR 4." (la fecha es `manualDeloadFrom` + 6, con el formato de la fila superior) | "Terminar descarga" |
+| Deload manual vigente | "Descarga hasta el domingo 7 de febrero: la mitad de las series, el mismo peso y RIR 4." (la fecha es `manualDeloadFrom` + 6, con el formato largo de "El plan empieza el lunes 16 de noviembre.") | "Terminar descarga" |
 | `manualDeloadFrom` en el futuro (§7) | "Descarga programada del lunes 8 al domingo 14 de febrero." | "Terminar descarga" |
 | Semana de deload del plan | Sin aviso: solo el chip "Descarga" (AC-4) | — |
 
@@ -172,7 +172,7 @@ La acción se llama "Terminar descarga", no "Cancelar", para no confundirla con 
 
 ### 6.5 Estados
 
-- **Cargando:** sin aviso ni botón de §6.2 hasta tener el estado; la tarjeta no espera por él.
+- **Cargando:** "Hoy" espera al estado de deload, como ya espera a sus demás consultas (plan §6.5): el aviso va arriba de la tarjeta, y si apareciera después movería "Empezar sesión" bajo el dedo (P-6). Un error no bloquea: da `null` (abajo).
 - **Error** (AC-29): sin aviso ni botón de §6.2, sin mensaje de error; se registra con `console.error`.
 - **Sesión en curso (D2):** no se muestra nada del deload, como el aviso de dolor. AC-22 cubre el caso de otra pestaña o de una semana 15 que empieza a media sesión.
 - **Sin conexión:** todo funciona (AC-31).

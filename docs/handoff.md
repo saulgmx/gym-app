@@ -11,7 +11,7 @@
 
 ## Siguiente tarea
 
-**La spec 011 (deload)**, que dependía de la 010. Según [`specs/README.md`](specs/README.md): RN-PRG-20 y 21, aviso en "Hoy", deload manual, 50% de series (RF-36, RF-05). Las reglas ya están en [`modules/progression.md`](modules/progression.md) (RN-PRG-02, 20 y 21); `getSuggestions` devuelve `deload: false` hasta esta spec. Toca `progression`, así que no cabe en la vía ligera: spec, plan y tareas por separado.
+**Punto de control A de la spec 011 (deload): T1 a T9** de [`specs/011-deload/tasks.md`](specs/011-deload/tasks.md), en la rama `feat/spec-011-deload-domain`, desde `main` después de fusionar el PR de docs de la 011. Spec, plan y tareas están aprobados (14-dic-2026) y los contratos ya están actualizados: `progression.md` (decisión 13, §6.2), `plan.md` (RN-PLN-30), `health.md` (`overThresholdTwice`), `data.md` y `shared.md` (`missingData`, `Note`), `training.md` y `architecture.md` §5.3. T1 empieza con las pruebas de `domain/deload.ts` en rojo (plan §6.1 y casos (a) a (k) del plan §7).
 
 ## Avisos
 
@@ -20,4 +20,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos a escribir la spec 011 (deload). Lee primero docs/README.md, docs/constitution.md, docs/handoff.md, docs/specs/README.md y docs/modules/progression.md. Guíame paso a paso, una tarea a la vez."
+"Vamos con el punto de control A de la spec 011 (deload). Lee primero docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/011-deload/ (spec, plan y tareas), y los contratos que toca A: docs/modules/progression.md, plan.md, health.md, data.md y shared.md. Guíame paso a paso, una tarea a la vez, empezando por T1."

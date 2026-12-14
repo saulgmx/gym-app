@@ -242,6 +242,8 @@ export interface PainGate {
 
 Los implementan `progression` y `health`; los pasa `app/compose.ts` en `createTraining`. Hasta la fase 4, `compose` pasa un `SuggestionProvider` nulo (siempre `null`); después, uno que delega en `progression`, asignada tras crear `training`, para no crear un ciclo (spec 002 plan §6.2). `PainGate` es `health.painGate` desde la spec 005; `health` no depende de `training`, así que no hay ciclo.
 
+El puerto `plan` (`PlanReader = Pick<PlanApi, 'getTodayPlan' | 'getExercises'>`) lo pasa también `compose`. Desde la spec 011 es el `plan` con el deload manual aplicado: su `getTodayPlan` devuelve la mitad de las series y RIR 4 cuando `progression` dice que hay un deload manual vigente (RN-PRG-23, RN-PLN-30). `training` no sabe del deload y su código no cambia; una sesión ya empezada conserva sus series.
+
 ## 5. Eventos
 
 | Evento | Payload | Cuándo |
