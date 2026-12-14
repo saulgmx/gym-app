@@ -1,6 +1,6 @@
 import type { RedFlag } from '@/modules/health';
-import type { Workout } from '@/modules/training';
-import { fixedClock, type Clock, type Instant, type LocalDate } from '@/shared/kernel';
+import type { SetLog, Workout } from '@/modules/training';
+import { fixedClock, type Clock, type ID, type Instant, type LocalDate } from '@/shared/kernel';
 import type { AppServices } from '../context';
 import { createTestServices } from './test-app';
 
@@ -76,4 +76,59 @@ export async function closeSession(
   const finished = await services.training.finishWorkout(started.value.id, {});
   if (!finished.ok) throw new Error(finished.error.code);
   return finished.value;
+}
+
+// Full body A with chosen values per exercise (spec 010): start on a day, log and mark sets, close.
+
+export type Env = Awaited<ReturnType<typeof setup>>;
+/** `[weightKg, reps, rir]` of one planned set, in setNumber order. */
+export type Logged = [number | null, number, number | null];
+
+export async function start(env: Env, on: string): Promise<Workout> {
+  env.time.set(`${on}T18:00:00-06:00`);
+  const started = await env.services.training.startWorkout(on as LocalDate);
+  if (!started.ok) throw new Error(started.error.code);
+  return started.value;
+}
+
+export async function setsOf(
+  services: AppServices,
+  workoutId: ID,
+  exerciseId: ID,
+): Promise<SetLog[]> {
+  const view = await services.training.getWorkoutView(workoutId);
+  return (view?.sets ?? []).filter((s) => s.exerciseId === exerciseId);
+}
+
+/** Starts Full body A on `on`, logs and marks the given sets, records pain and closes it. */
+export async function closeDay(
+  env: Env,
+  on: string,
+  logs: Partial<Record<ID, Logged[]>>,
+  { level = 0, redFlags = [] as RedFlag[] } = {},
+) {
+  const workout = await start(env, on);
+  for (const [exerciseId, values] of Object.entries(logs) as [ID, Logged[]][]) {
+    const sets = await setsOf(env.services, workout.id, exerciseId);
+    for (const [i, [weightKg, reps, rir]] of values.entries()) {
+      const set = sets[i];
+      if (!set) throw new Error(`no set ${String(i + 1)} of ${exerciseId}`);
+      const logged = await env.services.training.logSet(
+        set.id,
+        weightKg === null ? { reps, rir } : { weightKg, reps, rir },
+      );
+      if (!logged.ok) throw new Error(logged.error.code);
+      const marked = await env.services.training.toggleSetDone(set.id);
+      if (!marked.ok) throw new Error(marked.error.code);
+    }
+  }
+  env.time.set(`${on}T18:50:00-06:00`);
+  const pain = await env.services.health.recordPain(workout.id, {
+    level,
+    redFlags,
+    date: on as LocalDate,
+  });
+  if (!pain.ok) throw new Error(pain.error.code);
+  const finished = await env.services.training.finishWorkout(workout.id, {});
+  if (!finished.ok) throw new Error(finished.error.code);
 }
