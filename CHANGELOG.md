@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+### Añadido
+
+- **Progresión de carga** (spec 010): al empezar la sesión, el peso de cada ejercicio ya viene puesto según la última vez (subir, mantener o bajar), y la tarjeta del ejercicio dice qué hacer y por qué. Respeta el rango, el RIR, el equipo, la asistencia y el lastre, y no sugiere subir con dolor alto o señales de alarma. "Hoy" muestra en "Hoy subes" los ejercicios que suben en la sesión del día. Funciona sin conexión; la base y el respaldo no cambian.
+
 ## [0.2.0] - 2026-12-13
 
 Cierra la spec 009.

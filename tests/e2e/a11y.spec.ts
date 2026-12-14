@@ -3,10 +3,12 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   chooseBackup,
   closeFridayOnWednesday,
+  closeMondayBench,
   closeMondayWithFlags,
   doSet,
   downloadBackup,
   freezeClockAt,
+  goToBench,
   installClockAt,
   NOT_A_BACKUP,
   openTodayOn,
@@ -557,6 +559,49 @@ test.describe('spec 009 AC-29: la sesión con la tarjeta de descanso', () => {
 
       await page.clock.setFixedTime(completedAt + 120_000); // the minimum
       await expect(page.getByRole('group', { name: 'Ya puedes', exact: true })).toBeVisible();
+      await expectAccessible(page, viewport !== null);
+      expect(await fits(page)).toBe(true);
+    });
+  }
+});
+
+// Spec 010 AC-26: "Hoy" with "Hoy subes" and the session with the suggestion banner, after closing
+// Press de banca 3 × 10 with 60 kg and RIR 1 on Monday 30-nov: axe and nothing overflows, also at
+// 320 px. Neither piece has controls; the 44 px targets are measured in the default viewport only,
+// because at 320 px the SetTable fields are 37 px wide (docs/ideas/set-table-320.md).
+test.describe('spec 010 AC-26: "Hoy subes" y el banner de sugerencia', () => {
+  test.use({ timezoneId: USER_TIME_ZONE });
+
+  async function expectAccessible(page: Page, narrow: boolean) {
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    if (!narrow) expect(await smallTouchTargets(page)).toEqual([]);
+  }
+
+  const fits = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+
+  for (const viewport of [null, { width: 320, height: 640 }]) {
+    test(viewport ? 'a 320 px de ancho' : 'en el viewport por defecto', async ({ page }) => {
+      if (viewport) await page.setViewportSize(viewport);
+      await closeMondayBench(page);
+      await freezeClockAt(page, '2026-12-04T18:00:00-06:00');
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 3, name: 'Hoy subes' })).toBeVisible();
+      await expectAccessible(page, viewport !== null);
+      expect(await fits(page)).toBe(true);
+
+      await startSession(page);
+      await goToBench(page);
+      await expect(page.locator('[data-kind="increase"]')).toBeVisible();
+      await expectAccessible(page, viewport !== null);
+      expect(await fits(page)).toBe(true);
+
+      // The compact card shows the banner too (spec §6.1); the full card, with the details open.
+      await page.getByRole('button', { name: 'Ver detalles' }).click();
+      await expect(page.getByText('Costillas abajo, sin arco')).toBeVisible();
       await expectAccessible(page, viewport !== null);
       expect(await fits(page)).toBe(true);
     });

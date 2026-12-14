@@ -1,6 +1,6 @@
 # ADR-0020: Pruebas de mutación del dominio con Stryker
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado (14-dic-2026, al cerrar la spec 010)
 - **Fecha:** 13-dic-2026
 - **Relacionado:** P-5, P-7, RNF-08, ADR-0015, ADR-0016, retrospectiva del MVP (H-17, C-5, S-4), plan de la spec 010 §6.6
 
@@ -33,6 +33,15 @@ Se elige la opción 2, con estas reglas:
 - **Cuándo:** `npm run mutate` en la tarea que pone el dominio en verde, en local. No corre en el CI.
 - **Umbral:** la primera vez no hay umbral de corte (`break: null`). Cada mutante que sobrevive se revisa: o se añade la prueba que falta, o se anota en `tasks.md` como equivalente, con el motivo. Con esa experiencia se fija un umbral en un ADR que reemplace a este.
 - **Prueba inicial:** la primera tarea de la 010 instala Stryker y lo corre sobre el dominio en rojo. Si no funciona con Vitest 5, o si los mutantes equivalentes o el tiempo lo hacen inútil, este ADR pasa a `Obsoleto` y se sigue con la opción 1.
+
+## Resultado en la spec 010
+
+Detalle en las notas de [`specs/010-progresion/tasks.md`](../specs/010-progresion/tasks.md) (T1, T3, T5 y T7).
+
+- **Instalación (T1):** Stryker 10.1.1 corre con Vitest 5.1.0 e instala con `npm ci --strict-allow-scripts`. Trivy encontró dos avisos en sus transitivas: `qs` se corrigió con un `overrides` y `minimatch` ya estaba aceptado en `.trivyignore`.
+- **Prueba inicial (T3):** sobre `steps.ts`, 57 mutantes, 0 sobrevivientes, unos 4 s, sin ajustes.
+- **Uso (T5 y T7):** sobre todo el dominio, la primera corrida dejó 7 sobrevivientes de 523. Tres eran pruebas que faltaban y cuatro, código escrito de forma que el mutante no cambiaba el resultado; se reescribió. Corrida final: 514 mutantes, 0 sobrevivientes, ninguno anotado como equivalente, en unos 5 s.
+- Ninguno de los fallos de H-17 se repitió en el dominio. `application`, los hooks, la UI y los E2E siguieron con mutantes a mano (C-5).
 
 ## Consecuencias
 
