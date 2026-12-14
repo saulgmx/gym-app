@@ -141,7 +141,10 @@ describe('días hechos (AC-32 a AC-36)', () => {
 });
 
 describe('aviso de dolor y chip "Espalda" (AC-37 a AC-45)', () => {
-  const noticeText = () => screen.queryByRole('note')?.textContent ?? null;
+  // The pain notice, by its data-cause: since spec 011 a deload notice (AC-13) can sit below it.
+  const painNotice = () =>
+    screen.queryAllByRole('note').find((note) => note.hasAttribute('data-cause')) ?? null;
+  const noticeText = () => painNotice()?.textContent ?? null;
   const backChip = () =>
     within(card())
       .queryAllByRole('listitem')
@@ -152,7 +155,7 @@ describe('aviso de dolor y chip "Espalda" (AC-37 a AC-45)', () => {
 
     await openToday(ctx.services);
 
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(painNotice()).toBeNull();
     expect(backChip()).toBeUndefined();
   });
 
@@ -164,7 +167,7 @@ describe('aviso de dolor y chip "Espalda" (AC-37 a AC-45)', () => {
 
     expect(backChip()?.textContent).toBe('Espalda 3/10');
     expect(backChip()).not.toHaveAttribute('data-warn');
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(painNotice()).toBeNull();
   });
 
   it('AC-39: la última en 5 → aviso de atención arriba de la tarjeta y chip en ámbar', async () => {
@@ -179,7 +182,8 @@ describe('aviso de dolor y chip "Espalda" (AC-37 a AC-45)', () => {
     expect(backChip()?.textContent).toBe('Espalda 5/10');
     expect(backChip()).toHaveAttribute('data-warn');
     // Above the card: the notice comes first in the document.
-    const note = screen.getByRole('note');
+    const note = painNotice();
+    if (!note) throw new Error('no pain notice');
     expect(note.compareDocumentPosition(card()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -248,7 +252,7 @@ describe('aviso de dolor y chip "Espalda" (AC-37 a AC-45)', () => {
     await openToday(ctx.services);
 
     expect(screen.getByRole('region', { name: 'Sesión en curso' })).toBeInTheDocument();
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(painNotice()).toBeNull();
     expect(screen.queryByText(/^Espalda \d+\/10$/)).not.toBeInTheDocument();
   });
 
@@ -259,7 +263,7 @@ describe('aviso de dolor y chip "Espalda" (AC-37 a AC-45)', () => {
 
     await openToday(ctx.services);
 
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(painNotice()).toBeNull();
     expect(backChip()?.textContent).toBe('Espalda 2/10');
   });
 
@@ -270,7 +274,7 @@ describe('aviso de dolor y chip "Espalda" (AC-37 a AC-45)', () => {
     await openToday(ctx.services);
 
     expect(within(card()).getByRole('heading', { level: 2, name: 'Descanso' })).toBeVisible();
-    expect(screen.getByRole('note')).toBeInTheDocument();
+    expect(painNotice()).toBeInTheDocument();
     expect(backChip()?.textContent).toBe('Espalda 6/10');
   });
 

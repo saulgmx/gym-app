@@ -142,8 +142,8 @@ Sin tablero nuevo (decisión 5): reutiliza piezas de "Hoy" ([`design-hoy.md`](..
 | Recomendado por dolor | "Tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga baja la carga mientras mejora." | "Empezar descarga" |
 | Recomendado por las dos | "Llevas 3 semanas sin progresar y tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga te ayuda a recuperarte." | "Empezar descarga" |
 | Deload manual vigente | "Descarga hasta el domingo 7 de febrero: la mitad de las series, el mismo peso y RIR 4." (la fecha es `manualDeloadFrom` + 6, con el formato largo de "El plan empieza el lunes 16 de noviembre.") | "Terminar descarga" |
-| `manualDeloadFrom` en el futuro (§7) | "Descarga programada del lunes 8 al domingo 14 de febrero." | "Terminar descarga" |
-| Semana de deload del plan | Sin aviso: solo el chip "Descarga" (AC-4) | — |
+| `manualDeloadFrom` en el futuro (§7) | "Descarga programada del lunes 8 al domingo 14 de febrero." (si cruza de mes, el mes en las dos partes: "del viernes 29 de enero al jueves 4 de febrero.") | "Terminar descarga" |
+| Semana de deload del plan | Sin aviso: solo el chip "Descarga" (AC-4). Si además hay un deload manual vigente o programado, el aviso de ese deload manual, para poder terminarlo | — |
 
 - **Sin botón de descartar** la recomendación: sigue mientras se cumpla la condición, como el aviso de dolor (RN-HLT-08). Activar el deload la quita (AC-21).
 

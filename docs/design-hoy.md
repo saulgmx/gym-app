@@ -60,7 +60,7 @@ Lista de las sesiones de entrenamiento de la semana, **sin incluir la de hoy**:
 
 ### Descarga (deload, spec 011; sin tablero propio)
 Decidido con la spec 011 (§6, decisiones 5 a 7), reutilizando piezas de esta pantalla; no se dibujó en el tablero.
-- **Aviso de deload:** la caja del aviso de dolor con **tono neutro** (borde `--border`, sin ámbar), arriba de la tarjeta; si está el aviso de dolor, va debajo de él. Lleva un botón secundario de 48 px con borde neutro: "Empezar descarga" con el deload recomendado (estancamiento, dolor o los dos) o "Terminar descarga" con el deload manual vigente. Sin botón de descartar. En la semana de deload del plan no hay aviso, solo el chip.
+- **Aviso de deload:** la caja del aviso de dolor con **tono neutro** (borde `--border`, sin ámbar), arriba de la tarjeta; si está el aviso de dolor, va debajo de él. Lleva un botón secundario de 48 px con borde neutro: "Empezar descarga" con el deload recomendado (estancamiento, dolor o los dos) o "Terminar descarga" con el deload manual vigente. Sin botón de descartar. En la semana de deload del plan no hay aviso, solo el chip. Los avisos van separados 0.75 rem entre ellos y de la tarjeta (revisión visual de la spec 011, T21).
 - **"Hacer una semana de descarga":** botón secundario de ancho completo al final de la pantalla, después de "Otra sesión de esta semana". Solo sin deload activo y sin recomendación. También en días de cardio y descanso, y fuera del programa.
 - **Confirmación:** activar y terminar abren `ConfirmDialog`.
 - **Chip "Descarga"** y "RIR 4" también con el deload manual vigente; un solo chip si coincide con la semana del plan.

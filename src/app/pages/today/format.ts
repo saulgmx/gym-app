@@ -1,7 +1,7 @@
 import { displayMinutes, type Exercise } from '@/modules/plan';
-import type { Suggestion } from '@/modules/progression';
+import type { DeloadStatus, Suggestion } from '@/modules/progression';
 import type { LocalDate } from '@/shared/kernel';
-import { formatWeekday } from '../../format-date';
+import { formatLongDate, formatWeekday } from '../../format-date';
 
 // Texts of "Hoy" (spec 003 plan §6.7). Durations come in seconds and are rounded here with
 // plan's displayMinutes (RN-PLN-27), so a page cannot show an unrounded value. Every count
@@ -66,3 +66,77 @@ export function formatRiseValue(
   if (kg < 0) return `Asist. ${String(-kg)} kg`;
   return kg === 0 ? 'Sin asistencia' : `Lastre ${String(kg)} kg`;
 }
+
+/** The deload notice of "Hoy" (spec 011 §6.1): its text and its button. */
+export interface DeloadNoticeText {
+  message: string;
+  action: 'start' | 'end';
+  actionLabel: string;
+}
+
+const START_LABEL = 'Empezar descarga';
+const END_LABEL = 'Terminar descarga';
+
+const RECOMMENDED: Record<'stalled' | 'pain' | 'both', string> = {
+  stalled:
+    'Llevas 3 semanas sin progresar en los ejercicios principales. Una semana de descarga te ayuda a recuperarte.',
+  pain: 'Tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga baja la carga mientras mejora.',
+  both: 'Llevas 3 semanas sin progresar y tu espalda pasó tu umbral en las 2 últimas sesiones. Una semana de descarga te ayuda a recuperarte.',
+};
+
+/** "lunes 8 al domingo 14 de febrero", or "viernes 29 de enero al jueves 4 de febrero" when the
+ *  month changes (spec 011 §6.1). */
+function formatLongRange(from: LocalDate, to: LocalDate): string {
+  const first =
+    from.slice(0, 7) === to.slice(0, 7)
+      ? `${formatWeekday(from)} ${String(Number(from.slice(8)))}`
+      : formatLongDate(from);
+  return `${first} al ${formatLongDate(to)}`;
+}
+
+/**
+ * The notice of spec 011 §6.1, or null when there is none: a manual deload (current or upcoming)
+ * offers to end it, also in the plan's deload week; a recommendation offers to start one; the
+ * plan's deload week alone shows only the "Descarga" chip (AC-4).
+ */
+export function formatDeloadNotice(status: DeloadStatus): DeloadNoticeText | null {
+  const { manual } = status;
+  if (manual) {
+    const message =
+      manual.state === 'current'
+        ? `Descarga hasta el ${formatLongDate(manual.to)}: la mitad de las series, el mismo peso y RIR 4.`
+        : `Descarga programada del ${formatLongRange(manual.from, manual.to)}.`;
+    return { message, action: 'end', actionLabel: END_LABEL };
+  }
+  if (!status.recommended) return null;
+  const stalled = status.recommendedReasons.includes('stalled_3_weeks');
+  const pain = status.recommendedReasons.includes('pain_2_sessions');
+  const message = RECOMMENDED[stalled && pain ? 'both' : stalled ? 'stalled' : 'pain'];
+  return { message, action: 'start', actionLabel: START_LABEL };
+}
+
+/** The texts of a ConfirmDialog (spec 011 §6.3). */
+export interface DeloadDialogText {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+}
+
+/** Starting a manual deload; `until` is its last day (manualWindow(today).to, RN-PRG-22). */
+export function formatStartDeloadDialog(until: LocalDate): DeloadDialogText {
+  return {
+    title: '¿Empezar una semana de descarga?',
+    message: `Hasta el ${formatLongDate(until)}, cada sesión tendrá la mitad de las series, con el mismo peso y RIR 4. Puedes terminarla antes.`,
+    confirmLabel: START_LABEL,
+    cancelLabel: 'Cancelar',
+  };
+}
+
+/** "Terminar descarga", not "Cancelar", so it does not clash with the dialog's own button. */
+export const END_DELOAD_DIALOG: DeloadDialogText = {
+  title: '¿Terminar la descarga?',
+  message: 'Las sesiones vuelven a las series y al RIR del plan desde hoy.',
+  confirmLabel: END_LABEL,
+  cancelLabel: 'Seguir con la descarga',
+};

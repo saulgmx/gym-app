@@ -29,6 +29,8 @@ export function createProgression(deps: ProgressionDeps): ProgressionApi {
   return { ...service, dataPort: createProgressionDataPort(deps.db) };
 }
 
+// RN-PRG-22: the 7 days of a manual deload, for the date of "Hoy"'s dialog (contract decision 14).
+export { manualWindow } from './domain/deload';
 export { progressionStores } from './infrastructure/schema';
 export { useDeloadStatus, useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
