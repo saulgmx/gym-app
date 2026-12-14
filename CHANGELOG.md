@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+## [0.3.1] - 2026-12-14
+
+Corrección sin funciones nuevas.
+
 ### Corregido
 
 - **Tabla de series en pantallas angostas** (spec 004 AC-35): por debajo de 360 px de ancho, los campos de kilos, repeticiones y RIR medían 37 px de ancho; ahora miden al menos 44 × 44 px, como el resto de los controles. Las columnas "Serie" y "Anterior" se hacen más angostas para dejarles lugar.
@@ -42,7 +46,8 @@ Primer release: el MVP. Agrupa las specs 000 a 008.
 - **Respaldo** (spec 007): exportar e importar todos los datos en JSON, validado con Zod.
 - **Exportar las series a CSV** (spec 008).
 
-[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.3.0...HEAD
+[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/saulgmx/gym-app/releases/tag/v0.3.1
 [0.3.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.3.0
 [0.2.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.2.0
 [0.1.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.1.0
