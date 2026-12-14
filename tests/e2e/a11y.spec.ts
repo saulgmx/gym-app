@@ -267,7 +267,7 @@ test.describe('spec 004 AC-35: la sesión rediseñada', () => {
       expect(await fits(page)).toBe(true);
     });
 
-    // The kg, reps and RIR fields were 37 px wide here (docs/ideas/set-table-320.md).
+    // The kg, reps and RIR fields were 37 px wide here before v0.3.1.
     test('los campos de la tabla de series miden al menos 44 × 44 px', async ({ page }) => {
       await openPressDeBanca(page);
       await expect(page.getByRole('table')).toBeVisible();
@@ -510,36 +510,18 @@ test.describe('spec 007 AC-40: Ajustes y la vista previa', () => {
 });
 
 // Spec 009 AC-29: the session with the rest card, in both phases: axe, 44 × 44 px targets
-// ("−15 s", "+15 s" and "Saltar" among them), and nothing overflows at 320 px. At 320 px only the
-// card's buttons are measured: the SetTable fields are 37 px wide there, a bug from before
-// spec 009 (docs/ideas/set-table-320.md). The clock flows while the session loads and is then
-// fixed relative to the stored completedAt: a paused clock also stops axe's own timers, and the
-// analysis never ends.
+// ("−15 s", "+15 s" and "Saltar" among them), and nothing overflows at 320 px. The clock flows
+// while the session loads and is then fixed relative to the stored completedAt: a paused clock
+// also stops axe's own timers, and the analysis never ends.
 test.describe('spec 009 AC-29: la sesión con la tarjeta de descanso', () => {
   test.use({ timezoneId: USER_TIME_ZONE });
 
   const CARD_BUTTONS = ['−15 s', '+15 s', 'Saltar'];
 
-  /** The card's buttons smaller than 44 × 44 px, as `smallTouchTargets` reports them. */
-  async function smallCardButtons(page: Page) {
-    const card = page.locator('[data-rest]');
-    const small: string[] = [];
-    for (const name of CARD_BUTTONS) {
-      const box = await card.getByRole('button', { name, exact: true }).boundingBox();
-      if (!box || box.width < 44 || box.height < 44) {
-        const size = box
-          ? `${String(Math.round(box.width))} × ${String(Math.round(box.height))}`
-          : 'not on screen';
-        small.push(`button "${name}": ${size}`);
-      }
-    }
-    return small;
-  }
-
-  async function expectAccessible(page: Page, narrow: boolean) {
+  async function expectAccessible(page: Page) {
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-    expect(await (narrow ? smallCardButtons(page) : smallTouchTargets(page))).toEqual([]);
+    expect(await smallTouchTargets(page)).toEqual([]);
   }
 
   const fits = (page: Page) =>
@@ -562,12 +544,12 @@ test.describe('spec 009 AC-29: la sesión con la tarjeta de descanso', () => {
       for (const name of CARD_BUTTONS) {
         await expect(resting.getByRole('button', { name, exact: true })).toBeVisible();
       }
-      await expectAccessible(page, viewport !== null);
+      await expectAccessible(page);
       expect(await fits(page)).toBe(true);
 
       await page.clock.setFixedTime(completedAt + 120_000); // the minimum
       await expect(page.getByRole('group', { name: 'Ya puedes', exact: true })).toBeVisible();
-      await expectAccessible(page, viewport !== null);
+      await expectAccessible(page);
       expect(await fits(page)).toBe(true);
     });
   }
@@ -575,15 +557,14 @@ test.describe('spec 009 AC-29: la sesión con la tarjeta de descanso', () => {
 
 // Spec 010 AC-26: "Hoy" with "Hoy subes" and the session with the suggestion banner, after closing
 // Press de banca 3 × 10 with 60 kg and RIR 1 on Monday 30-nov: axe and nothing overflows, also at
-// 320 px. Neither piece has controls; the 44 px targets are measured in the default viewport only,
-// because at 320 px the SetTable fields are 37 px wide (docs/ideas/set-table-320.md).
+// 320 px. Neither piece has controls; the 44 px targets cover the session around them.
 test.describe('spec 010 AC-26: "Hoy subes" y el banner de sugerencia', () => {
   test.use({ timezoneId: USER_TIME_ZONE });
 
-  async function expectAccessible(page: Page, narrow: boolean) {
+  async function expectAccessible(page: Page) {
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-    if (!narrow) expect(await smallTouchTargets(page)).toEqual([]);
+    expect(await smallTouchTargets(page)).toEqual([]);
   }
 
   const fits = (page: Page) =>
@@ -598,19 +579,19 @@ test.describe('spec 010 AC-26: "Hoy subes" y el banner de sugerencia', () => {
       await freezeClockAt(page, '2026-12-04T18:00:00-06:00');
       await page.reload();
       await expect(page.getByRole('heading', { level: 3, name: 'Hoy subes' })).toBeVisible();
-      await expectAccessible(page, viewport !== null);
+      await expectAccessible(page);
       expect(await fits(page)).toBe(true);
 
       await startSession(page);
       await goToBench(page);
       await expect(page.locator('[data-kind="increase"]')).toBeVisible();
-      await expectAccessible(page, viewport !== null);
+      await expectAccessible(page);
       expect(await fits(page)).toBe(true);
 
       // The compact card shows the banner too (spec §6.1); the full card, with the details open.
       await page.getByRole('button', { name: 'Ver detalles' }).click();
       await expect(page.getByText('Costillas abajo, sin arco')).toBeVisible();
-      await expectAccessible(page, viewport !== null);
+      await expectAccessible(page);
       expect(await fits(page)).toBe(true);
     });
   }
