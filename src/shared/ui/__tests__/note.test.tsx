@@ -76,9 +76,12 @@ describe('Note', () => {
   });
 
   it('no acepta className ni un tono distinto (tipos)', () => {
-    // @ts-expect-error className is not a prop: the look stays in shared/ui.
     render(
-      <Note tone="neutral" className="x">
+      <Note
+        tone="neutral"
+        // @ts-expect-error className is not a prop: the look stays in shared/ui.
+        className="x"
+      >
         Texto
       </Note>,
     );

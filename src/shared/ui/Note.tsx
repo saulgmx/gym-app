@@ -7,6 +7,6 @@ export type NoteProps = { tone: NoteTone; children: ReactNode } & Omit<
   'className' | 'children'
 >;
 
-export function Note(_props: NoteProps): ReactNode {
-  throw new Error('not implemented');
+export function Note(props: NoteProps): ReactNode {
+  throw new Error('not implemented', { cause: props });
 }
