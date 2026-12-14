@@ -40,11 +40,14 @@ export function checkVersions(envelope: Envelope, ports: PortInfo[]): Result<voi
   return ok(undefined);
 }
 
-/** Step 4: the file holds exactly the registered modules, in any order. */
+/**
+ * Step 4: the file holds exactly the registered modules, in any order. An optional port (one with
+ * missingData) may be missing: step 5 uses its missingData instead (spec 011, case (n)).
+ */
 export function checkModules(envelope: Envelope, ports: PortInfo[]): Result<void, DataError> {
   const inFile = Object.keys(envelope.modules);
   const registered = ports.map((p) => p.name);
-  const missing = registered.filter((name) => !inFile.includes(name));
+  const missing = ports.filter((p) => !p.optional && !inFile.includes(p.name)).map((p) => p.name);
   const unexpected = inFile.filter((name) => !registered.includes(name));
   if (missing.length === 0 && unexpected.length === 0) return ok(undefined);
 
