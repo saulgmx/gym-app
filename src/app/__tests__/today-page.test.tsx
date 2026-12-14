@@ -242,15 +242,14 @@ describe('TodayPage', () => {
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);
     try {
-      const { plan, training, health, data, clock, restSound, screenWake } = createTestServices({
-        seed: {},
-      });
+      const services = createTestServices({ seed: {} }); // its own `ready` is replaced below
+      const { plan } = services;
       let markReady: () => void = () => undefined;
       const ready = new Promise<void>((resolve) => {
         markReady = resolve;
       });
       root.render(
-        <AppContext value={{ plan, training, health, data, clock, restSound, screenWake, ready }}>
+        <AppContext value={{ ...services, ready }}>
           <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/'] })} />
         </AppContext>,
       );
