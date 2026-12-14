@@ -7,7 +7,13 @@ import {
   type LocalDate,
   type Result,
 } from '@/shared/kernel';
-import { assessPain, checkPainInput, noticeOf, persistentAlert } from '../domain/pain';
+import {
+  assessPain,
+  checkPainInput,
+  noticeOf,
+  overThresholdTwice,
+  persistentAlert,
+} from '../domain/pain';
 import type {
   HealthError,
   PainAssessment,
@@ -94,7 +100,7 @@ export function createHealthService(deps: {
         latest,
         latestAssessment: latest ? assessPain(latest.level, latest.redFlags) : null,
         persistentAlert: persistentAlert(ordered, PAIN_THRESHOLD),
-        overThresholdTwice: false,
+        overThresholdTwice: overThresholdTwice(ordered, PAIN_THRESHOLD),
         notice: noticeOf(ordered, PAIN_THRESHOLD),
         threshold: PAIN_THRESHOLD,
       };

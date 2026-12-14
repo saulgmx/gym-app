@@ -90,12 +90,19 @@ export function assessPain(level: number, redFlags: readonly RedFlag[]): PainAss
 // re-validated and the input is never modified.
 
 /** RN-HLT-04 without the priority of RN-HLT-08 (spec 011): progression reads it (RN-PRG-20). */
-export const overThresholdTwice: (
+export function overThresholdTwice(
   latestFirst: readonly PainReading[],
   threshold: number,
-) => boolean = () => {
-  throw new Error('not implemented');
-};
+): boolean {
+  const [latest, previous] = latestFirst;
+  // RN-HLT-03, 04: only the 2 latest count, and "over" is strictly greater.
+  return (
+    latest !== undefined &&
+    previous !== undefined &&
+    latest.level > threshold &&
+    previous.level > threshold
+  );
+}
 
 // RN-HLT-08: one reason, red_flag → over_threshold_2x → rising_3x (the order of RN-HLT-13).
 export function persistentAlert(
@@ -106,10 +113,7 @@ export function persistentAlert(
   if (!latest) return null;
   if (latest.redFlags.length > 0) return { reason: 'red_flag' };
   if (!previous) return null;
-  // RN-HLT-03, 04: only the 2 latest count, and "over" is strictly greater.
-  if (latest.level > threshold && previous.level > threshold) {
-    return { reason: 'over_threshold_2x' };
-  }
+  if (overThresholdTwice(latestFirst, threshold)) return { reason: 'over_threshold_2x' };
   // RN-HLT-05: the 3 latest, strictly increasing in time. With integer levels ≥ 0 this already
   // makes the latest ≥ 2, so "the latest > 0" needs no check of its own.
   if (oldest && oldest.level < previous.level && previous.level < latest.level) {
