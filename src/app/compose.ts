@@ -49,7 +49,7 @@ export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: un
     ready,
     plan,
     training,
-    progression: createProgression(),
+    progression: createProgression({ clock, training, plan, health }),
     health,
     data,
     // Spec 009: the rest tone; its AudioContext waits for the first tap (plan §6.4).
