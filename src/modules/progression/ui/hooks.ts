@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { ID } from '@/shared/kernel';
+import type { ID, LocalDate } from '@/shared/kernel';
 import type { ProgressionApi } from '../application/service';
-import type { Suggestion } from '../domain/types';
+import type { DeloadStatus, Suggestion } from '../domain/types';
 
 // Reactive suggestion queries (docs/modules/progression.md §4, plan of spec 010 §6.2). They live in
 // `ui` because useLiveQuery needs Dexie, and take the API as a parameter, as health's hooks do.
@@ -44,4 +44,12 @@ export function useSuggestions(
     }
   }, [progression, key]);
   return keyed?.key === key ? keyed.value : undefined;
+}
+
+// Spec 011 (contract §4): the deload state of "Hoy". Skeleton until T13.
+export function useDeloadStatus(
+  progression: ProgressionApi,
+  today: LocalDate,
+): DeloadStatus | null | undefined {
+  throw new Error(`Not implemented (spec 011 T13): ${typeof progression} ${today}`);
 }

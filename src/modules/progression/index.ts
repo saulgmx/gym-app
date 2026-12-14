@@ -30,7 +30,7 @@ export function createProgression(deps: ProgressionDeps): ProgressionApi {
 }
 
 export { progressionStores } from './infrastructure/schema';
-export { useSuggestion, useSuggestions } from './ui/hooks';
+export { useDeloadStatus, useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
 
 // Domain types (contract §3), spec 010 T7.
