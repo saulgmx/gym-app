@@ -1,0 +1,40 @@
+/* Suggestion box in the session's exercise card (spec 010 §6.1, plan §6.3): the headline and
+   the detail, the tone on the left border from data-kind. */
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.875rem;
+  border-left: 3px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface-2);
+}
+
+.headline {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-heading);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.banner[data-kind='increase'],
+.banner[data-kind='add_rep'] {
+  border-left-color: var(--accent);
+}
+
+.banner[data-kind='decrease'],
+.banner[data-kind='blocked'] {
+  border-left-color: var(--warn);
+}
