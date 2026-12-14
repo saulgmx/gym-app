@@ -223,8 +223,9 @@ describe('plan decorado con el deload manual (RN-PRG-23)', () => {
     expect(after).toEqual(applyDeload(before));
     expect(after.position.isDeloadWeek).toBe(true);
     expect(items(after).every((i) => i.targetRir[0] === 4 && i.targetRir[1] === 4)).toBe(true);
-    const sets = (plan: TodayPlan) => items(plan).reduce((n, i) => n + i.plannedSets, 0);
-    expect(sets(after)).toBeLessThan(sets(before));
+    // Week 5 has a factor of 0.7 (seed): 0.5 replaces it (RN-PLN-30 (t)). With 3 sets both give 2,
+    // so the RIR is what changes the most this week.
+    expect(after.position.volumeFactor).toBe(0.5);
   });
 
   it('AC-17: la sesión que se empieza lleva las series de la tarjeta', async () => {
@@ -302,7 +303,9 @@ describe('plan decorado con el deload manual (RN-PRG-23)', () => {
     const before = await app.plan.getWeekPlan(FEB_1);
     await activate(app);
 
-    expect(await app.plan.getWeekPlan(FEB_1)).toEqual(before);
+    const after = await app.plan.getWeekPlan(FEB_1);
+    expect(after).toEqual(before);
+    expect(after.map((d) => d.position.isDeloadWeek)).toEqual(Array(7).fill(false));
   });
 
   it('progression lee el plan original: con el deload manual, la causa es solo manual', async () => {
