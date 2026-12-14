@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "mutate": "stryker run",
     "icons": "pwa-assets-generator",
     "size": "size-limit",
     "test:e2e": "npm run build && playwright test"
@@ -43,6 +44,8 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@size-limit/file": "14.3.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
@@ -75,5 +78,8 @@
   },
   "allowScripts": {
     "fsevents": false
+  },
+  "overrides": {
+    "qs": "6.17.2"
   }
 }

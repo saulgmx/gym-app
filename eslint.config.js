@@ -13,6 +13,9 @@ export default tseslint.config(
       'coverage/',
       'playwright-report/',
       'test-results/',
+      // Stryker sandbox and reports (ADR-0020).
+      '.stryker-tmp/',
+      'reports/',
       // Deliberate violations used by the architecture tests (T6).
       'tests/architecture/fixtures/',
     ],
