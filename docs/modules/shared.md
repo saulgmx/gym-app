@@ -54,6 +54,7 @@ interface DataPort<T = unknown> {
   current(): Promise<LocalFacts>;                            // solo lecturas Dexie (corre dentro de la transacción)
   importData(data: T): Promise<void>;                        // vacía sus tablas y escribe (dentro de la transacción)
   seriesRows?(): Promise<SeriesRow[]>;                       // solo training, en el orden de RN-DAT-14 (spec 008 plan §3)
+  missingData?: T;                                           // un archivo sin el módulo se restaura con esto (RN-DAT-02; spec 011)
 }
 interface SeriesRow {              // una serie hecha de un workout completed, como la muestra el CSV (RN-DAT-14, RN-TRN-31)
   date: LocalDate; week: number | null; session: string; exercise: string;
@@ -116,7 +117,7 @@ Componentes genéricos, accesibles y con objetivo táctil ≥ 44 px.
 | `ChipSelect` | Selección única con chips (RF-31 selector de ejercicio) |
 | `Chart` | Envoltorio de uPlot (ADR-0004) con tabla alternativa accesible |
 | `StatCard` | Valor + etiqueta |
-| `SafetyNote` | Caja de aviso con `--warn`. Hoy vive dentro de `health/ui` (spec 005 plan §6.9); pasa a `shared` cuando otro módulo la use (P-7) |
+| `Note` | Caja de aviso con icono decorativo y contenido libre (texto y, si hace falta, un botón). `tone: 'warn'` (borde y icono `--warn`, fondo `--warn-tint`, triángulo; avisos de salud) o `'neutral'` (borde `--border`, icono de información; aviso de deload). Reemplaza a `SafetyNote`, que vivía en `health/ui`, cuando "Hoy" la necesitó para el deload (spec 011 plan §6.5). El rol (`role="note"` u otro) lo pone quien la usa |
 | `tokens.css` | Variables de spec §7.4: colores `--bg`, `--surface`, `--surface-2`, `--border`, `--text`, `--text-muted`, `--accent`, `--warn`, `--warn-tint` (`--warn` al 12%, fondo de los avisos de salud; `--text` encima da 13.58:1, spec 005), `--backdrop` (fondo de los diálogos modales, spec 002); `--font-heading` (Space Grotesk), `--font-body` (Inter); `--radius-input` (0.75rem), `--radius-button` (1rem), `--radius-card` (1.25rem); `--touch-min` (2.75rem = 44 px). Único archivo con colores literales (stylelint) |
 | `fonts.css` | `@font-face` autoalojados, solo subconjunto latino, `font-display: swap` |
 | `cx(...classes)` | Une clases de CSS Modules en un `string`, ignorando `undefined`, `null` y `false` (ver abajo) |
@@ -189,4 +190,4 @@ function ConfirmDialog(props: {
 | `SuggestionBanner` | `progression/ui` | |
 | `SetRow`, `SetTable`, `RestTimer` | `training/ui` | |
 | `PainSelector`, `RedFlagsChecklist` | `health/ui` | |
-| `StatCard`, `Chart`, `ChipSelect`, `SafetyNote`, `Dialog`, `ConfirmDialog` | `shared/ui` | Genéricos |
+| `StatCard`, `Chart`, `ChipSelect`, `Note`, `Dialog`, `ConfirmDialog` | `shared/ui` | Genéricos |

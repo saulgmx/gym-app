@@ -58,6 +58,15 @@ Lista de las sesiones de entrenamiento de la semana, **sin incluir la de hoy**:
 - Prototipo: ajuste `espalda` del tablero D (Sin dato / Molestia leve / Dolor); solo se ve con `fases` = "Con fases 3 y 4", con etiqueta "Fase 3".
 - A definir en la spec 005: el texto de cada causa, cuál manda si hay varias y qué ajusta la app con dolor. El disparador ya está decidido (`docs/modules/health.md` v1.1, RN-HLT-12). El registro del dolor sigue siendo al cerrar la sesión.
 
+### Descarga (deload, spec 011; sin tablero propio)
+Decidido con la spec 011 (§6, decisiones 5 a 7), reutilizando piezas de esta pantalla; no se dibujó en el tablero.
+- **Aviso de deload:** la caja del aviso de dolor con **tono neutro** (borde `--border`, sin ámbar), arriba de la tarjeta; si está el aviso de dolor, va debajo de él. Lleva un botón secundario de 48 px con borde neutro: "Empezar descarga" con el deload recomendado (estancamiento, dolor o los dos) o "Terminar descarga" con el deload manual vigente. Sin botón de descartar. En la semana de deload del plan no hay aviso, solo el chip.
+- **"Hacer una semana de descarga":** botón secundario de ancho completo al final de la pantalla, después de "Otra sesión de esta semana". Solo sin deload activo y sin recomendación. También en días de cardio y descanso, y fuera del programa.
+- **Confirmación:** activar y terminar abren `ConfirmDialog`.
+- **Chip "Descarga"** y "RIR 4" también con el deload manual vigente; un solo chip si coincide con la semana del plan.
+- **D2:** no se muestra nada del deload.
+- Textos, estados y accesibilidad: spec 011 §6.
+
 ### Tira de días (WeekStrip) — decisión: entra
 Es una lista de 7 días (`<ol>` con un `<li>` por día). Cada día es una letra sobre un círculo de 32 px:
 - **✓ con relleno de acento:** sesión de pesas hecha (**fase 3**; hoy ningún día se marca así).
