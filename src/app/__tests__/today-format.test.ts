@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalDate } from '@/shared/kernel';
+import type { Suggestion } from '@/modules/progression';
+import type { ID, Instant, LocalDate } from '@/shared/kernel';
 import { formatLongDate, formatShortDateTitle, formatWeekday } from '../format-date';
 import {
   formatCurrent,
   formatItemsDone,
+  formatRiseValue,
   formatRemaining,
   formatSessionSummary,
   formatTrainedToday,
@@ -142,5 +144,53 @@ describe('formatElapsed', () => {
   it('AC-17: un valor negativo (el reloj fue hacia atrás) es "0:00"', () => {
     expect(formatElapsed(-5)).toBe('0:00');
     expect(formatElapsed(-0.5)).toBe('0:00');
+  });
+});
+
+// "Hoy subes" (spec 010 §6.3, plan §6.4, T17): the target of an increase or add_rep.
+describe('formatRiseValue', () => {
+  const rise = (
+    kind: 'increase' | 'add_rep',
+    targetWeightKg: number | null,
+    targetReps: [number, number] | null = null,
+  ): Suggestion => ({
+    exerciseId: 'x' as ID,
+    kind,
+    targetWeightKg,
+    targetReps,
+    targetRir: null,
+    message: '',
+    headline: '',
+    detail: null,
+    reason: { basedOnWorkoutId: null, ruleId: 'RN-PRG-06' },
+    computedAt: '2026-12-13T10:00:00.000-06:00' as Instant,
+  });
+  const barbell = { equipment: 'barbell', metric: 'weight' } as const;
+  const machine = { equipment: 'machine', metric: 'weight' } as const;
+  const pullUp = { equipment: 'bodyweight', metric: 'weight' } as const;
+  const deadBug = { equipment: 'bodyweight', metric: 'reps' } as const;
+  const plank = { equipment: 'bodyweight', metric: 'time' } as const;
+
+  it('AC-21: el peso objetivo, "62.5 kg", sin ceros de más', () => {
+    expect(formatRiseValue(rise('increase', 62.5), barbell)).toBe('62.5 kg');
+    expect(formatRiseValue(rise('increase', 105), machine)).toBe('105 kg');
+    expect(formatRiseValue(rise('increase', 22.25), barbell)).toBe('22.25 kg');
+  });
+
+  it('AC-24: asistencia, "Asist. 5 kg"; en 0, "Sin asistencia"; con lastre, "Lastre 2.5 kg"', () => {
+    expect(formatRiseValue(rise('increase', -5), pullUp)).toBe('Asist. 5 kg');
+    expect(formatRiseValue(rise('increase', -12.5), pullUp)).toBe('Asist. 12.5 kg');
+    expect(formatRiseValue(rise('increase', 0), pullUp)).toBe('Sin asistencia');
+    expect(formatRiseValue(rise('increase', 2.5), pullUp)).toBe('Lastre 2.5 kg');
+  });
+
+  it('AC-21: add_rep en reps, "9 reps"; en tiempo, "45 s" (de targetReps[0])', () => {
+    expect(formatRiseValue(rise('add_rep', null, [9, 9]), deadBug)).toBe('9 reps');
+    expect(formatRiseValue(rise('add_rep', null, [45, 45]), plank)).toBe('45 s');
+  });
+
+  it('sin el objetivo que pide la métrica no hay valor (null): la fila no se pinta', () => {
+    expect(formatRiseValue(rise('increase', null), barbell)).toBeNull();
+    expect(formatRiseValue(rise('add_rep', null, null), deadBug)).toBeNull();
   });
 });

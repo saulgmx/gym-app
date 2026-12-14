@@ -1,4 +1,5 @@
-import { displayMinutes } from '@/modules/plan';
+import { displayMinutes, type Exercise } from '@/modules/plan';
+import type { Suggestion } from '@/modules/progression';
 import type { LocalDate } from '@/shared/kernel';
 import { formatWeekday } from '../../format-date';
 
@@ -44,4 +45,12 @@ export function formatDoneSummary(minutes: number, sets: number): string {
  *  (RN-TRN-14), so the weekday alone is enough. */
 export function formatTrainedToday(name: string, plannedFor: LocalDate): string {
   return `Ya entrenaste hoy (${name} del ${formatWeekday(plannedFor)}).`;
+}
+
+/** The value of a "Hoy subes" row (spec 010 §6.3, plan §6.4). Skeleton (T17, red). */
+export function formatRiseValue(
+  _suggestion: Suggestion,
+  _exercise: Pick<Exercise, 'equipment' | 'metric'>,
+): string | null {
+  return '';
 }
