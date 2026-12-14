@@ -5,6 +5,7 @@ export {
   type ProgressionApi,
   type ProgressionDeps,
 } from './application/service';
+export { progressionStores } from './infrastructure/schema';
 export { useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
 
@@ -13,6 +14,10 @@ export type {
   DeloadActiveReason,
   DeloadRecommendedReason,
   DeloadStatus,
+  ProgressionBackup,
+  ProgressionError,
+  ProgressionErrorCode,
+  ProgressionSettings,
   Suggestion,
   SuggestionKind,
 } from './domain/types';

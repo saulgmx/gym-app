@@ -1,4 +1,4 @@
-import type { ID, Instant, LocalDate } from '@/shared/kernel';
+import type { DomainError, ID, Instant, LocalDate } from '@/shared/kernel';
 
 // Domain types of `progression` (docs/modules/progression.md §3, plan of spec 010 §6.1). The domain
 // does not import `plan`, `training` or `health` (architecture §5.2): it declares the minimal shape
@@ -100,3 +100,24 @@ export interface PrimarySession {
   /** The done sets, extras included. */
   sets: readonly { weightKg: number | null; reps: number | null }[];
 }
+
+// Stored data and backup (contract §2 and §4, RN-PRG-22 and 24).
+
+/** The only row of progressionSettings; spec 011 stores only the manual deload. */
+export interface ProgressionSettings {
+  id: 'singleton';
+  /** RN-PRG-22; without the field there is no manual deload. */
+  manualDeloadFrom?: LocalDate;
+}
+
+/** The backup of progression (RN-PRG-24): the row as stored, or null with an empty table. */
+export interface ProgressionBackup {
+  settings: ProgressionSettings | null;
+}
+
+export type ProgressionErrorCode =
+  | 'progression/deload-already-active' // RN-PRG-22
+  | 'progression/no-manual-deload' // RN-PRG-22
+  | 'progression/invalid-backup'; // RN-PRG-24
+
+export type ProgressionError = DomainError<ProgressionErrorCode>;
