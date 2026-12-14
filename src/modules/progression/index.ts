@@ -5,7 +5,7 @@ import type { DataPort } from '@/shared/kernel';
 import {
   createProgression as createProgressionService,
   type ProgressionApi as ProgressionServiceApi,
-  type ProgressionDeps,
+  type ProgressionDeps as ProgressionServiceDeps,
 } from './application/service';
 import type { ProgressionBackup } from './domain/types';
 import { createProgressionDataPort } from './infrastructure/data-port';
@@ -15,11 +15,15 @@ export interface ProgressionApi extends ProgressionServiceApi {
   dataPort: DataPort<ProgressionBackup>;
 }
 
-export function createProgression(deps: ProgressionDeps & { db: Dexie }): ProgressionApi {
+/** Contract §4: the reads of the other modules, plus the database for progressionSettings. */
+export interface ProgressionDeps extends ProgressionServiceDeps {
+  db: Dexie;
+}
+
+export function createProgression(deps: ProgressionDeps): ProgressionApi {
   return { ...createProgressionService(deps), dataPort: createProgressionDataPort(deps.db) };
 }
 
-export type { ProgressionDeps };
 export { progressionStores } from './infrastructure/schema';
 export { useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';

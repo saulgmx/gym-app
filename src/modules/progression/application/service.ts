@@ -1,10 +1,16 @@
 import type { HealthApi } from '@/modules/health';
 import type { PlanApi } from '@/modules/plan';
 import type { PrefillSuggestion, SuggestionProvider, TrainingApi } from '@/modules/training';
-import type { Clock, ID } from '@/shared/kernel';
+import type { Clock, ID, LocalDate, Result } from '@/shared/kernel';
 import { DEFAULT_STEPS } from '../domain/steps';
 import { suggest } from '../domain/suggest';
-import type { SessionInput, Suggestion, SuggestionKind } from '../domain/types';
+import type {
+  DeloadStatus,
+  ProgressionError,
+  SessionInput,
+  Suggestion,
+  SuggestionKind,
+} from '../domain/types';
 
 // Use cases of `progression` (docs/modules/progression.md §4, plan of spec 010 §6.2). Suggestions
 // are computed when read (spec 010 decision 12): nothing is stored. Errors are not caught here:
@@ -13,7 +19,8 @@ import type { SessionInput, Suggestion, SuggestionKind } from '../domain/types';
 export interface ProgressionDeps {
   clock: Clock;
   training: Pick<TrainingApi, 'getExerciseHistory'>;
-  plan: Pick<PlanApi, 'getExercises'>;
+  // The original plan, not the one compose decorates (spec 011 plan §6.4).
+  plan: Pick<PlanApi, 'getExercises' | 'listExercises' | 'getPosition'>;
   health: Pick<HealthApi, 'getPainSummary' | 'getPainForWorkouts'>;
 }
 
@@ -24,6 +31,14 @@ export interface ProgressionApi {
   getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>>;
   /** Implements training's port (RN-PRG-16). */
   suggestionProvider: SuggestionProvider;
+  /** RN-PRG-20, 21. */
+  getDeloadStatus(today: LocalDate): Promise<DeloadStatus>;
+  /** RN-PRG-22, for the plan compose decorates (RN-PRG-23). */
+  isManualDeloadActive(date: LocalDate): Promise<boolean>;
+  /** RN-PRG-22, case (o). */
+  startManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
+  /** RN-PRG-22, case (p). */
+  endManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
 }
 
 /** `suggest` evaluates the first two valid sessions; skipped ones need room (plan §6.1). */
@@ -118,5 +133,9 @@ export function createProgression(deps: ProgressionDeps): ProgressionApi {
         return suggestion ? toPrefill(suggestion) : null;
       },
     },
+    getDeloadStatus: () => Promise.reject(new Error('Not implemented (spec 011 T11)')),
+    isManualDeloadActive: () => Promise.reject(new Error('Not implemented (spec 011 T11)')),
+    startManualDeload: () => Promise.reject(new Error('Not implemented (spec 011 T11)')),
+    endManualDeload: () => Promise.reject(new Error('Not implemented (spec 011 T11)')),
   };
 }

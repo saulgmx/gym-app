@@ -73,6 +73,10 @@ function failing(): Parameters<typeof useSuggestion>[0] {
     getSuggestion: boom,
     getSuggestions: boom,
     suggestionProvider: { getPrefill: boom },
+    getDeloadStatus: boom,
+    isManualDeloadActive: boom,
+    startManualDeload: boom,
+    endManualDeload: boom,
   };
 }
 
