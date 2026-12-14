@@ -6,7 +6,7 @@ import type { AppServices } from '../context';
 import { openDatabase } from '../db';
 import planSeed from '../seed/plan-seed.json';
 import { closeTestDatabases } from './test-app';
-import { deviceWithSpecData, dump, exportText, freshDevice } from './test-backup';
+import { deviceWithSpecData, dump, exportText, freshDevice, putManualDeload } from './test-backup';
 
 // Spec 007 T13 (RN-DAT-08, QS-04, CA-6): the backup with the real ports that compose registers,
 // between two databases in memory, with the spec §4 data written through the API and the real
@@ -34,10 +34,10 @@ const contentOf = (text: string): unknown => {
 const sameTextBut = (text: string) => text.replace(/"exportedAt": "[^"]+"/, '"exportedAt": "…"');
 
 describe('spec 007 T13: compose registra los puertos', () => {
-  it('el respaldo lleva plan, training y health, en ese orden', async () => {
+  it('el respaldo lleva plan, training, health y progression, en ese orden (spec 011)', async () => {
     const { services } = await freshDevice();
     const parsed = JSON.parse(await exportText(services)) as { modules: object };
-    expect(Object.keys(parsed.modules)).toEqual(['plan', 'training', 'health']);
+    expect(Object.keys(parsed.modules)).toEqual(['plan', 'training', 'health', 'progression']);
   });
 
   it('AC-11, AC-8: una base recién sembrada exporta el plan real y nada más', async () => {
@@ -47,12 +47,14 @@ describe('spec 007 T13: compose registra los puertos', () => {
         plan: { data: { exercises: unknown[]; program: { startDate: string } } };
         training: { data: unknown };
         health: { data: unknown };
+        progression: { version: number; data: unknown };
       };
     };
     expect(modules.plan.data.exercises).toHaveLength(36);
     expect(modules.plan.data.program.startDate).toBe('2026-11-16');
     expect(modules.training.data).toEqual({ workouts: [], sets: [] });
     expect(modules.health.data).toEqual({ painEntries: [] });
+    expect(modules.progression).toEqual({ version: 1, data: { settings: null } });
   });
 });
 
@@ -145,5 +147,80 @@ describe('spec 007 T13: referencias entre módulos con los puertos reales', () =
       },
     });
     expect(await dump(b.db)).toStrictEqual(before);
+  });
+});
+
+// Spec 011 T9 (RN-PRG-24, P-2): the progression port in the backup. Until T11 there is no API to
+// start a manual deload, so the tests write the row as startManualDeload will (putManualDeload).
+describe('spec 011: progression en el respaldo', () => {
+  interface BackupFile {
+    modules: Record<string, { version: number; data: unknown }>;
+  }
+
+  it('AC-24: un deload manual activo hace ida y vuelta con la misma fecha de inicio', async () => {
+    const a = await deviceWithSpecData();
+    await putManualDeload(a.db, '2026-11-16');
+    const text = await exportText(a.services);
+    expect((JSON.parse(text) as BackupFile).modules.progression).toEqual({
+      version: 1,
+      data: { settings: { id: 'singleton', manualDeloadFrom: '2026-11-16' } },
+    });
+
+    const b = await freshDevice();
+    await restore(b.services, text);
+
+    expect(await b.db.table('progressionSettings').toArray()).toEqual([
+      { id: 'singleton', manualDeloadFrom: '2026-11-16' },
+    ]);
+    expect(await dump(b.db)).toStrictEqual(await dump(a.db));
+    expect(contentOf(await exportText(b.services))).toStrictEqual(contentOf(text));
+  });
+
+  it('AC-25: un respaldo de la versión anterior, sin progression, se restaura sin deload manual', async () => {
+    const a = await deviceWithSpecData();
+    const file = JSON.parse(await exportText(a.services)) as BackupFile;
+    delete file.modules.progression;
+    const b = await freshDevice();
+    await putManualDeload(b.db, '2026-12-02');
+
+    const preview = await restore(b.services, JSON.stringify(file));
+
+    expect(preview).toMatchObject({ completedWorkouts: 2, painEntries: 2 });
+    expect(await b.db.table('progressionSettings').count()).toBe(0);
+    expect(await dump(b.db)).toStrictEqual(await dump(a.db));
+  });
+
+  it('AC-26: restaurar un respaldo sin deload manual quita el deload activo', async () => {
+    const a = await deviceWithSpecData();
+    const text = await exportText(a.services);
+    const b = await freshDevice();
+    await putManualDeload(b.db, '2026-12-02');
+
+    await restore(b.services, text);
+
+    expect(await b.db.table('progressionSettings').count()).toBe(0);
+  });
+
+  it('AC-25: un progression inválido no se cambia por missingData: invalid-module-data', async () => {
+    const a = await deviceWithSpecData();
+    const file = JSON.parse(await exportText(a.services)) as BackupFile;
+    file.modules.progression = { version: 1, data: { settings: { id: 'otro' } } };
+    const b = await freshDevice();
+    const result = await b.services.data.previewImport(new File([JSON.stringify(file)], 'x.json'));
+    expect(!result.ok && result.error).toMatchObject({
+      code: 'data/invalid-module-data',
+      details: { module: 'progression', cause: 'progression/invalid-backup' },
+    });
+  });
+
+  it('AC-27: el CSV de series no cambia con un deload manual, ni su versión', async () => {
+    const a = await deviceWithSpecData();
+    const before = await a.services.data.exportSeriesCsv();
+    await putManualDeload(a.db, '2026-11-16');
+    const after = await a.services.data.exportSeriesCsv();
+
+    expect(after.filename).toBe(before.filename);
+    expect(after.filename).toMatch(/^gym-series-v1-/);
+    expect(await after.blob.text()).toBe(await before.blob.text());
   });
 });

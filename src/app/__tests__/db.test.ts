@@ -3,6 +3,7 @@ import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHealth, healthStores } from '@/modules/health';
 import { createPlan, planStores } from '@/modules/plan';
+import { progressionStores } from '@/modules/progression';
 import { createTraining, trainingStores, type SetLog } from '@/modules/training';
 import { fixedClock, sequentialIds, type LocalDate } from '@/shared/kernel';
 import { openDatabase } from '../db';
@@ -10,7 +11,8 @@ import planSeed from '../seed/plan-seed.json';
 
 // RNF-09, P-2: a device on an older version opens the current one without losing data.
 // Spec 002 AC-38: version 1 with the plan loaded. Spec 005 AC-46: version 2 with a workout in
-// progress; version 3 adds health's painEntries.
+// progress; version 3 adds health's painEntries. Spec 011 AC-23: version 3 with data; version 4
+// adds progression's progressionSettings.
 
 const monday = fixedClock('2026-11-16T18:00:00-06:00');
 const dump = (db: Dexie, tables: string[]) => Promise.all(tables.map((t) => db.table(t).toArray()));
@@ -43,7 +45,7 @@ describe('openDatabase', () => {
     opened.push(current);
     await current.open();
 
-    expect(current.verno).toBe(3);
+    expect(current.verno).toBe(4);
     expect(
       await Promise.all(Object.keys(planStores).map((table) => current.table(table).toArray())),
     ).toEqual(before);
@@ -55,7 +57,7 @@ describe('openDatabase', () => {
     expect(await current.table('painEntries').count()).toBe(0);
   });
 
-  it('AC-46: una base v2 con un workout en curso sube a v3 intacta y acepta el dolor de ese workout', async () => {
+  it('AC-46: una base v2 con un workout en curso sube a la versión actual intacta y acepta el dolor de ese workout', async () => {
     const name = crypto.randomUUID();
     const v2 = new Dexie(name);
     v2.version(1).stores(planStores);
@@ -89,7 +91,7 @@ describe('openDatabase', () => {
     opened.push(v3);
     await v3.open();
 
-    expect(v3.verno).toBe(3);
+    expect(v3.verno).toBe(4);
     expect(await dump(v3, tables)).toEqual(before);
     expect(await v3.table('painEntries').count()).toBe(0);
     expect(Object.keys(healthStores)).toEqual(['painEntries']);
@@ -103,5 +105,49 @@ describe('openDatabase', () => {
     expect(recorded.ok).toBe(true);
     expect(await health.hasPainEntry(workout.id)).toBe(true);
     expect(await v3.table('workouts').get(workout.id)).toMatchObject({ status: 'in_progress' });
+  });
+
+  it('spec 011 AC-23: una base v3 con datos sube a v4 sin perder nada y sin deload manual', async () => {
+    const name = crypto.randomUUID();
+    const v3 = new Dexie(name);
+    v3.version(1).stores(planStores);
+    v3.version(2).stores({ ...planStores, ...trainingStores });
+    v3.version(3).stores({ ...planStores, ...trainingStores, ...healthStores });
+    opened.push(v3);
+    const plan = createPlan({ db: v3, clock: monday });
+    expect((await plan.ensureSeeded(planSeed)).ok).toBe(true);
+    const health = createHealth({ db: v3, clock: monday, ids: sequentialIds('p') });
+    const training = createTraining({
+      db: v3,
+      clock: monday,
+      ids: sequentialIds('t'),
+      plan,
+      suggestions: { getPrefill: () => Promise.resolve(null) },
+      painGate: health.painGate,
+    });
+    const started = await training.startWorkout('2026-11-16' as LocalDate);
+    if (!started.ok) throw new Error(started.error.code);
+    const recorded = await health.recordPain(started.value.id, {
+      level: 3,
+      redFlags: [],
+      date: started.value.date,
+    });
+    expect(recorded.ok).toBe(true);
+    const tables = [
+      ...Object.keys(planStores),
+      ...Object.keys(trainingStores),
+      ...Object.keys(healthStores),
+    ];
+    const before = await dump(v3, tables);
+    v3.close();
+
+    const v4 = openDatabase({ name });
+    opened.push(v4);
+    await v4.open();
+
+    expect(v4.verno).toBe(4);
+    expect(await dump(v4, tables)).toEqual(before);
+    expect(Object.keys(progressionStores)).toEqual(['progressionSettings']);
+    expect(await v4.table('progressionSettings').count()).toBe(0);
   });
 });
