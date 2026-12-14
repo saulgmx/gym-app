@@ -15,7 +15,7 @@ Al empezar o cerrar una spec se actualiza su fila: estado, PRs y versión public
 | 3 | [`006-historial`](006-historial/) | Pestaña "Historial", lista y detalle | — | — | Hecha | #51 a #57 |
 | 3 | [`007-respaldo`](007-respaldo/) | Módulo `data`, pestaña "Ajustes", respaldo JSON | — | — | Hecha | #58 a #65 |
 | 3 | [`008-csv`](008-csv/) | "Exportar series (CSV)" en Ajustes; cierra la fase 3 (publicada como `v0.1.0`, #86) | — | — | Hecha | #66 a #68, #70, #73, #75 y el de cierre |
-| 4 | [`009-temporizador`](009-temporizador/) | Temporizador de descanso al completar una serie; calibración de UI de Qwen (ADR-0014) | RF-15 | — | Hecha | #79, #80 (spec, plan y tareas), #98 (A), #99 (B), #102 (C), #103 (D) |
+| 4 | [`009-temporizador`](009-temporizador/) | Temporizador de descanso al completar una serie; calibración de UI de Qwen (ADR-0014) | RF-15 | — | Hecha | #79, #80 (spec, plan y tareas), #98 (A), #99 (B), #102 (C), #103 (D); publicada como `v0.2.0` (#NNN) |
 | 4 | `010-progresion` | Dominio RN-PRG-00 a 14 (pruebas primero), tabla `suggestions` (base v4), prellenado del peso, `SuggestionBanner`, "Para la próxima sesión" en el Cierre, "Hoy subes" | RF-12, 24, 30 | — | Pendiente | — |
 | 4 | `011-deload` | RN-PRG-20 y 21, aviso en "Hoy", deload manual, 50% de series | RF-36, RF-05 | 010 | Pendiente | — |
 | 4 | `012-progreso` | Pestaña "Progreso": gráfica por ejercicio y de dolor; `shared/ui/Chart` con uPlot cargado aparte (el bundle inicial está cerca de su límite de 200 kB) | RF-31, RF-33 | — | Pendiente | — |
