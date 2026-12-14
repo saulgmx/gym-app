@@ -160,6 +160,7 @@ export function useSuggestion(progression: ProgressionApi, exerciseId: ID): Sugg
 export function useSuggestions(progression: ProgressionApi, exerciseIds: ID[]): Map<ID, Suggestion> | undefined;
 export function useDeloadStatus(progression: ProgressionApi, today: LocalDate): DeloadStatus | null | undefined;  // spec 011
 export { SuggestionBanner } from './ui';                              // ({ suggestion }: { suggestion: Suggestion }); plan de la 010 §6.3
+export { manualWindow } from './domain';                              // RN-PRG-22; "Hoy" la usa para la fecha del diálogo de activar (spec 011 T15)
 
 // Después: getSettings, updateSettings (014); getWeeklyVolume (v1.1); NextSessionList.
 ```
@@ -291,5 +292,7 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 12. **Spec 010, T9 (13-dic-2026):** detalle de las lecturas en lote que §4 no fijaba: `[]` sin lecturas, IDs repetidos una vez, historial solo de los ejercicios del catálogo, `getPainForWorkouts` siempre una vez, un `now` por llamada y de dónde salen `lastSessionLevel` y `latest` (§4, "Detalle de las lecturas"). Aprobado por el dueño del producto con las recomendaciones del punto de control B.
 
 13. **Plan de la spec 011 (14-dic-2026):** el deload tiene dos estados, recomendado y activo (RN-PRG-20; spec 011, decisión 1): el estancamiento (RN-PRG-21, ahora con sus semanas definidas) y el dolor recomiendan; la semana del plan y el deload manual activan. `DeloadStatus` cambia de forma (§3) y su cálculo son funciones puras en `domain/deload.ts`. El deload manual dura 7 días (RN-PRG-22) y se guarda en `progressionSettings`, que llega con la 011 solo con `manualDeloadFrom` (base v4, §2), con su `DataPort` (RN-PRG-24) y `missingData` para los respaldos anteriores (RN-DAT-02). `createProgression` recibe `db` y `plan.listExercises` y `plan.getPosition`; `setManualDeload` se reemplaza por `startManualDeload` y `endManualDeload`, y entran `getDeloadStatus`, `isManualDeloadActive` y `useDeloadStatus` (§4). El 50% de series lo aplica `plan.applyDeload` desde `compose` (RN-PRG-23, RN-PLN-30), no `training`. El dolor sale de `PainSummary.overThresholdTwice`, que no pierde la condición cuando una bandera roja gana la prioridad de `persistentAlert`. Casos de borde en §6.2.
+
+14. **Spec 011, T15 (14-dic-2026):** `manualWindow` sale por `index.ts`: "Hoy" la usa para la fecha del diálogo de activar ("Hasta el domingo 7 de febrero…"), así que los 7 días de RN-PRG-22 siguen en un solo sitio. Aprobado por el dueño del producto con las recomendaciones del punto de control C.
 
 Preguntas abiertas: ninguna.
