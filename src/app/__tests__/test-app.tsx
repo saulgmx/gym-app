@@ -104,6 +104,7 @@ export function createTestServices({
     plan: app.plan,
     training: app.training,
     health: app.health,
+    progression: app.progression,
     data: app.data,
     clock,
     restSound,

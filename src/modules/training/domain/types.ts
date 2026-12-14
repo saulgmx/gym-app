@@ -48,6 +48,7 @@ export interface ExerciseSession {
   workoutId: ID;
   date: LocalDate;
   repRange: [number, number];
+  plannedSets: number; // of the exercise's item in that workout, like repRange (spec 010)
   sets: SetLog[]; // done sets only, in order (RN-TRN-08)
 }
 

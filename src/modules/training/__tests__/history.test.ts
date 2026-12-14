@@ -49,6 +49,41 @@ describe('exerciseHistory', () => {
     const states = [state('a', 'in_progress'), state('b', 'discarded'), state('c', 'completed')];
     expect(exerciseHistory(states, id('prensa')).map((s) => s.workoutId)).toEqual(['c']);
   });
+
+  // Spec 010 T8 (decision 41): plannedSets comes from the item of that exercise in that workout,
+  // not from another item nor from the number of done sets.
+  it('RN-TRN-08: plannedSets sale del ítem del ejercicio en cada workout', () => {
+    const withItems = (key: string, d: string, prensaSets: number): WorkoutState => {
+      const base = state(key, 'completed');
+      const prensa = base.workout.items[0];
+      if (!prensa) throw new Error('fixture');
+      return {
+        ...base,
+        workout: {
+          ...base.workout,
+          date: d as LocalDate,
+          items: [
+            {
+              ...prensa,
+              exerciseId: id('jalon'),
+              options: [id('jalon')],
+              order: 1,
+              plannedSets: 4,
+            },
+            { ...prensa, order: 2, plannedSets: prensaSets, maxSets: prensaSets },
+          ],
+        },
+      };
+    };
+    const states = [withItems('w1', '2026-11-09', 3), withItems('w2', '2026-11-16', 2)];
+
+    expect(
+      exerciseHistory(states, id('prensa')).map((s) => [s.workoutId, s.plannedSets, s.sets.length]),
+    ).toEqual([
+      ['w2', 2, 1],
+      ['w1', 3, 1],
+    ]);
+  });
 });
 
 describe('historyDetail', () => {

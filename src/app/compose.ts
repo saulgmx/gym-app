@@ -2,14 +2,11 @@ import type { Dexie } from 'dexie';
 import { createData } from '@/modules/data';
 import { createHealth } from '@/modules/health';
 import { createPlan } from '@/modules/plan';
-import { createProgression } from '@/modules/progression';
+import { createProgression, type ProgressionApi } from '@/modules/progression';
 import { createTraining, type SuggestionProvider } from '@/modules/training';
 import { createUuidV7Generator, type Clock } from '@/shared/kernel';
 import { createRestSound } from './rest-sound';
 import { browserScreenWake } from './wake-lock';
-
-// No suggestions until progression arrives (phase 4); training then prefills nothing (plan §6.10).
-const nullSuggestions: SuggestionProvider = { getPrefill: () => Promise.resolve(null) };
 
 // Composition root (architecture §5.3): instantiates modules and wires ports, DataPorts and
 // subscriptions. `ready` settles when the plan seed is loaded (spec 001 plan §5).
@@ -30,14 +27,22 @@ export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: un
   const ids = createUuidV7Generator();
   // health before training, which takes health.painGate (RN-TRN-06).
   const health = createHealth({ db, clock, ids });
+  // training and progression need each other (spec 002 plan §6.2, spec 010 plan §6.2): training
+  // gets a provider that delegates to progression, created right after it with training's API.
+  let progression: ProgressionApi | null = null;
+  const suggestions: SuggestionProvider = {
+    getPrefill: (exerciseId) =>
+      progression ? progression.suggestionProvider.getPrefill(exerciseId) : Promise.resolve(null),
+  };
   const training = createTraining({
     db,
     clock,
     ids,
     plan,
-    suggestions: nullSuggestions,
+    suggestions,
     painGate: health.painGate, // RN-TRN-06
   });
+  progression = createProgression({ clock, training, plan, health });
 
   // Spec 007: each module with data registers its backup port (architecture §7.4, RN-DAT-04).
   const data = createData({ db, clock });
@@ -49,7 +54,7 @@ export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: un
     ready,
     plan,
     training,
-    progression: createProgression(),
+    progression,
     health,
     data,
     // Spec 009: the rest tone; its AudioContext waits for the first tap (plan §6.4).

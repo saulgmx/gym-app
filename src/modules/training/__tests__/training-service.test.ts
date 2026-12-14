@@ -649,6 +649,7 @@ describe('getExerciseHistory (RN-TRN-08)', () => {
       workoutId: 'w09',
       date: '2026-11-09',
       repRange: [9, 12],
+      plannedSets: 2,
       sets: [
         doneSet('a1', 'w09', 'prensa', 1, { weightKg: 60, reps: 10 }),
         doneSet('a2', 'w09', 'prensa', 2, { weightKg: 60, reps: 9 }),

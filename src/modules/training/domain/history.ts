@@ -22,7 +22,15 @@ export function exerciseHistory(
         .sort((a, b) => a.setNumber - b.setNumber);
       const item = workout.items.find((i) => i.exerciseId === exerciseId);
       if (done.length === 0 || !item) return [];
-      return [{ workoutId: workout.id, date: workout.date, repRange: item.repRange, sets: done }];
+      return [
+        {
+          workoutId: workout.id,
+          date: workout.date,
+          repRange: item.repRange,
+          plannedSets: item.plannedSets,
+          sets: done,
+        },
+      ];
     });
   return limit === undefined ? sessions : sessions.slice(0, limit);
 }

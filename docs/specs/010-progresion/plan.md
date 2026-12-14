@@ -16,7 +16,7 @@ Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependen
 |---|---|---|
 | `progression` | `domain/` (`suggest`, rejilla y escalera, mensajes); `application/` (`createProgression`: lecturas en lote, `getSuggestion`, `getSuggestions`, `suggestionProvider`); `ui/hooks.ts` (`useSuggestion`, `useSuggestions`); `ui/SuggestionBanner` (paso 3) | Sí: `modules/progression.md` §3, §4 y §6.1 |
 | `training` | `ExerciseSession.plannedSets` en `getExerciseHistory` | Sí: `modules/training.md` §3 y RN-TRN-08, decisión 41 |
-| `app` | `compose.ts`: proveedor que delega en `progression` y `createProgression` con sus dependencias; `AppServices` ya expone `progression`. La sesión pone `SuggestionBanner` (§6.3). "Hoy": `TodayPage` llama a `useSuggestions`, `DayCard` recibe `rises`, `TodayRises` nuevo y `formatRiseValue` en `today/format.ts` (§6.4) | No (no es un módulo) |
+| `app` | `compose.ts`: proveedor que delega en `progression` y `createProgression` con sus dependencias; `AppServices` gana `progression`. La sesión pone `SuggestionBanner` (§6.3). "Hoy": `TodayPage` llama a `useSuggestions`, `DayCard` recibe `rises`, `TodayRises` nuevo y `formatRiseValue` en `today/format.ts` (§6.4) | No (no es un módulo) |
 | `health`, `plan`, `data`, `shared` | Ninguno: `progression` usa API que ya existen | No |
 
 ## 3. Cambios de contrato
