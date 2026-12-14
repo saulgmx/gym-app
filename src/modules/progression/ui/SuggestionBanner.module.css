@@ -1,13 +1,24 @@
 /* Suggestion box in the session's exercise card (spec 010 §6.1, plan §6.3): the headline and
-   the detail, the tone on the left border from data-kind. */
+   the detail, the tone in a straight 3 px bar on the left from data-kind. The bar sits inside
+   the box, between its rounded corners, so it never curves with the radius (T22). */
 .banner {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.875rem;
-  border-left: 3px solid var(--border);
   border-radius: 1rem;
   background: var(--surface-2);
+}
+
+.banner::before {
+  position: absolute;
+  top: 1rem;
+  bottom: 1rem;
+  left: 0;
+  width: 3px;
+  background-color: var(--border);
+  content: '';
 }
 
 .headline {
@@ -29,12 +40,12 @@
   overflow-wrap: anywhere;
 }
 
-.banner[data-kind='increase'],
-.banner[data-kind='add_rep'] {
-  border-left-color: var(--accent);
+.banner[data-kind='increase']::before,
+.banner[data-kind='add_rep']::before {
+  background-color: var(--accent);
 }
 
-.banner[data-kind='decrease'],
-.banner[data-kind='blocked'] {
-  border-left-color: var(--warn);
+.banner[data-kind='decrease']::before,
+.banner[data-kind='blocked']::before {
+  background-color: var(--warn);
 }

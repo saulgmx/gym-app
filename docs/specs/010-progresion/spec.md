@@ -112,7 +112,7 @@ Las precisiones nuevas de esta spec (decisiones 1, 2, 8, 10 y 11 y los textos de
 
 - **Dónde:** en la tarjeta del ejercicio, **en los dos modos** (decisión 5): en la compacta, debajo de la línea "N × min-max · RIR a-b"; en la completa, donde lo pone el tablero, entre el nombre y los chips (plan §6.3). Es la pieza que responde "qué cargar hoy" y tiene que verse sin tocar "Ver detalles".
 - **Contenido:** la sugerencia en dos partes, `headline` (la acción, "Sube a 62.5 kg.") y `detail` (el motivo, en `--text-muted`), que construye el dominio (§6.2). Estilo en el plan §6.3. Sin iconos ni flechas: el tablero dibuja una flecha hacia arriba, que solo encaja en las subidas (plan §6.3).
-- **Tono** por tipo, sin colores nuevos: subir (`increase`, `add_rep`) con borde izquierdo de 3 px en `--accent`; bajar y bloqueado (`decrease`, `blocked`) en `--warn`; mantener, primera vez y deload en `--border`. El texto dice siempre la acción, así que el tono no es la única señal (WCAG 1.4.1).
+- **Tono** por tipo, sin colores nuevos: subir (`increase`, `add_rep`) con una barra recta de 3 px a la izquierda, dentro de la caja (T22), en `--accent`; bajar y bloqueado (`decrease`, `blocked`) en `--warn`; mantener, primera vez y deload en `--border`. El texto dice siempre la acción, así que el tono no es la única señal (WCAG 1.4.1).
 - **Sin sugerencia** (fallo del proveedor, AC-15): no hay banner y la tarjeta queda como hoy.
 - **Ejercicio elegido:** el banner es del `exerciseId` del ítem, el elegido si se cambió a la alternativa (RN-TRN-13).
 - **Accesibilidad:** texto normal dentro de la tarjeta, sin región viva: el lector lo lee al recorrer la tarjeta. No es un control.
