@@ -83,10 +83,10 @@ Los textos exactos de los mensajes están en §6.2. Los criterios citan el resul
 
 | ID | Dado | Cuando | Entonces |
 |---|---|---|---|
-| AC-21 | Hoy toca Full body A, sin sesión en curso; Press de banca y Dead bug tienen sugerencia de subida (AC-2 y AC-12) | Abro "Hoy" | La tarjeta muestra "Hoy subes" con "Press de banca con barra · 62.5 kg" y "Dead bug · 9 reps", en el orden de la sesión, encima de "Empezar sesión" |
+| AC-21 | Hoy toca Full body A, sin sesión en curso; Press de banca y Dead bug tienen sugerencia de subida (AC-2 y AC-12) | Abro "Hoy" | La tarjeta muestra "Hoy subes" con dos filas, "Press de banca con barra" con "62.5 kg" y "Dead bug" con "9 reps", en el orden de la sesión, encima de "Empezar sesión" |
 | AC-22 | Ningún ejercicio de hoy tiene sugerencia de subida | Abro "Hoy" | No aparece "Hoy subes" |
-| AC-23 | Hay una sesión en curso, o hoy es día de descanso o de cardio | Abro "Hoy" | No aparece "Hoy subes" (design-hoy.md) |
-| AC-24 | Dominadas sube de 10 a 5 kg de asistencia (AC-10) | Abro "Hoy" | La fila dice "Dominadas · Asist. 5 kg"; con lastre, "Lastre 2.5 kg"; en 0, "Sin asistencia" |
+| AC-23 | Hay una sesión en curso; o hoy es día de descanso o de cardio; o la sesión de hoy ya está hecha; o hoy ya cerré otra sesión | Abro "Hoy" | No aparece "Hoy subes" (design-hoy.md, plan §6.4) |
+| AC-24 | Dominadas sube de 10 a 5 kg de asistencia (AC-10) | Abro "Hoy" | La fila de Dominadas dice "Asist. 5 kg"; con lastre, "Lastre 2.5 kg"; en 0, "Sin asistencia" |
 
 ### 4.4 Transversales
 
@@ -153,10 +153,11 @@ Aprobados con la spec (decisión 9); están en el contrato como RN-PRG-17. El ba
 ### 6.3 "Hoy subes" (Hoy)
 
 - **Dónde:** en la tarjeta "Tu sesión de hoy", entre los chips y "Empezar sesión" (design-hoy.md, estado D).
-- **Contenido:** el título "Hoy subes" y una fila por ejercicio de la sesión de hoy cuya sugerencia es `increase` o `add_rep` (decisión 6), en el orden de la plantilla: "<nombre> · <valor>". El valor es el peso objetivo ("62.5 kg"; "Asist. 5 kg", "Sin asistencia" o "Lastre 2.5 kg" en Dominadas y Fondos) o las reps o segundos objetivo ("9 reps", "45 s").
+- **Contenido:** el título "Hoy subes" y una fila por ejercicio de la sesión de hoy cuya sugerencia es `increase` o `add_rep` (decisión 6), en el orden de la plantilla, con el nombre a la izquierda y el valor a la derecha (tablero "Hoy D"). El valor es el peso objetivo ("62.5 kg"; "Asist. 5 kg", "Sin asistencia" o "Lastre 2.5 kg" en Dominadas y Fondos) o las reps o segundos objetivo ("9 reps", "45 s").
 - **Qué ejercicio:** el que `startWorkout` pondría en el ítem, es decir, el principal de la plantilla (decisión 7).
-- **Se oculta** si no hay subidas, con una sesión en curso, en días de descanso o de cardio y fuera del programa.
-- **Semántica:** un título (`h3`) y una lista (`ul`). Sin enlaces: no lleva a ningún lado en v1.
+- **Se oculta** si no hay subidas, con una sesión en curso, en días de descanso o de cardio, fuera del programa, si la sesión de hoy ya está hecha y si hoy ya se cerró otra sesión (RN-TRN-27): solo se ve junto a "Empezar sesión" (plan §6.4).
+- **Semántica:** un título (`h3`) y una lista (`ul`); en cada fila, un separador ", " oculto a la vista para que el lector lea "Press de banca con barra, 62.5 kg". Sin enlaces: no lleva a ningún lado en v1.
+- **Flecha:** la del tablero se conserva, decorativa (`aria-hidden`): aquí siempre es una subida, a diferencia del banner (plan §6.4).
 - **Cargando:** mientras las sugerencias cargan, no se reserva espacio ni se muestra un esqueleto; el recuadro aparece cuando están (es corto y va antes del CTA).
 
 ### 6.4 Estados

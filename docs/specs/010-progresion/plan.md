@@ -1,6 +1,6 @@
 # Plan técnico: Progresión de carga
 
-**Spec:** `specs/010-progresion/spec.md` · **Estado:** Borrador (pasos 1 a 3 aprobados) · **Fecha:** 13-dic-2026
+**Spec:** `specs/010-progresion/spec.md` · **Estado:** Borrador (pasos 1 a 4 aprobados) · **Fecha:** 13-dic-2026
 
 Se escribe por pasos, cada uno aprobado por el dueño del producto antes del siguiente, como el plan de la 009. Contratos actualizados antes del código: con el paso 1, `training.md` (`ExerciseSession.plannedSets`, decisión 41) y `progression.md` (firma de `suggest` y casos de borde, §6.1 del contrato, decisión 7); con el paso 2, `progression.md` §4 (API, hooks y prellenado, decisión 8); con el paso 3, `progression.md` §3 (`headline` y `detail`), RN-PRG-17 y §4 (`SuggestionBanner`, decisión 9). Ver §3.
 
@@ -16,7 +16,7 @@ Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependen
 |---|---|---|
 | `progression` | `domain/` (`suggest`, rejilla y escalera, mensajes); `application/` (`createProgression`: lecturas en lote, `getSuggestion`, `getSuggestions`, `suggestionProvider`); `ui/hooks.ts` (`useSuggestion`, `useSuggestions`); `ui/SuggestionBanner` (paso 3) | Sí: `modules/progression.md` §3, §4 y §6.1 |
 | `training` | `ExerciseSession.plannedSets` en `getExerciseHistory` | Sí: `modules/training.md` §3 y RN-TRN-08, decisión 41 |
-| `app` | `compose.ts`: proveedor que delega en `progression` y `createProgression` con sus dependencias; `AppServices` ya expone `progression`. La sesión y "Hoy", en los pasos 3 y 4 | No (no es un módulo) |
+| `app` | `compose.ts`: proveedor que delega en `progression` y `createProgression` con sus dependencias; `AppServices` ya expone `progression`. La sesión pone `SuggestionBanner` (§6.3). "Hoy": `TodayPage` llama a `useSuggestions`, `DayCard` recibe `rises`, `TodayRises` nuevo y `formatRiseValue` en `today/format.ts` (§6.4) | No (no es un módulo) |
 | `health`, `plan`, `data`, `shared` | Ninguno: `progression` usa API que ya existen | No |
 
 ## 3. Cambios de contrato
@@ -29,7 +29,9 @@ Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependen
 
 **`progression` (paso 3).** `Suggestion` gana `headline` y `detail` (§3 del contrato y RN-PRG-17); `SuggestionBanner({ suggestion })` en §4. La spec §6.1 y §6.2 y `design-sesion-activa.md` §5 recogen la posición en cada modo y la falta de flecha.
 
-Paso siguiente: "Hoy subes" (paso 4).
+**Paso 4:** sin cambios de contrato (todo en `app`). La spec §6.3, AC-21, AC-23 y AC-24 y `design-hoy.md` recogen cuándo se oculta, el diseño en dos columnas y la flecha.
+
+Pasos siguientes: presupuesto del bundle y estrategia de pruebas, con S-4.
 
 ## 4. Datos
 
@@ -130,9 +132,22 @@ Fuente: el recuadro marcado "Fase 4" del tablero "Sesión activa A3" (`SesionA3.
 - **Posición** (la pone la sesión, en `app/pages`): en la tarjeta completa, entre el `h1` y los chips, como en el tablero; en la compacta, debajo de la línea "3 × 6-10 · RIR 3-4". Mientras `useSuggestion` carga (`undefined`) o sin sugerencia (`null`), no se pinta nada y no se reserva espacio: el peso prellenado ya está en la tabla.
 - **Qwen** (ADR-0014): es una hoja de UI que puede ser tarea `Q`; se decide en `tasks.md`.
 
-### 6.4 y 6.5
+### 6.4 "Hoy subes" (paso 4, aprobado 13-dic-2026)
 
-Pendientes: "Hoy subes" (paso 4); presupuesto del bundle.
+Fuente: el recuadro "Hoy subes" del tablero "Hoy D" (`HoyD.dc.html`, con `fases` = "Con fases 3 y 4").
+
+- **Quién calcula y quién pinta:** `TodayPage` llama a `useSuggestions(progression, ids)` con el ejercicio principal de cada `PlannedItem` (`item.exercise.id`, spec decisión 7) y pasa a `DayCard` la lista ya filtrada y con formato, `rises: { name: string; value: string }[]`, como hoy le pasa `back`. `DayCard` sigue siendo solo presentación y pinta `TodayRises` (nuevo, `app/pages/today/TodayRises.tsx`) entre los chips y `StartWorkoutButton`.
+- **Hook sin condición:** las reglas de los hooks no dejan llamarlo dentro de un `if`, así que cuando no aplica (no es un día de pesas pendiente, hay sesión en curso, el día está hecho u otra sesión se cerró hoy) se llama con `[]`, y `useSuggestions` devuelve un `Map` vacío sin consultar.
+- **Cuándo se ve:** solo en la rama de `DayCard` que pinta "Empezar sesión", y solo si hay al menos una fila. Así queda oculto también con la sesión de hoy hecha y con otra sesión cerrada hoy (RN-TRN-27): sin botón para empezar no hay "hoy" al que subir.
+- **Filas:** los ítems cuya sugerencia es `increase` o `add_rep` (spec decisión 6), en el orden de la plantilla. Un ítem sin sugerencia (fuera del `Map`) no tiene fila.
+- **Valor:** `formatRiseValue(suggestion, exercise)` en `app/pages/today/format.ts`, pura y con sus pruebas. Peso: "62.5 kg". `bodyweight` con métrica de peso: "Asist. 5 kg" si es negativo (la abreviatura de la columna "Anterior"), "Sin asistencia" en 0, "Lastre 2.5 kg" si es positivo. `reps`: "9 reps"; `time`: "45 s" (de `targetReps[0]` en `add_rep`). Los números, sin ceros de más, como en el resto de "Hoy".
+- **Estilo** (CSS Module, como el tablero): caja `--surface-2`, radio 16 px, relleno 12 px × 14 px, 8 px entre filas. Título `h3` "Hoy subes" (14 px, 600) con la flecha hacia arriba en `--accent`, `aria-hidden`. Cada `li`: nombre a la izquierda (14 px, 500, `--text`) y valor a la derecha (Space Grotesk 700, `--accent`, más de 10:1 sobre `--surface-2`); entre los dos, un ", " oculto a la vista para el lector de pantalla. Nombres largos: `overflow-wrap: anywhere` en el nombre y el valor sin cortar.
+- **La flecha se queda aquí:** en "Hoy subes" siempre es una subida, así que no aplica el motivo para quitarla del banner (§6.3). Si al terminar la spec el dueño del producto cambia la del banner, las dos quedan coherentes.
+- **Cargando:** con `useSuggestions` en `undefined` no se pinta nada ni se reserva espacio (spec §6.3).
+
+### 6.5
+
+Pendiente: presupuesto del bundle.
 
 ## 7. Casos de borde por regla
 
