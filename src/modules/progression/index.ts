@@ -9,6 +9,7 @@ import {
 } from './application/service';
 import type { ProgressionBackup } from './domain/types';
 import { createProgressionDataPort } from './infrastructure/data-port';
+import { createSettingsRepository } from './infrastructure/settings-repository';
 
 // The service plus the backup port (RN-PRG-24, spec 011), which lives in infrastructure.
 export interface ProgressionApi extends ProgressionServiceApi {
@@ -21,7 +22,11 @@ export interface ProgressionDeps extends ProgressionServiceDeps {
 }
 
 export function createProgression(deps: ProgressionDeps): ProgressionApi {
-  return { ...createProgressionService(deps), dataPort: createProgressionDataPort(deps.db) };
+  const service = createProgressionService({
+    ...deps,
+    settings: createSettingsRepository(deps.db),
+  });
+  return { ...service, dataPort: createProgressionDataPort(deps.db) };
 }
 
 export { progressionStores } from './infrastructure/schema';
