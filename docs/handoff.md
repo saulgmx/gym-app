@@ -4,17 +4,14 @@
 
 ## Estado
 
-- **Versión:** `v0.3.0` (specs 000 a 010), publicada el 14-dic-2026 con el PR #111. El tag apunta a `94978e3`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
-- **Producción** (https://gym.saulgmx.com) sirve `v0.3.0`, verificada en el iPhone (aviso de versión nueva y datos intactos). **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
+- **Versión:** `v0.3.1` (corrección de `SetTable` a 320 px, PR #113), publicada el 14-dic-2026 con el PR #114. El tag apunta a `81f5094`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
+- **Producción** (https://gym.saulgmx.com) sirve `v0.3.1`: `production` apunta al tag y los assets servidos son los del build de `81f5094`. Falta verla en el iPhone (paso 4 de [`release.md`](release.md): aviso de versión nueva y datos intactos). **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
 - **ADR-0014** sigue en `Propuesto`: pasa a `Aceptado` después de la spec 012.
-- **Presupuesto:** 183.13 kB al cerrar la 010.
+- **Presupuesto:** 183.13 kB.
 
 ## Siguiente tarea
 
-1. **Corrección de `SetTable` a 320 px** ([`ideas/set-table-320.md`](ideas/set-table-320.md)): PR propio, prueba primero, y se publica como `v0.3.1` (pasos 1 a 4 de [`release.md`](release.md)).
-2. **La spec 011 (deload)**, que dependía de la 010. Según [`specs/README.md`](specs/README.md): RN-PRG-20 y 21, aviso en "Hoy", deload manual, 50% de series (RF-36, RF-05).
-
-El orden lo decide el dueño del producto; la 1 es pequeña y deja la 011 sobre una base sin fallos conocidos.
+**La spec 011 (deload)**, que dependía de la 010. Según [`specs/README.md`](specs/README.md): RN-PRG-20 y 21, aviso en "Hoy", deload manual, 50% de series (RF-36, RF-05). Las reglas ya están en [`modules/progression.md`](modules/progression.md) (RN-PRG-02, 20 y 21); `getSuggestions` devuelve `deload: false` hasta esta spec. Toca `progression`, así que no cabe en la vía ligera: spec, plan y tareas por separado.
 
 ## Avisos
 
@@ -24,4 +21,4 @@ El orden lo decide el dueño del producto; la 1 es pequeña y deja la 011 sobre 
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos a corregir los campos de SetTable a 320 px y publicarlo como v0.3.1. Lee primero docs/README.md, docs/constitution.md, docs/handoff.md, docs/ideas/set-table-320.md y docs/release.md. Guíame paso a paso, una tarea a la vez."
+"Vamos a escribir la spec 011 (deload). Lee primero docs/README.md, docs/constitution.md, docs/handoff.md, docs/specs/README.md y docs/modules/progression.md. Guíame paso a paso, una tarea a la vez."
