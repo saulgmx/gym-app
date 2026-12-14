@@ -7,7 +7,7 @@
 - **Versión:** `v0.2.0` (specs 000 a 009), publicada el 13-dic-2026 con el PR #104. El tag apunta a `9fb5ed2`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
 - **Producción** (https://gym.saulgmx.com) sirve `v0.2.0`, el primer despliegue desde la rama `production` (ADR-0017). Se verificó en el iPhone: aviso de versión nueva, datos intactos y temporizador funcionando. **Desarrollo:** https://gym-dev-saulgmx.vercel.app.
 - **ADR-0014** sigue en `Propuesto`: ya tiene las tres calibraciones (dominio, `application` y UI) y pasa a `Aceptado` después de la spec 012. La 010 suma dos tareas `Q` de UI (T15 y T19).
-- **Spec 010 (progresión):** puntos de control A (dominio, PR #107, fusionado) y B (T8 a T13, rama `feat/spec-010-progression-suggestions`) hechos. B deja la API (`getSuggestion`, `getSuggestions`, `suggestionProvider`), los hooks `useSuggestion` y `useSuggestions`, `ExerciseSession.plannedSets` y el prellenado conectado en `compose`: el peso ya empieza prellenado, todavía sin banner. **ADR-0020** sigue en `Propuesto`; pasa a `Aceptado` en T23.
+- **Spec 010 (progresión):** puntos de control A (dominio, PR #107, fusionado) y B (T8 a T13, PR #108) hechos. B deja la API (`getSuggestion`, `getSuggestions`, `suggestionProvider`), los hooks `useSuggestion` y `useSuggestions`, `ExerciseSession.plannedSets` y el prellenado conectado en `compose`: el peso ya empieza prellenado, todavía sin banner. **ADR-0020** sigue en `Propuesto`; pasa a `Aceptado` en T23.
 
 ## Siguiente tarea
 
