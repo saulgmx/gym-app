@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Note } from '..';
+import { Note, type NoteTone } from '..';
 
 // modules/shared.md §4, Note (spec 011 plan §6.5, T16): the notice box that was health's
 // SafetyNote, with a neutral tone for the deload notice. The tone goes in data-tone, so tests and
@@ -85,8 +85,9 @@ describe('Note', () => {
         Texto
       </Note>,
     );
-    // @ts-expect-error only 'warn' and 'neutral'.
-    render(<Note tone="info">Texto</Note>);
+    // @ts-expect-error only 'warn' and 'neutral' (a type check: nothing is rendered).
+    const tone: NoteTone = 'info';
+    expect(tone).toBe('info');
     expect(document.querySelector('.x')).toBeNull();
   });
 });

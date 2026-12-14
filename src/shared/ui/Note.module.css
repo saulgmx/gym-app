@@ -1,0 +1,38 @@
+/* Note (modules/shared.md §4): the box of the pain notice, in two tones picked by data-tone. */
+
+.note {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  color: var(--text);
+}
+
+.note[data-tone='warn'] {
+  border-color: var(--warn);
+  background: var(--warn-tint);
+}
+
+.note svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--text-muted);
+}
+
+.note[data-tone='warn'] svg {
+  color: var(--warn);
+}
+
+.content {
+  display: grid;
+  flex: 1;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.content p {
+  margin: 0;
+}
