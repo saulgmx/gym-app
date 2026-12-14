@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-13
+
+Cierra la spec 009.
+
 ### Añadido
 
 - **Temporizador de descanso** (spec 009): al marcar una serie aparece una tarjeta en el pie de la sesión con el descanso del ejercicio, su rango y los controles "−15 s", "+15 s" y "Saltar". Avisa con un tono y un anuncio al llegar al mínimo y al terminar, sobrevive a una recarga, funciona sin conexión y mantiene la pantalla encendida mientras corre.
@@ -26,5 +30,6 @@ Primer release: el MVP. Agrupa las specs 000 a 008.
 - **Respaldo** (spec 007): exportar e importar todos los datos en JSON, validado con Zod.
 - **Exportar las series a CSV** (spec 008).
 
-[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.1.0...HEAD
+[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.2.0
 [0.1.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.1.0
