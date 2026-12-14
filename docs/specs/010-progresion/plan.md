@@ -1,8 +1,8 @@
 # Plan técnico: Progresión de carga
 
-**Spec:** `specs/010-progresion/spec.md` · **Estado:** Borrador (pasos 1 y 2 aprobados) · **Fecha:** 13-dic-2026
+**Spec:** `specs/010-progresion/spec.md` · **Estado:** Borrador (pasos 1 a 3 aprobados) · **Fecha:** 13-dic-2026
 
-Se escribe por pasos, cada uno aprobado por el dueño del producto antes del siguiente, como el plan de la 009. Contratos actualizados antes del código: con el paso 1, `training.md` (`ExerciseSession.plannedSets`, decisión 41) y `progression.md` (firma de `suggest` y casos de borde, §6.1 del contrato, decisión 7); con el paso 2, `progression.md` §4 (API, hooks y prellenado, decisión 8). Ver §3.
+Se escribe por pasos, cada uno aprobado por el dueño del producto antes del siguiente, como el plan de la 009. Contratos actualizados antes del código: con el paso 1, `training.md` (`ExerciseSession.plannedSets`, decisión 41) y `progression.md` (firma de `suggest` y casos de borde, §6.1 del contrato, decisión 7); con el paso 2, `progression.md` §4 (API, hooks y prellenado, decisión 8); con el paso 3, `progression.md` §3 (`headline` y `detail`), RN-PRG-17 y §4 (`SuggestionBanner`, decisión 9). Ver §3.
 
 ## 1. Resumen de la solución
 
@@ -27,7 +27,9 @@ Sin tablas, índices ni migración: la base sigue en la v3 (AC-20). Sin dependen
 
 **`progression` (paso 2).** §4 del contrato reescrita (§6.2 de este plan): `createProgression` sin `db` ni `bus` y con menos dependencias; la API de la 010 (`getSuggestion`, `getSuggestions`, `suggestionProvider`); hooks que reciben la API y no lanzan; la correspondencia con `PrefillSuggestion`. Lo que no entra en la 010 queda anotado con la spec que lo trae.
 
-Pasos siguientes: `SuggestionBanner` (paso 3) y "Hoy subes" (paso 4).
+**`progression` (paso 3).** `Suggestion` gana `headline` y `detail` (§3 del contrato y RN-PRG-17); `SuggestionBanner({ suggestion })` en §4. La spec §6.1 y §6.2 y `design-sesion-activa.md` §5 recogen la posición en cada modo y la falta de flecha.
+
+Paso siguiente: "Hoy subes" (paso 4).
 
 ## 4. Datos
 
@@ -116,9 +118,21 @@ Firmas en el contrato §4. Lo que decide este paso:
 - **`compose` sin ciclo** (spec 002 plan §6.2): `training` se crea con un `SuggestionProvider` que delega en `progression` si ya existe y devuelve `null` si no; `progression` se crea justo después con `training`, `plan` y `health`. El `nullSuggestions` actual desaparece.
 - **Quién pinta:** `SuggestionBanner` vive en `progression/ui` y recibe una `Suggestion`. La sesión (`app/pages`) lo pone con `useSuggestion` del ejercicio elegido del ítem; "Hoy subes" (`app/pages/today`) usa `useSuggestions` con el ejercicio principal de cada ítem (spec decisión 7).
 
-### 6.3 a 6.5
+### 6.3 `SuggestionBanner` (paso 3, aprobado 13-dic-2026)
 
-Pendientes: `SuggestionBanner` (paso 3); "Hoy subes" (paso 4); presupuesto del bundle.
+Fuente: el recuadro marcado "Fase 4" del tablero "Sesión activa A3" (`SesionA3.dc.html`), con los tokens del proyecto.
+
+- **Texto en dos partes desde el dominio:** `Suggestion.headline` (la acción) y `Suggestion.detail` (el motivo, o `null`), construidos por `domain/messages.ts` junto con `message` (RN-PRG-17). Cortar `message` por el primer punto sería frágil (un "62.5" ya tiene punto). `first_time` es la excepción: "Primera vez" y "Elige un peso que te deje 3-4 repeticiones en reserva."
+- **Componente:** `SuggestionBanner({ suggestion }: { suggestion: Suggestion })` en `progression/ui`, solo presentación. Un `div` con `data-kind={suggestion.kind}` y dos `<p>`: `headline` y, si hay, `detail`. Sin encabezado, sin región viva y sin controles (spec §6.1).
+- **Estilo** (CSS Module, tokens existentes): fondo `--surface-2`, radio 16 px, relleno 14 px, como el tablero. `headline` en Space Grotesk 700, 22 px, `--text`; `detail` en Inter 13 px, `--text-muted` (el tablero usa `#B7C4BC`, que no es un token; `--text-muted` sobre `--surface-2` da unos 6:1). `overflow-wrap: anywhere` para que un texto largo no desborde a 320 px.
+- **Tono** (spec §6.1): borde izquierdo de 3 px por `data-kind`: `--accent` en `increase` y `add_rep`; `--warn` en `decrease` y `blocked`; `--border` en `hold`, `first_time` y `deload`.
+- **Sin la flecha del tablero:** el tablero solo dibuja subidas, y la flecha no encaja en mantener, primera vez, descarga ni bloqueado. Un icono por tipo iría contra P-7. El texto siempre dice la acción, así que la flecha nunca sería la única señal. El dueño del producto lo revisará al terminar la spec; si decide añadirla, es un cambio solo de `progression/ui`.
+- **Posición** (la pone la sesión, en `app/pages`): en la tarjeta completa, entre el `h1` y los chips, como en el tablero; en la compacta, debajo de la línea "3 × 6-10 · RIR 3-4". Mientras `useSuggestion` carga (`undefined`) o sin sugerencia (`null`), no se pinta nada y no se reserva espacio: el peso prellenado ya está en la tabla.
+- **Qwen** (ADR-0014): es una hoja de UI que puede ser tarea `Q`; se decide en `tasks.md`.
+
+### 6.4 y 6.5
+
+Pendientes: "Hoy subes" (paso 4); presupuesto del bundle.
 
 ## 7. Casos de borde por regla
 

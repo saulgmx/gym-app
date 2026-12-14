@@ -110,8 +110,8 @@ Las precisiones nuevas de esta spec (decisiones 1, 2, 8, 10 y 11 y los textos de
 
 ### 6.1 Banner de sugerencia (sesión activa)
 
-- **Dónde:** en la tarjeta del ejercicio, debajo de la línea "N × min-max · RIR a-b", **en los dos modos**: compacta y completa (decisión 5). Es la pieza que responde "qué cargar hoy" y tiene que verse sin tocar "Ver detalles".
-- **Contenido:** el `message` de la sugerencia, en dos partes: la primera frase (la acción, "Sube a 62.5 kg.") en `--text` con peso 600, y el resto (el motivo) en `--text-muted`. Sin iconos ni flechas.
+- **Dónde:** en la tarjeta del ejercicio, **en los dos modos** (decisión 5): en la compacta, debajo de la línea "N × min-max · RIR a-b"; en la completa, donde lo pone el tablero, entre el nombre y los chips (plan §6.3). Es la pieza que responde "qué cargar hoy" y tiene que verse sin tocar "Ver detalles".
+- **Contenido:** la sugerencia en dos partes, `headline` (la acción, "Sube a 62.5 kg.") y `detail` (el motivo, en `--text-muted`), que construye el dominio (§6.2). Estilo en el plan §6.3. Sin iconos ni flechas: el tablero dibuja una flecha hacia arriba, que solo encaja en las subidas (plan §6.3).
 - **Tono** por tipo, sin colores nuevos: subir (`increase`, `add_rep`) con borde izquierdo de 3 px en `--accent`; bajar y bloqueado (`decrease`, `blocked`) en `--warn`; mantener, primera vez y deload en `--border`. El texto dice siempre la acción, así que el tono no es la única señal (WCAG 1.4.1).
 - **Sin sugerencia** (fallo del proveedor, AC-15): no hay banner y la tarjeta queda como hoy.
 - **Ejercicio elegido:** el banner es del `exerciseId` del ítem, el elegido si se cambió a la alternativa (RN-TRN-13).
@@ -119,7 +119,7 @@ Las precisiones nuevas de esta spec (decisiones 1, 2, 8, 10 y 11 y los textos de
 
 ### 6.2 Mensajes
 
-Aprobados con la spec (decisión 9); están en el contrato como RN-PRG-17. `X`, `Y`: pesos con el formato de la app (`62.5 kg`); `N`: series planificadas; `M`: reps (o segundos con " s"); `L`: nivel de dolor.
+Aprobados con la spec (decisión 9); están en el contrato como RN-PRG-17. El banner los muestra en dos partes (plan §6.3): `headline` es la primera frase y `detail` el resto (`null` si no hay más). La excepción es `first_time`: `headline` "Primera vez" y `detail` "Elige un peso que te deje 3-4 repeticiones en reserva."; su `message` sigue siendo el de la tabla. `X`, `Y`: pesos con el formato de la app (`62.5 kg`); `N`: series planificadas; `M`: reps (o segundos con " s"); `L`: nivel de dolor.
 
 | Tipo | Regla | Mensaje |
 |---|---|---|

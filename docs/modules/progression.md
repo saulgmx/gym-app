@@ -41,7 +41,9 @@ interface Suggestion {
   targetWeightKg: number | null;
   targetReps: [number, number] | null;
   targetRir: [number, number] | null;
-  message: string;                  // en español, listo para mostrar
+  message: string;                  // en español, listo para mostrar: el texto completo de RN-PRG-17
+  headline: string;                 // la acción, para el banner: "Sube a 62.5 kg." ("Primera vez" en first_time)
+  detail: string | null;            // el motivo: el resto de message; null si no hay
   reason: { basedOnWorkoutId: ID | null; ruleId: string };   // p. ej. 'RN-PRG-01'
   computedAt: Instant;
 }
@@ -106,7 +108,7 @@ interface ProgressionApi {
 // No lanzan: un error se registra con console.error y da null o un Map vacío (spec 010 §6.4).
 export function useSuggestion(progression: ProgressionApi, exerciseId: ID): Suggestion | null | undefined;
 export function useSuggestions(progression: ProgressionApi, exerciseIds: ID[]): Map<ID, Suggestion> | undefined;
-export { SuggestionBanner } from './ui';                              // props en el paso 3 del plan de la 010
+export { SuggestionBanner } from './ui';                              // ({ suggestion }: { suggestion: Suggestion }); plan de la 010 §6.3
 
 // Después: getDeloadStatus, setManualDeload, useDeloadStatus (011); getSettings, updateSettings,
 // dataPort (014); getWeeklyVolume (v1.1); NextSessionList.
@@ -141,7 +143,7 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | RN-PRG-13 | El mensaje usa el formato de la spec: "Sube a X kg. La última vez hiciste N × M con Y kg, el tope del rango." | spec §6.1.1 |
 | RN-PRG-15 | RN-PRG-05, 06, 07 y 12 se evalúan con el rango de la sesión anterior (`ExerciseSession.repRange`), contra el que se midió el rendimiento, no con el de la plantilla de hoy; los mensajes citan ese rango. | spec 010 decisión 8 |
 | RN-PRG-16 | Prellenado (`suggestionProvider.getPrefill`): el peso es `targetWeightKg`; en `blocked` y `first_time` es `null`, para no proponer carga cuando no se debe (P-1). Sin sugerencia (el cálculo falla) → `null` y `training` empieza sin peso (RN-TRN-16). | spec 010 decisión 11 |
-| RN-PRG-17 | Textos de `message` por tipo y regla, y los de asistencia y lastre por zona (RN-PRG-14): tablas de la [spec 010 §6.2](../specs/010-progresion/spec.md). Viven en `domain/messages.ts`. | spec 010 decisión 9 |
+| RN-PRG-17 | Textos de `message` por tipo y regla, y los de asistencia y lastre por zona (RN-PRG-14): tablas de la [spec 010 §6.2](../specs/010-progresion/spec.md). Viven en `domain/messages.ts`, que da también `headline` (la primera frase) y `detail` (el resto, o `null`); en `first_time`, `headline` = "Primera vez" y `detail` = "Elige un peso que te deje 3-4 repeticiones en reserva.". `message` = `headline` + `detail` salvo en `first_time`, que conserva el texto del contrato (RN-PRG-03). | spec 010 decisión 9, plan §6.3 |
 | RN-PRG-20 | Deload recomendado si: semana de deload del plan, **o** 3 semanas seguidas sin progreso en ningún ejercicio `isPrimary`, **o** dolor > umbral en 2 sesiones seguidas, **o** deload manual. | spec §6.3 |
 | RN-PRG-21 | "Progreso" en una semana = la mejor serie de un ejercicio `isPrimary` supera a la de la semana anterior en peso, o en reps con el mismo peso. Un ejercicio que no se hizo en alguna de las dos semanas no cuenta ni como progreso ni como estancamiento (alternar dominadas y jalón no dispara el deload). | spec §6.3, pregunta 2 |
 | RN-PRG-30 | Serie efectiva para volumen: serie `done` con `RIR ≤ 4`; cuenta 1 para el músculo principal y 0.5 para cada secundario. [PROPUESTO] | RF-35 (v1.1) |
@@ -194,5 +196,6 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 7. **Plan de la spec 010, paso 1 (13-dic-2026):** firma de `suggest` con tipos de entrada propios del dominio, `repRange` por sesión (RN-PRG-15), la última entrada de dolor en vez de booleanos (RN-PRG-01 se decide en el dominio) y los dos pasos de la escalera en `steps`. Casos de borde en §6.1. El incremento de polea (2.5) deja de ser propuesta. `training` añade `ExerciseSession.plannedSets` (su decisión 41).
 
 8. **Plan de la spec 010, paso 2 (13-dic-2026):** `createProgression` recibe solo lo que usa (`clock` y una API de lectura de `training`, `plan` y `health`), sin `db` ni `bus`. La API de la 010 es `getSuggestion`, `getSuggestions` y `suggestionProvider`; las lecturas van en lote. Los hooks reciben la API, como los de `health`, y **no lanzan**: registran el error y dan `null` o un `Map` vacío, porque un fallo de la sugerencia nunca bloquea "Hoy" ni la sesión (spec §6.4), a diferencia de RN-TRN-19. Correspondencia con `PrefillSuggestion` en §4.
+9. **Plan de la spec 010, paso 3 (13-dic-2026):** `Suggestion` gana `headline` y `detail`, que el dominio construye junto con `message` (RN-PRG-17), para que el banner no corte el texto por el punto. `SuggestionBanner` recibe la `Suggestion` y es solo presentación.
 
 Preguntas abiertas: ninguna.
