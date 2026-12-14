@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RedFlag } from '@/modules/health';
-import type { SetLog, Workout } from '@/modules/training';
-import type { ID, LocalDate } from '@/shared/kernel';
-import type { AppServices } from '../context';
-import { closeTestDatabases, lastTestDatabase } from './test-app';
+import type { Workout } from '@/modules/training';
+import type { ID } from '@/shared/kernel';
+import { closeTestDatabases, lastTestDatabase, renderRoute } from './test-app';
 import { exportText } from './test-backup';
-import { setup } from './test-sessions';
+import { closeDay, setsOf, setup, start, type Env, type Logged } from './test-sessions';
 
 // Spec 010 (RF-12): the weight starts prefilled with the suggestion when a session starts, with
 // the real modules wired by compose, the seed and IndexedDB in memory (plan §8). Full body A falls
@@ -27,55 +27,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await closeTestDatabases();
 });
-
-type Env = Awaited<ReturnType<typeof setup>>;
-/** `[weightKg, reps, rir]` of one planned set, in setNumber order. */
-type Logged = [number | null, number, number | null];
-
-async function start(env: Env, on: string): Promise<Workout> {
-  env.time.set(`${on}T18:00:00-06:00`);
-  const started = await env.services.training.startWorkout(on as LocalDate);
-  if (!started.ok) throw new Error(started.error.code);
-  return started.value;
-}
-
-async function setsOf(services: AppServices, workoutId: ID, exerciseId: ID): Promise<SetLog[]> {
-  const view = await services.training.getWorkoutView(workoutId);
-  return (view?.sets ?? []).filter((s) => s.exerciseId === exerciseId);
-}
-
-/** Starts Full body A on `on`, logs and marks the given sets, records pain and closes it. */
-async function closeDay(
-  env: Env,
-  on: string,
-  logs: Partial<Record<ID, Logged[]>>,
-  { level = 0, redFlags = [] as RedFlag[] } = {},
-) {
-  const workout = await start(env, on);
-  for (const [exerciseId, values] of Object.entries(logs) as [ID, Logged[]][]) {
-    const sets = await setsOf(env.services, workout.id, exerciseId);
-    for (const [i, [weightKg, reps, rir]] of values.entries()) {
-      const set = sets[i];
-      if (!set) throw new Error(`no set ${String(i + 1)} of ${exerciseId}`);
-      const logged = await env.services.training.logSet(
-        set.id,
-        weightKg === null ? { reps, rir } : { weightKg, reps, rir },
-      );
-      if (!logged.ok) throw new Error(logged.error.code);
-      const marked = await env.services.training.toggleSetDone(set.id);
-      if (!marked.ok) throw new Error(marked.error.code);
-    }
-  }
-  env.time.set(`${on}T18:50:00-06:00`);
-  const pain = await env.services.health.recordPain(workout.id, {
-    level,
-    redFlags,
-    date: on as LocalDate,
-  });
-  if (!pain.ok) throw new Error(pain.error.code);
-  const finished = await env.services.training.finishWorkout(workout.id, {});
-  if (!finished.ok) throw new Error(finished.error.code);
-}
 
 /** The weights the sets of `exerciseId` start with in today's Full body A. */
 async function prefilled(env: Env, exerciseId: ID, workout?: Workout) {
@@ -303,5 +254,295 @@ describe('siempre al día (spec 010 §4.2)', () => {
     if (!committed.ok) throw new Error(committed.error.code);
 
     expect(await prefilled(env, BENCH)).toEqual([62.5, 62.5, 62.5]);
+  });
+});
+
+// T16: the banner on the session page (spec 010 §6.1; plan §6.3), in both modes of the card. The
+// texts are spec 010 §6.2. Full body A positions: Prensa 1, Press de banca 2, Dominadas 3, Dead
+// bug 7.
+
+const ITEM = { [PRESS]: 1, [BENCH]: 2, [PULL_UP]: 3, [DEAD_BUG]: 7 } as Record<ID, number>;
+
+/** Starts today's Full body A and opens the session on `exerciseId`. */
+async function openSession(env: Env, exerciseId: ID) {
+  const today = await start(env, TODAY);
+  await renderRoute(`/sesion/${today.id}/${String(ITEM[exerciseId])}`, env.services);
+  await screen.findByRole('heading', { level: 1 });
+  return { today, user: userEvent.setup() };
+}
+
+const banner = () => document.querySelector<HTMLElement>('[data-kind]');
+
+/** The banner's paragraphs, once it shows. */
+async function bannerTexts() {
+  await screen.findByText((_, el) => el?.hasAttribute('data-kind') ?? false);
+  const box = banner();
+  if (!box) throw new Error('no banner');
+  return [...box.querySelectorAll('p')].map((p) => p.textContent);
+}
+
+/** Lets useSuggestion answer before asserting there is no banner. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+const follows = (a: Node, b: Node) =>
+  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+const low: Logged[] = [
+  [60, 5, 2],
+  [60, 5, 2],
+  [60, 5, 2],
+];
+
+type Case = [
+  ac: string,
+  exerciseId: ID,
+  history: (env: Env) => Promise<void>,
+  texts: string[],
+  kind: string,
+];
+
+const CASES: Case[] = [
+  [
+    'AC-1',
+    BENCH,
+    () => Promise.resolve(),
+    ['Primera vez', 'Elige un peso que te deje 3-4 repeticiones en reserva.'],
+    'first_time',
+  ],
+  [
+    'AC-2',
+    BENCH,
+    (env) => closeDay(env, LAST, { [BENCH]: top }),
+    ['Sube a 62.5 kg.', 'La última vez hiciste 3 × 10 con 60 kg, el tope del rango.'],
+    'increase',
+  ],
+  [
+    'AC-3',
+    BENCH,
+    (env) =>
+      closeDay(env, LAST, {
+        [BENCH]: [
+          [60, 10, 1],
+          [60, 10, 1],
+          [60, 8, 1],
+        ],
+      }),
+    ['Mantén 60 kg hasta llegar a 3 × 10.'],
+    'hold',
+  ],
+  [
+    'AC-4',
+    BENCH,
+    (env) =>
+      closeDay(env, LAST, {
+        [BENCH]: [
+          [60, 10, 1],
+          [60, 10, 0],
+          [60, 10, 1],
+        ],
+      }),
+    ['Mantén 60 kg hasta llegar a 3 × 10.'],
+    'hold',
+  ],
+  [
+    'AC-5',
+    BENCH,
+    async (env) => {
+      await closeDay(env, EARLIER, { [BENCH]: low });
+      await closeDay(env, LAST, { [BENCH]: low });
+    },
+    ['Baja a 57.5 kg.', 'Las 2 últimas veces no llegaste a 6 reps con 60 kg.'],
+    'decrease',
+  ],
+  [
+    'AC-6',
+    BENCH,
+    (env) => closeDay(env, LAST, { [BENCH]: top }, { level: 5 }),
+    ['Baja a 52.5 kg.', 'La última vez que hiciste este ejercicio la molestia lumbar fue de 5/10.'],
+    'decrease',
+  ],
+  [
+    'AC-7',
+    PRESS,
+    (env) =>
+      closeDay(env, LAST, {
+        [PRESS]: [
+          [100, 12, 2],
+          [100, 12, 2],
+          [100, 12, 2],
+        ],
+      }),
+    ['Sube a 105 kg.', 'La última vez hiciste 3 × 12 con 100 kg, el tope del rango.'],
+    'increase',
+  ],
+  [
+    'AC-8',
+    BENCH,
+    (env) => closeDay(env, LAST, { [BENCH]: top }, { redFlags: ['numbness'] }),
+    [
+      'No subas carga.',
+      'Consulta a tu traumatólogo o fisioterapeuta antes de seguir con este ejercicio.',
+    ],
+    'blocked',
+  ],
+  [
+    'AC-9',
+    BENCH,
+    (env) => closeDay(env, LAST, { [BENCH]: top }, { level: 7 }),
+    [
+      'No subas carga.',
+      'Consulta a tu traumatólogo o fisioterapeuta antes de seguir con este ejercicio.',
+    ],
+    'blocked',
+  ],
+  [
+    'AC-10',
+    PULL_UP,
+    (env) =>
+      closeDay(env, LAST, {
+        [PULL_UP]: [
+          [-10, 10, 2],
+          [-10, 10, 2],
+          [-10, 10, 2],
+        ],
+      }),
+    [
+      'Baja la asistencia a 5 kg.',
+      'La última vez hiciste 3 × 10 con 10 kg de asistencia, el tope del rango.',
+    ],
+    'increase',
+  ],
+  [
+    'AC-11',
+    PULL_UP,
+    (env) =>
+      closeDay(env, LAST, {
+        [PULL_UP]: [
+          [0, 10, 2],
+          [0, 10, 2],
+          [0, 10, 2],
+        ],
+      }),
+    ['Añade 2.5 kg de lastre.', 'La última vez hiciste 3 × 10 sin asistencia, el tope del rango.'],
+    'increase',
+  ],
+  [
+    'AC-12',
+    DEAD_BUG,
+    (env) =>
+      closeDay(env, LAST, {
+        [DEAD_BUG]: [
+          [null, 8, 2],
+          [null, 8, 2],
+        ],
+      }),
+    ['Haz 9 reps por serie.', 'La última vez hiciste 2 × 8.'],
+    'add_rep',
+  ],
+  [
+    'AC-13',
+    DEAD_BUG,
+    (env) =>
+      closeDay(env, LAST, {
+        [DEAD_BUG]: [
+          [null, 10, 2],
+          [null, 10, 2],
+        ],
+      }),
+    ['Mantén 10 reps por serie: ya estás en el tope del rango.'],
+    'hold',
+  ],
+  [
+    'AC-28',
+    BENCH,
+    (env) =>
+      closeDay(env, LAST, {
+        [BENCH]: [
+          [60, 10, 1],
+          [60, 10, null],
+          [60, 10, 1],
+        ],
+      }),
+    ['Mantén 60 kg.', 'Anota el RIR para saber si puedes subir.'],
+    'hold',
+  ],
+];
+
+describe('banner de sugerencia en la sesión (spec 010 §6.1, T16)', () => {
+  it.each(CASES)(
+    '%s: el banner dice la sugerencia, en la tarjeta compacta y en la completa',
+    async (_ac, exerciseId, history, texts, kind) => {
+      const env = await setup();
+      await history(env);
+      const { user } = await openSession(env, exerciseId);
+
+      expect(await bannerTexts()).toEqual(texts);
+      expect(banner()).toHaveAttribute('data-kind', kind);
+
+      await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
+
+      expect(await bannerTexts()).toEqual(texts);
+    },
+  );
+
+  it('compacta: debajo de la línea "N × min-max · RIR a-b"; completa: entre el nombre y los chips', async () => {
+    const env = await setup();
+    await closeDay(env, LAST, { [BENCH]: top });
+    const { user } = await openSession(env, BENCH);
+    await bannerTexts();
+
+    const name = screen.getByRole('heading', { level: 1 });
+    const line = screen.getByText(/^3 × 6-10 · RIR \d/);
+    const box = banner();
+    if (!box) throw new Error('no banner');
+    expect(follows(line, box)).toBe(true);
+    // Before the table of sets and the toggle.
+    expect(follows(box, screen.getByRole('button', { name: 'Ver detalles' }))).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
+
+    const expanded = banner();
+    if (!expanded) throw new Error('no banner');
+    const chips = within(screen.getByRole('list', { hidden: false })).getAllByRole('listitem');
+    const firstChip = chips[0];
+    if (!firstChip) throw new Error('no chips');
+    expect(follows(name, expanded)).toBe(true);
+    expect(follows(expanded, firstChip)).toBe(true);
+  });
+
+  it('AC-14: al cambiar a Press de banca con mancuernas, el banner es el del ejercicio elegido', async () => {
+    const env = await setup();
+    await closeDay(env, LAST, { [BENCH]: top });
+    const { user } = await openSession(env, BENCH);
+    expect(await bannerTexts()).toEqual([
+      'Sube a 62.5 kg.',
+      'La última vez hiciste 3 × 10 con 60 kg, el tope del rango.',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Cambiar a Press de banca con mancuernas' }),
+    );
+
+    await screen.findByText('Primera vez');
+    expect(await bannerTexts()).toEqual([
+      'Primera vez',
+      'Elige un peso que te deje 3-4 repeticiones en reserva.',
+    ]);
+    expect(screen.queryByText('Sube a 62.5 kg.')).not.toBeInTheDocument();
+  });
+
+  it('AC-15: si progression falla, no hay banner y la tarjeta queda como siempre', async () => {
+    const env = await setup();
+    await closeDay(env, LAST, { [BENCH]: top });
+    vi.spyOn(env.services.progression, 'getSuggestion').mockRejectedValue(new Error('storage'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await openSession(env, BENCH);
+    await settle();
+
+    expect(banner()).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Press de banca con barra');
+    expect(error).toHaveBeenCalled();
   });
 });

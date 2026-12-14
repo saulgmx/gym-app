@@ -6,6 +6,7 @@ import {
   type WorkoutItem,
   type WorkoutView,
 } from '@/modules/training';
+import { SuggestionBanner, type Suggestion } from '@/modules/progression';
 import type { ID } from '@/shared/kernel';
 import styles from './ExerciseCard.module.css';
 
@@ -19,11 +20,15 @@ interface ExerciseCardProps {
   /** The last error of the page (a change or a discard), visible in both modes. */
   message: string;
   titleRef: RefObject<HTMLHeadingElement | null>;
+  /** The suggestion of the chosen exercise; nothing while it loads or without one (spec 010 §6.1). */
+  suggestion: Suggestion | null | undefined;
 }
 
 // The exercise card (spec 004 §6.4, AC-20 to AC-25): the name as the page's h1, then either the
 // compact line or the details (chips, tip and note, "Cambiar a …"). The details stay in the DOM
-// with `hidden`, so the toggle's aria-controls always points to something.
+// with `hidden`, so the toggle's aria-controls always points to something. The suggestion banner
+// (spec 010 §6.1, plan §6.3) goes after the compact line, which puts it under that line in the
+// compact card and between the name and the chips in the full one.
 export function ExerciseCard({
   view,
   item,
@@ -32,6 +37,7 @@ export function ExerciseCard({
   onChange,
   message,
   titleRef,
+  suggestion,
 }: ExerciseCardProps) {
   const detailsId = useId();
   const hintId = useId();
@@ -51,6 +57,7 @@ export function ExerciseCard({
       {!expanded && (
         <p className={styles.line}>{`${formatTarget(item, exercise.metric)} · ${rir}`}</p>
       )}
+      {suggestion && <SuggestionBanner suggestion={suggestion} />}
       <div id={detailsId} className={styles.details} hidden={!expanded}>
         <ul className={styles.chips}>
           <li>{formatSetCount(item.plannedSets)}</li>

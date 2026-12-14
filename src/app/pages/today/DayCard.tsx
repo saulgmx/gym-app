@@ -7,6 +7,7 @@ import { formatLongDate } from '../../format-date';
 import { formatBackChip } from '../../format-pain';
 import { StartWorkoutButton } from '../StartWorkoutButton';
 import { formatDoneSummary, formatSessionSummary, formatTrainedToday } from './format';
+import { TodayRises, type Rise } from './TodayRises';
 import styles from './DayCard.module.css';
 
 // "Tu sesión de hoy" (spec 003 §6.2, AC-1, AC-5, AC-7 to AC-9; spec 005 AC-34, §6.3). One eyebrow
@@ -78,12 +79,14 @@ function Body({
   back,
   done,
   trained,
+  rises,
 }: {
   today: TodayPlan;
   date: LocalDate;
   back: number | null;
   done: DoneDay | null;
   trained: TrainedToday | null;
+  rises: Rise[];
 }) {
   const block = today.position.block?.name;
   switch (today.kind) {
@@ -130,7 +133,11 @@ function Body({
             // One closed session per day (RN-TRN-27): the text takes the place of the button.
             <p className={styles.trained}>{formatTrainedToday(trained.name, trained.plannedFor)}</p>
           ) : (
-            <StartWorkoutButton date={date} plannedFor={date} />
+            <>
+              {/* Spec 010 §6.3: only next to "Empezar sesión", between the chips and the button. */}
+              <TodayRises rises={rises} />
+              <StartWorkoutButton date={date} plannedFor={date} />
+            </>
           )}
         </>
       );
@@ -163,12 +170,14 @@ export function DayCard({
   back = null,
   done = null,
   trained = null,
+  rises = [],
 }: {
   today: TodayPlan;
   date: LocalDate;
   back?: number | null; // level of the latest pain entry, for the "Espalda N/10" chip
   done?: DoneDay | null; // today's workout day is already done
   trained?: TrainedToday | null; // another session was closed today; only a pending workout day uses it
+  rises?: Rise[]; // "Hoy subes" (spec 010 §6.3), already filtered and formatted
 }) {
   const eyebrowId = useId();
   return (
@@ -176,7 +185,7 @@ export function DayCard({
       <p id={eyebrowId} className={styles.eyebrow}>
         Tu sesión de hoy
       </p>
-      <Body today={today} date={date} back={back} done={done} trained={trained} />
+      <Body today={today} date={date} back={back} done={done} trained={trained} rises={rises} />
     </section>
   );
 }

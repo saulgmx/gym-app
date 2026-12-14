@@ -1,4 +1,5 @@
-import { displayMinutes } from '@/modules/plan';
+import { displayMinutes, type Exercise } from '@/modules/plan';
+import type { Suggestion } from '@/modules/progression';
 import type { LocalDate } from '@/shared/kernel';
 import { formatWeekday } from '../../format-date';
 
@@ -44,4 +45,24 @@ export function formatDoneSummary(minutes: number, sets: number): string {
  *  (RN-TRN-14), so the weekday alone is enough. */
 export function formatTrainedToday(name: string, plannedFor: LocalDate): string {
   return `Ya entrenaste hoy (${name} del ${formatWeekday(plannedFor)}).`;
+}
+
+/** The value of a "Hoy subes" row (spec 010 §6.3, plan §6.4): the target weight ("62.5 kg"; on a
+ *  bodyweight lift "Asist. 5 kg", "Sin asistencia" or "Lastre 2.5 kg") or the target reps or
+ *  seconds of an add_rep ("9 reps", "45 s"). Null when the suggestion lacks the target its metric
+ *  needs, which the domain never produces: the row is then left out. */
+export function formatRiseValue(
+  suggestion: Suggestion,
+  exercise: Pick<Exercise, 'equipment' | 'metric'>,
+): string | null {
+  if (exercise.metric !== 'weight') {
+    const target = suggestion.targetReps?.[0];
+    if (target === undefined) return null;
+    return exercise.metric === 'time' ? `${String(target)} s` : `${String(target)} reps`;
+  }
+  const kg = suggestion.targetWeightKg;
+  if (kg === null) return null;
+  if (exercise.equipment !== 'bodyweight') return `${String(kg)} kg`;
+  if (kg < 0) return `Asist. ${String(-kg)} kg`;
+  return kg === 0 ? 'Sin asistencia' : `Lastre ${String(kg)} kg`;
 }
