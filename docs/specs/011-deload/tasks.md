@@ -60,7 +60,7 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 |---|---|---|---|---|---|---|
 | T22 | E2E: `tests/e2e/deload.spec.ts` (activar desde el botón del final, ver la tarjeta a la mitad con "Descarga" y "RIR 4", empezar la sesión a la mitad, terminar; lo mismo sin conexión) y en `a11y.spec.ts` "Hoy" con el aviso en sus estados y los diálogos (axe, 320 px) | `tests/e2e` | Chromium y WebKit en verde; mutantes E2E detectados tras reconstruir (sin decorar `getTodayPlan`, botón sin contraste) | AC-16, 17, 20, 30, 31 | C | ☑ |
 | T23 | Verificación en el iPhone, en desarrollo después de fusionar C: activar, sesión a la mitad, terminar, modo avión, tiempo de carga de "Hoy" con tus datos (plan §9). Revisar los textos del aviso con el uso real | — | Lista de la spec revisada; tiempo de carga anotado aquí | AC-1 a 31 (manual) | U | ☑ |
-| T24 | Cierre: `CHANGELOG.md` `[Sin publicar]`; fila de la 011 en `specs/README.md` como "Hecha" con sus PR; `handoff.md`; release `v0.4.0` (`release.md`) | docs | Revisión | — | C | ☐ |
+| T24 | Cierre: `CHANGELOG.md` `[Sin publicar]`; fila de la 011 en `specs/README.md` como "Hecha" con sus PR; `handoff.md`; release `v0.4.0` (`release.md`) | docs | Revisión | — | C | ☑ |
 
 **Punto de control D:** PR "deload: e2e and close".
 

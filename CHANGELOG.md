@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+### Añadido
+
+- **Semana de descarga** (spec 011): "Hoy" recomienda una semana de descarga cuando los ejercicios principales llevan 3 semanas sin progresar o cuando el dolor lumbar pasó el umbral en las 2 últimas sesiones. También se puede empezar una cuando quieras desde el botón "Hacer una semana de descarga", y terminarla antes. Durante los 7 días, la tarjeta de "Hoy" y la sesión llevan la mitad de las series, el mismo peso y RIR 4, y las sugerencias de carga son de descarga, también en la semana 15 del plan. Funciona sin conexión. La base pasa a la versión 4 sin perder datos, y el respaldo incluye la descarga; los respaldos anteriores se siguen restaurando.
+
 ## [0.3.1] - 2026-12-14
 
 Corrección sin funciones nuevas.
