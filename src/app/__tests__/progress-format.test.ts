@@ -99,7 +99,7 @@ describe('formatDelta: "Desde sem. N" (spec §6.2)', () => {
   });
 
   it('sin errores de coma flotante', () => {
-    expect(formatDelta(set(22.7, 8), set(25.2, 8), BARBELL)).toBe('+2.5 kg');
+    expect(formatDelta(set(11.2, 8), set(13.4, 8), BARBELL)).toBe('+2.2 kg');
   });
 });
 
