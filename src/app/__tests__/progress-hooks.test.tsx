@@ -50,11 +50,28 @@ describe('usePainSessions', () => {
     });
   });
 
+  it('spec §6.1: mientras carga da undefined, nunca una lista vacía', async () => {
+    const env = await setup();
+    await closeSession(env, { on: '2026-11-16', level: 2 });
+    const seen: (number | undefined)[] = [];
+
+    const { result } = renderHook(() => {
+      const sessions = usePainSessions(env.services.health, env.services.training);
+      seen.push(sessions?.length);
+      return sessions;
+    });
+
+    await waitFor(() => {
+      expect(result.current).toHaveLength(1);
+    });
+    expect(seen).not.toContain(0);
+  });
+
   it('AC-25: como mucho 12', async () => {
     const env = await setup();
     const days = ['2026-11-16', '2026-11-18', '2026-11-20', '2026-11-23', '2026-11-25'];
     const weeks = ['2026-11-30', '2026-12-02', '2026-12-04', '2026-12-07', '2026-12-09'];
-    const more = ['2026-12-11', '2026-12-14', '2026-12-16'];
+    const more = ['2026-12-11', '2026-12-14', '2026-12-15']; // block 2: Mon, Tue
     for (const on of [...days, ...weeks, ...more]) await closeSession(env, { on });
 
     const { result } = renderHook(() =>
@@ -64,7 +81,7 @@ describe('usePainSessions', () => {
     await waitFor(() => {
       expect(result.current).toHaveLength(12);
     });
-    expect(result.current?.[0]?.entry.date).toBe('2026-12-16');
+    expect(result.current?.[0]?.entry.date).toBe('2026-12-15');
   });
 
   it('spec §7: un workout que ya no existe da la fila con "Sesión"', async () => {
