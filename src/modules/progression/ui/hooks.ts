@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ID, LocalDate } from '@/shared/kernel';
-import type { ProgressionApi } from '../application/service';
+import type { Progress, ProgressionApi } from '../application/service';
 import type { DeloadStatus, Suggestion } from '../domain/types';
 
 // Reactive suggestion queries (docs/modules/progression.md §4, plan of spec 010 §6.2). They live in
@@ -64,3 +64,11 @@ export function useDeloadStatus(
   }, [progression, today]);
   return keyed?.key === today ? keyed.value : undefined;
 }
+
+// Spec 012 T11 skeleton; T12 implements it.
+export const useProgress: (
+  progression: ProgressionApi,
+  today: LocalDate,
+) => Progress | undefined = () => {
+  throw new Error('not implemented: useProgress (spec 012 T12)');
+};
