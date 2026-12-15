@@ -1,4 +1,5 @@
 import { addDays, startOfIsoWeek, type LocalDate } from '@/shared/kernel';
+import { beats, bestOf, type BestSet } from './best-set';
 import type {
   DeloadActiveReason,
   DeloadRecommendedReason,
@@ -26,31 +27,13 @@ export interface StalledInput {
   manualDeloadFrom: LocalDate | null;
 }
 
-/** Best set of a week, compared as (weight, reps); reps only in the reps and time metrics (b). */
-type Best = readonly [weight: number, reps: number];
-
-function bestOf(session: PrimarySession): Best | null {
-  let best: Best | null = null;
-  for (const set of session.sets) {
-    const candidate: Best = [session.metric === 'weight' ? (set.weightKg ?? 0) : 0, set.reps ?? 0];
-    if (best === null || beats(candidate, best)) best = candidate;
-  }
-  return best;
-}
-
-/** (e) Strictly greater. */
-function beats(a: Best, b: Best): boolean {
-  // a − b is 0 only when a === b, so reps only decide with the same weight.
-  return (a[0] - b[0] || a[1] - b[1]) > 0;
-}
-
 /** RN-PRG-21: the 3 last complete ISO weeks before today's are "without progress". */
 export function isStalled(input: StalledInput): boolean {
   // (a) S1 to S4: the 4 complete ISO weeks before today's, oldest first.
   const current = startOfIsoWeek(input.today);
   const week = (daysBefore: number) => ({
     monday: addDays(current, -daysBefore),
-    best: new Map<string, Best>(),
+    best: new Map<string, BestSet>(),
   });
   const [s1, s2, s3, s4] = [week(28), week(21), week(14), week(7)] as const;
   const weeks = [s1, s2, s3, s4];
@@ -58,7 +41,7 @@ export function isStalled(input: StalledInput): boolean {
   // (c), (d) Best set per week and exercise; sessions without sets are ignored.
   for (const session of input.sessions) {
     const target = weeks.find((w) => w.monday === startOfIsoWeek(session.date));
-    const candidate = bestOf(session);
+    const candidate = bestOf(session.metric, session.sets);
     if (target === undefined || candidate === null) continue;
     const previous = target.best.get(session.exerciseId);
     if (previous === undefined || beats(candidate, previous)) {
