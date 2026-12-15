@@ -29,8 +29,8 @@ export interface ExerciseAxis {
 
 /** The minus sign of the spec ("−2.5 kg"), not a hyphen. */
 const MINUS = '−';
-/** RN-HLT-02: the "molestia alta" band starts at 4. */
-const PAIN_BAND = 4;
+/** RN-HLT-02: the "molestia alta" band starts at 4; the amber points, chips and band. */
+export const PAIN_BAND = 4;
 
 /** Two decimals at most, so 25.2 − 22.7 is 2.5 and not 2.4999999999999982. */
 const round = (n: number) => Math.round(n * 100) / 100;

@@ -6,7 +6,6 @@ import type { HealthApi } from '@/modules/health';
 import type { ProgressionApi } from '@/modules/progression';
 import type { Workout } from '@/modules/training';
 import { fixedClock, type ID, type Instant, type LocalDate } from '@/shared/kernel';
-import type { ChartProps } from '@/shared/ui/Chart';
 import type { AppServices } from '../context';
 import { GENERIC_ERROR_MESSAGE } from '../errors/messages';
 import {
@@ -26,7 +25,7 @@ import { closeSession, movableClock, setsOf, start, type Env, type Logged } from
 // keeps its props, and the drawing is seen in the E2E (plan §6.3).
 
 vi.mock('@/shared/ui/Chart', () => ({
-  Chart: (props: ChartProps) => (
+  Chart: (props: object) => (
     <div data-testid="chart" aria-hidden="true" data-props={JSON.stringify(props)} />
   ),
 }));
@@ -114,8 +113,13 @@ const picker = () => screen.getByRole('dialog', { name: 'Elige un ejercicio' });
 /** The value of a figure ("Última semana", "Mejor marca", "Desde sem. N"). */
 const figure = (label: string) =>
   screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
-const chartProps = () =>
-  JSON.parse(screen.getByTestId('chart').dataset.props ?? '{}') as ChartProps;
+/** The props the stub got. Typed here: only src/app/pages/progress may import Chart, also for
+ *  types (dependency-cruiser `chart-only-in-lazy-pages`). */
+interface StubProps {
+  points: unknown[];
+  yRange: unknown;
+}
+const chartProps = () => JSON.parse(screen.getByTestId('chart').dataset.props ?? '{}') as StubProps;
 const listRows = (name: 'Por semana' | 'Por sesión') => {
   const heading = screen.getByRole('heading', { level: 2, name });
   const section = heading.closest('section');
@@ -148,6 +152,21 @@ describe('Progreso: entrada y vacíos (spec §4.1, §6.4)', () => {
     });
   });
 
+  it('spec §6.1: con la base lista pero las lecturas en curso, tampoco el vacío', async () => {
+    const env = await program();
+    const progression: ProgressionApi = {
+      ...env.services.progression,
+      getProgress: () => new Promise(() => undefined),
+    };
+
+    await open({ ...env.services, progression });
+
+    // The pain and plan reads answer; the progress one never does.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText('Aún no hay series guardadas')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
   it('spec §6.1: el subtítulo es la semana del programa, como en "Hoy"', async () => {
     const env = await threeWeeks();
 
@@ -170,8 +189,8 @@ describe('Progreso: entrada y vacíos (spec §4.1, §6.4)', () => {
 
     await open(env.services);
 
-    expect(screen.getByRole('tablist', { name: 'Qué ver' })).toBeInTheDocument();
     expect(await tab('Ejercicio')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tablist', { name: 'Qué ver' })).toBeInTheDocument();
     expect(await tab('Dolor lumbar')).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tabpanel', { name: 'Ejercicio' })).toBeInTheDocument();
     expect(await selector()).toHaveTextContent('Press de banca con barra');
@@ -405,6 +424,17 @@ describe('Progreso: selector de ejercicio (spec §4.2, §6.2)', () => {
     expect(await selector()).toHaveTextContent('Press de banca con barra');
   });
 
+  it('plan §6.4: tocar el fondo también cierra la hoja', async () => {
+    const env = await threeWeeks();
+    const { user } = await open(env.services);
+    await user.click(await selector());
+
+    await user.click(picker());
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await selector()).toHaveTextContent('Press de banca con barra');
+  });
+
   it('AC-11: la alternativa aparece por separado, con sus semanas', async () => {
     const env = await program();
     await closeA(env, '2027-01-13', { [BANCA]: [[40, 8, 2]] });
@@ -555,10 +585,12 @@ describe('Progreso: dolor lumbar (spec §4.4, §6.3)', () => {
     const rows = listRows('Por sesión');
     expect(rows).toHaveLength(12);
     expect(rows[0]).toHaveTextContent('Jue 4 feb');
-    expect(rows[11]).toHaveTextContent('Vie 8 ene');
+    expect(rows[11]).toHaveTextContent('Lun 11 ene');
     const chart = screen.getByRole('figure', { name: 'Dolor lumbar al cerrar cada sesión (0-10)' });
-    expect(within(chart).getByText('Vie 8 ene')).toBeInTheDocument();
-    expect(within(chart).getByText('Jue 4 feb')).toBeInTheDocument();
+    // The x axis: the oldest on the left, the latest on the right.
+    const oldest = within(chart).getByText('Lun 11 ene');
+    const latest = within(chart).getByText('Jue 4 feb');
+    expect(oldest.compareDocumentPosition(latest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver todas en Historial' })).toHaveAttribute(
       'href',
       '/historial',
@@ -639,6 +671,10 @@ describe('Progreso: dolor lumbar (spec §4.4, §6.3)', () => {
 
     expect(await screen.findByText('2 sesiones')).toBeInTheDocument();
     expect(listRows('Por sesión')).toHaveLength(2);
+    // RN-HLT-02: the band starts at 4, so the chip of a 4 is amber.
+    const [newest] = listRows('Por sesión');
+    if (!newest) throw new Error('no row');
+    expect(within(newest).getByText('4')).toHaveAttribute('data-warn');
   });
 });
 

@@ -20,6 +20,10 @@ const gate = vi.hoisted(() => {
   };
 });
 
+// jsdom has no canvas nor matchMedia, which uPlot needs on import: Chart is replaced (spec 012
+// plan §6.3), as in progress-page.test.tsx.
+vi.mock('@/shared/ui/Chart', () => ({ Chart: () => null }));
+
 vi.mock('../pages/progress/ProgressPage', async (importOriginal) => {
   await gate.promise;
   return importOriginal();
@@ -39,7 +43,7 @@ describe('ruta progreso con React.lazy', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Progreso' })).toBeInTheDocument();
     expect(document.title).toBe('Progreso · Gym');
-    expect(screen.queryByText('Aún no hay entrenamientos registrados.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Aún no hay series guardadas')).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument();
 
     await act(async () => {
@@ -47,7 +51,7 @@ describe('ruta progreso con React.lazy', () => {
       await gate.promise;
     });
 
-    expect(await screen.findByText('Aún no hay entrenamientos registrados.')).toBeInTheDocument();
+    expect(await screen.findByText('Aún no hay series guardadas')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(document.title).toBe('Progreso · Gym');
   });

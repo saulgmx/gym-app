@@ -1,0 +1,5 @@
+/* The "Dolor lumbar" tab (spec 012 §6.3; design §3). */
+.summary {
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+}

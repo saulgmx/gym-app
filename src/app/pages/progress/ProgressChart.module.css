@@ -1,0 +1,100 @@
+/* A chart card of "Progreso" (spec 012 §6.2, §6.3; design §2 and §3). The labels are HTML, with
+   the app's fonts and contrast; the Chart only draws (plan §6.3). */
+.card {
+  margin: 1rem 0 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  padding: 1rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.5rem;
+}
+
+/* The Chart leaves a 10 px inner margin, so the labels sit at the first and last guide lines. */
+.yAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: end;
+}
+
+/* All values equal: the range is v ± 1, so the only label goes in the middle. */
+.yAxis[data-single] {
+  justify-content: center;
+}
+
+.canvas {
+  position: relative;
+  min-width: 0;
+}
+
+.bandLabel {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.5rem;
+  color: var(--warn);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.xAxis {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* One value (AC-20, AC-28): a dashed box as tall as the chart, with its text. */
+.single {
+  display: grid;
+  gap: 0.25rem;
+  place-content: center;
+  min-height: 10rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-input);
+  padding: 1rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.single p {
+  margin: 0;
+}
+
+.single p:first-child:not(:only-child) {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.legend {
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
