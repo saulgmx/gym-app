@@ -13,8 +13,10 @@ import {
   NOT_A_BACKUP,
   openTodayOn,
   openWednesday,
+  PROGRESS_DAY,
   painLevel,
   putPainOverThresholdTwice,
+  putProgressWeeks,
   putRows,
   smallTouchTargets,
   START_DELOAD,
@@ -669,6 +671,54 @@ test.describe('spec 011 AC-30: el aviso de deload y sus diálogos', () => {
         'Descarga programada del miércoles 2 al martes 8 de diciembre.',
       );
       await expect(upcoming.getByRole('button', { name: 'Terminar descarga' })).toBeVisible();
+      await check(page);
+    });
+  }
+});
+
+// Spec 012 AC-32: "Progreso" empty, both tabs with weeks of data, the sheet and a long name: axe,
+// 44 px targets, and nothing overflows at 320 px.
+test.describe('spec 012 AC-32: Progreso', () => {
+  test.use({ timezoneId: USER_TIME_ZONE });
+
+  async function check(page: Page) {
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    expect(await smallTouchTargets(page)).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  }
+
+  for (const viewport of [null, { width: 320, height: 640 }]) {
+    test(viewport ? 'a 320 px de ancho' : 'en el viewport por defecto', async ({ page }) => {
+      if (viewport) await page.setViewportSize(viewport);
+      await openTodayOn(page, PROGRESS_DAY);
+      await page.goto('/progreso');
+      await expect(page.getByText('Aún no hay series guardadas')).toBeVisible();
+      await check(page);
+
+      await putProgressWeeks(page);
+      await page.reload();
+      const selector = page.getByRole('button', { name: /^Ejercicio/ });
+      await expect(selector).toContainText('Press de banca con barra');
+      await check(page);
+
+      await selector.click();
+      const sheet = page.getByRole('dialog', { name: 'Elige un ejercicio' });
+      await expect(sheet).toBeVisible();
+      await check(page);
+
+      await sheet
+        .getByRole('button', { name: 'Extensión de tríceps sobre la cabeza en polea' })
+        .click();
+      await expect(sheet).toBeHidden();
+      await check(page);
+
+      await page.getByRole('tab', { name: 'Dolor lumbar' }).click();
+      await expect(page.getByText('12 sesiones')).toBeVisible();
       await check(page);
     });
   }

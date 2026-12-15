@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { formatShortDate } from '../../format-date';
-import { PAIN_BAND, painPoints, painRowLabel, painSummary } from './format';
+import { PAIN_BAND, painPoints, painSummary } from './format';
 import type { PainSession } from './hooks';
 import { PainSessionList, type PainRow } from './PainSessionList';
 import { ProgressChart } from './ProgressChart';
@@ -29,7 +29,6 @@ export function PainPanel({ sessions }: { sessions: readonly PainSession[] }) {
     date: formatShortDate(entry.date),
     level: entry.level,
     warn: entry.level >= PAIN_BAND,
-    label: painRowLabel(name, entry.date, entry.level),
   }));
   return (
     <>

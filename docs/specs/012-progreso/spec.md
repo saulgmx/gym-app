@@ -149,7 +149,7 @@ Fuente: [`design-progreso.md`](../../design-progreso.md), tablero "Progreso B". 
 
 - **Gráfica:** "Dolor lumbar al cerrar cada sesión (0-10)" y "N sesiones"; eje de 0 a 10; franja de 4 a 10 en `--warn-tint` con borde punteado en 4 y "4 o más"; puntos ≥ 4 en `--warn`, los demás en `--text-muted`; abajo, la fecha corta de la primera y la última.
 - **Resumen:** "Última sesión: {n} de 10." y luego, según cuántas de las mostradas llegaron a 4 o más: "Ninguna de las últimas {M} llegó a 4 o más.", "Una de las últimas {M} llegó a 4 o más." o "{K} de las últimas {M} llegaron a 4 o más."; al final "Promedio: {x}." con un decimal ("1.5", "2.0").
-- **Lista "Por sesión":** filas de 52 px que son enlaces a `/historial/:workoutId`, con el nombre de la sesión, la fecha corta y el chip del nivel (ámbar desde 4, con texto oscuro). Nombre accesible: "Upper, sábado 12 de diciembre, dolor 2 de 10". Al final, "Ver todas en Historial".
+- **Lista "Por sesión":** filas de 52 px que son enlaces a `/historial/:workoutId`, con el nombre de la sesión, la fecha corta y el chip del nivel (ámbar desde 4, con texto oscuro). Nombre accesible: el texto visible con separadores ocultos a la vista, "Upper, Sáb 12 dic, dolor 2 de 10", para que contenga lo que se ve (WCAG 2.5.3, AC-32; corregido en el punto de control E: el ejemplo anterior, con la fecha larga, no lo contenía y axe lo marcó). Al final, "Ver todas en Historial".
 - **Sin entradas de dolor** con sesiones cerradas (solo posible con un respaldo raro): "Aún no hay sesiones cerradas. El nivel que eliges al cerrar cada sesión aparecerá aquí."
 
 ### 6.4 Vacíos

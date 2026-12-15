@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExerciseProgress, Progress } from '@/modules/progression';
 import type { ID } from '@/shared/kernel';
 import { formatShortDate } from '../../format-date';
@@ -30,6 +30,15 @@ export function ExercisePanel({
   onChoose: (id: ID) => void;
 }) {
   const [picking, setPicking] = useState(false);
+  const selectorRef = useRef<HTMLButtonElement>(null);
+  const wasPicking = useRef(false);
+  // Dialog gives the focus back to what had it on opening, but WebKit does not focus a button on
+  // click, so that is the body there: the selector takes it back itself (AC-9, AC-10). It runs
+  // after the sheet's own cleanup, which unmounts first.
+  useEffect(() => {
+    if (wasPicking.current && !picking) selectorRef.current?.focus();
+    wasPicking.current = picking;
+  }, [picking]);
   const { exercises, defaultExerciseId } = progress;
   const current =
     exercises.find((e) => e.exercise.id === chosen) ??
@@ -42,6 +51,7 @@ export function ExercisePanel({
     <>
       <button
         type="button"
+        ref={selectorRef}
         className={styles.selector}
         aria-haspopup="dialog"
         onClick={() => {
