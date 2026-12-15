@@ -50,6 +50,19 @@ describe('exerciseHistory', () => {
     expect(exerciseHistory(states, id('prensa')).map((s) => s.workoutId)).toEqual(['c']);
   });
 
+  // Spec 012 T8, case (t): "Progreso" groups the sessions by program week (RN-PRG-25).
+  it('RN-TRN-08 (t): programWeek es el del workout, también null', () => {
+    const inWeek = (key: string, programWeek: number | null): WorkoutState => {
+      const base = state(key, 'completed');
+      return { ...base, workout: { ...base.workout, programWeek } };
+    };
+    const sessions = exerciseHistory([inWeek('a', 6), inWeek('b', null)], id('prensa'));
+    expect(sessions.map((s) => [s.workoutId, s.programWeek])).toEqual([
+      ['a', 6],
+      ['b', null],
+    ]);
+  });
+
   // Spec 010 T8 (decision 41): plannedSets comes from the item of that exercise in that workout,
   // not from another item nor from the number of done sets.
   it('RN-TRN-08: plannedSets sale del ítem del ejercicio en cada workout', () => {
