@@ -142,9 +142,16 @@ export function getDayPlan(snapshot: PlanSnapshot, date: LocalDate): TodayPlan {
 }
 
 /** RN-PLN-31 (spec 012): the light weeks of the program, ascending and without repeats. */
-export const lightWeeks: (blocks: readonly Block[]) => number[] = () => {
-  throw new Error('Not implemented (spec 012 T5)');
-};
+export function lightWeeks(blocks: readonly Block[]): number[] {
+  const weeks = new Set<number>();
+  for (const block of blocks) {
+    for (let week = block.startWeek; week <= block.endWeek; week++) {
+      // The same factor locate reads (RN-PLN-04): a key outside the block does not count.
+      if (block.isDeload || (block.weekFactors[week] ?? 1) < 1) weeks.add(week);
+    }
+  }
+  return [...weeks].sort((a, b) => a - b);
+}
 
 /** RN-PLN-30 (spec 011): the day with the plan's deload applied; compose calls it (RN-PRG-23). */
 export function applyDeload(day: TodayPlan): TodayPlan {
