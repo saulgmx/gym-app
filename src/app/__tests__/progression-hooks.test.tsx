@@ -84,6 +84,7 @@ function failing(): Parameters<typeof useSuggestion>[0] {
     isManualDeloadActive: boom,
     startManualDeload: boom,
     endManualDeload: boom,
+    getProgress: boom,
   };
 }
 

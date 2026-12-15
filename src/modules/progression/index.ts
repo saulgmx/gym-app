@@ -35,7 +35,8 @@ export { progressionStores } from './infrastructure/schema';
 export { useDeloadStatus, useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
 
-// Weekly progress types (contract §3), spec 012 T4.
+// Weekly progress types (contract §3 and §4), spec 012 T4 and T9.
+export type { ExerciseProgress, Progress } from './application/service';
 export type { BestSet } from './domain/best-set';
 export type { ProgressSession, WeeklyBest } from './domain/weekly-best';
 

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  addDays,
   daysBetween,
   fixedClock,
   type Clock,
@@ -22,6 +23,8 @@ type SetLog = ExerciseSession['sets'][number];
 type PainSummary = Awaited<ReturnType<ProgressionDeps['health']['getPainSummary']>>;
 type PainEntry = NonNullable<PainSummary['latest']>;
 type Position = Awaited<ReturnType<ProgressionDeps['plan']['getPosition']>>;
+type Workout = Awaited<ReturnType<ProgressionDeps['training']['listWorkouts']>>[number];
+type Block = Awaited<ReturnType<ProgressionDeps['plan']['getBlocks']>>[number];
 
 // Contract of the `progression` API with in-memory fakes of `training`, `plan` and `health` and
 // progressionSettings over IndexedDB in memory (docs/modules/progression.md §4, plan of spec 010
@@ -114,7 +117,9 @@ type Read =
   | 'getExercises'
   | 'listExercises'
   | 'getPosition'
+  | 'getBlocks'
   | 'getExerciseHistory'
+  | 'listWorkouts'
   | 'getPainSummary'
   | 'getPainForWorkouts';
 
@@ -127,6 +132,10 @@ interface World {
   overThresholdTwice?: boolean;
   /** Days of a deload week of the plan; week 15 by default. */
   deload?: (d: LocalDate) => boolean;
+  /** What plan.getBlocks returns; [] by default. */
+  blocks?: Block[];
+  /** Closed workouts, as listWorkouts returns them: most recent first (RN-TRN-26). */
+  workouts?: Workout[];
   clock?: Clock;
   /** Reads that reject with this error. */
   fail?: Partial<Record<Read, Error>>;
@@ -146,8 +155,10 @@ function setup(world: World = {}) {
     getExercises: [] as ID[][],
     listExercises: [] as unknown[],
     getPosition: [] as LocalDate[],
+    getBlocks: 0,
     getPainSummary: 0,
     getExerciseHistory: [] as [ID, unknown][],
+    listWorkouts: [] as { from: LocalDate; to: LocalDate }[],
     getPainForWorkouts: [] as ID[][],
   };
   const catalog = world.catalog ?? [BENCH, DEAD_BUG, PRESS];
@@ -178,6 +189,12 @@ function setup(world: World = {}) {
         if (error) return Promise.reject(error);
         return Promise.resolve(position(d, world.deload ?? WEEK_15));
       },
+      getBlocks: () => {
+        calls.getBlocks += 1;
+        const error = fail('getBlocks');
+        if (error) return Promise.reject(error);
+        return Promise.resolve([...(world.blocks ?? [])]);
+      },
     },
     training: {
       getExerciseHistory: (exerciseId, opts) => {
@@ -188,6 +205,14 @@ function setup(world: World = {}) {
           (s) => opts?.before === undefined || s.date < opts.before,
         );
         return Promise.resolve(opts?.limit === undefined ? all : all.slice(0, opts.limit));
+      },
+      listWorkouts: (range) => {
+        calls.listWorkouts.push(range);
+        const error = fail('listWorkouts');
+        if (error) return Promise.reject(error);
+        return Promise.resolve(
+          (world.workouts ?? []).filter((w) => range.from <= w.date && w.date <= range.to),
+        );
       },
     },
     health: {
@@ -222,6 +247,7 @@ function setup(world: World = {}) {
     putManual: (from: string) => table.put({ id: 'singleton', manualDeloadFrom: date(from) }),
     putRow: (row: ProgressionSettings) => table.put(row),
     rows: () => table.toArray(),
+    db,
   };
 }
 
@@ -273,8 +299,10 @@ describe('getSuggestions: lecturas en lote (contrato §4)', () => {
       getExercises: [],
       listExercises: [],
       getPosition: [],
+      getBlocks: 0,
       getPainSummary: 0,
       getExerciseHistory: [],
+      listWorkouts: [],
       getPainForWorkouts: [],
     });
   });
@@ -1124,5 +1152,334 @@ describe('getSuggestions con deload (RN-PRG-02, caso (r))', () => {
     const boom = new Error('position');
     const { progression } = setup({ fail: { getPosition: boom } });
     await expect(progression.getSuggestion(BENCH.id)).rejects.toBe(boom);
+  });
+});
+
+// Spec 012: getProgress (contract §4 "Progreso", plan §6.2 and §7). The program starts on Monday
+// 4-jan-2027 (START); today is Wednesday 10-feb-2027, in week 6.
+
+const TODAY = date('2027-02-10');
+const wednesday = (week: number) => addDays(START, 7 * (week - 1) + 2);
+
+/** A closed session of `e` in program week `week` (Workout.programWeek), on its Wednesday. */
+function weekSession(
+  workoutId: string,
+  e: Exercise,
+  week: number | null,
+  sets: SetTuple[],
+  on: string = wednesday(week ?? 1),
+): ExerciseSession {
+  return { ...session(workoutId, e.id, sets, { on }), programWeek: week };
+}
+
+/** A closed workout with `items` in that order, as listWorkouts returns it. */
+function workout(
+  workoutId: string,
+  on: string,
+  items: Exercise[],
+  startedAt = `${on}T18:00:00.000-06:00`,
+): Workout {
+  return {
+    id: id(workoutId),
+    templateId: null,
+    name: 'Full body A',
+    programWeek: weekOf(date(on)),
+    date: date(on),
+    plannedFor: date(on),
+    startedAt: startedAt as Instant,
+    finishedAt: startedAt as Instant,
+    status: 'completed',
+    items: items.map((e, i) => ({
+      exerciseId: e.id,
+      options: [e.id],
+      order: i + 1,
+      plannedSets: 3,
+      maxSets: 3,
+      repRange: [6, 10],
+      targetRir: [1, 2],
+    })),
+  };
+}
+
+function block(startWeek: number, endWeek: number, overrides: Partial<Block> = {}): Block {
+  return {
+    id: id(`block-${String(startWeek)}`),
+    programId: id('program'),
+    name: `Bloque ${String(startWeek)}`,
+    startWeek,
+    endWeek,
+    targetRir: [1, 2],
+    weekFactors: {},
+    isDeload: false,
+    schedule: [],
+    ...overrides,
+  };
+}
+
+/** weeks of one exercise as [week, weightKg, reps, light]. */
+const rows = (
+  progress:
+    | { weeks: { week: number; weightKg: number | null; reps: number; light: boolean }[] }
+    | undefined,
+) => progress?.weeks.map((w) => [w.week, w.weightKg, w.reps, w.light]);
+
+const progressOf = async (p: ReturnType<typeof setup>['progression'], key: ID) =>
+  (await p.getProgress(TODAY)).exercises.find((e) => e.exercise.id === key);
+
+describe('getProgress: lecturas (contrato §4, plan §6.2)', () => {
+  it('posición, bloques, catálogo y ajustes una vez; un historial sin limit por ejercicio del catálogo; una listWorkouts del programa', async () => {
+    const { progression, calls } = setup({ catalog: [BENCH, P_BENCH, P_PRESS] });
+
+    await progression.getProgress(TODAY);
+
+    expect(calls.getPosition).toEqual([TODAY]);
+    expect(calls.getBlocks).toBe(1);
+    expect(calls.listExercises).toEqual([undefined]);
+    expect(calls.getExerciseHistory).toEqual([
+      [BENCH.id, undefined],
+      [P_BENCH.id, undefined],
+      [P_PRESS.id, undefined],
+    ]);
+    expect(calls.listWorkouts).toEqual([{ from: START, to: TODAY }]);
+    // Nothing of the suggestions.
+    expect(calls.getExercises).toEqual([]);
+    expect(calls.getPainSummary).toBe(0);
+    expect(calls.getPainForWorkouts).toEqual([]);
+  });
+
+  it('RN-PRG-25: todo el historial, sin limit: una fila por semana con su mejor serie', async () => {
+    const { progression } = setup({
+      catalog: [BENCH],
+      history: {
+        bench: [6, 5, 4, 3, 2, 1].map((week) =>
+          weekSession(`w${String(week)}`, BENCH, week, [[50 + week, 8, 2]]),
+        ),
+      },
+    });
+
+    expect(rows(await progressOf(progression, BENCH.id))).toEqual([
+      [1, 51, 8, false],
+      [2, 52, 8, false],
+      [3, 53, 8, false],
+      [4, 54, 8, false],
+      [5, 55, 8, false],
+      [6, 56, 8, false],
+    ]);
+  });
+
+  it('AC-13: la mejor serie de la semana, extras incluidas, con el workoutId y la fecha de su sesión', async () => {
+    const { progression } = setup({
+      catalog: [BENCH],
+      history: {
+        bench: [
+          weekSession(
+            'w6b',
+            BENCH,
+            6,
+            [
+              [52.5, 6, 2],
+              [52.5, 8, 1, 'extra'],
+            ],
+            '2027-02-12',
+          ),
+          weekSession('w6a', BENCH, 6, [[52.5, 7, 2]], '2027-02-08'),
+        ],
+      },
+    });
+
+    expect((await progressOf(progression, BENCH.id))?.weeks).toEqual([
+      { week: 6, weightKg: 52.5, reps: 8, workoutId: 'w6b', date: '2027-02-12', light: false },
+    ]);
+  });
+
+  it('orden del catálogo (el de listExercises), solo los ejercicios con semanas, con su métrica', async () => {
+    const { progression } = setup({
+      catalog: [P_PRESS, BENCH, PLANK, P_BENCH],
+      history: {
+        'p-bench': [weekSession('w2', P_BENCH, 2, [[60, 8, 2]])],
+        plank: [weekSession('w2', PLANK, 2, [[null, 45, null]])],
+        'p-press': [weekSession('w1', P_PRESS, 1, [[100, 10, 2]])],
+      },
+    });
+
+    const { exercises } = await progression.getProgress(TODAY);
+
+    expect(exercises.map((e) => e.exercise)).toEqual([P_PRESS, PLANK, P_BENCH]);
+    // time: the seconds, without weight (RN-PRG-25 (f)).
+    expect(rows(exercises[1])).toEqual([[2, null, 45, false]]);
+  });
+
+  it('spec §7: un ejercicio fuera del catálogo no se lee ni aparece', async () => {
+    const OLD = exercise('old-row', { isPrimary: true });
+    const { progression, calls } = setup({
+      catalog: [BENCH],
+      history: {
+        bench: [weekSession('w1', BENCH, 1, [[60, 8, 2]])],
+        'old-row': [weekSession('w1', OLD, 1, [[40, 10, 2]])],
+      },
+      workouts: [workout('w1', wednesday(1), [OLD, BENCH])],
+    });
+
+    const progress = await progression.getProgress(TODAY);
+
+    expect(progress.exercises.map((e) => e.exercise.id)).toEqual([BENCH.id]);
+    expect(calls.getExerciseHistory.map(([e]) => e)).toEqual([BENCH.id]);
+    // (x′) The isPrimary item outside the catalog is skipped.
+    expect(progress.defaultExerciseId).toBe(BENCH.id);
+  });
+
+  it('AC-19: las sesiones de antes de startDate o con programWeek null no cuentan', async () => {
+    const { progression } = setup({
+      catalog: [BENCH],
+      history: {
+        bench: [
+          weekSession('w3', BENCH, 3, [[60, 8, 2]]),
+          weekSession('free', BENCH, null, [[90, 8, 2]], wednesday(2)),
+          weekSession('old', BENCH, 2, [[80, 8, 2]], '2026-12-30'),
+        ],
+      },
+    });
+
+    expect(rows(await progressOf(progression, BENCH.id))).toEqual([[3, 60, 8, false]]);
+  });
+
+  it('sin series del programa: exercises vacío y defaultExerciseId null', async () => {
+    const { progression } = setup({
+      catalog: [BENCH, P_BENCH],
+      history: { bench: [weekSession('old', BENCH, 2, [[80, 8, 2]], '2026-12-30')] },
+    });
+
+    expect(await progression.getProgress(TODAY)).toEqual({
+      exercises: [],
+      defaultExerciseId: null,
+    });
+  });
+});
+
+describe('getProgress: semanas ligeras (RN-PRG-25, AC-17)', () => {
+  const benchWeeks = (weeks: number[]) => ({
+    bench: weeks.map((week) => weekSession(`w${String(week)}`, BENCH, week, [[60, 8, 2]])),
+  });
+
+  it('las del plan: lightWeeks de getBlocks (factor < 1 y bloque de descarga)', async () => {
+    const { progression } = setup({
+      catalog: [BENCH],
+      history: benchWeeks([1, 2, 5, 6]),
+      blocks: [
+        block(6, 8),
+        block(1, 4, { weekFactors: { 1: 0.5 } }),
+        block(5, 5, { isDeload: true }),
+      ],
+    });
+
+    expect((await progressOf(progression, BENCH.id))?.weeks.map((w) => w.light)).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it('las del deload manual de progressionSettings: uno del miércoles de la semana 3 marca la 3 y la 4', async () => {
+    const { progression, putManual } = setup({
+      catalog: [BENCH],
+      history: benchWeeks([2, 3, 4, 5]),
+    });
+    await putManual(wednesday(3));
+
+    expect((await progressOf(progression, BENCH.id))?.weeks.map((w) => w.light)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+});
+
+describe('getProgress: ejercicio por defecto (RN-PRG-26)', () => {
+  it('AC-7: el primer isPrimary con series hechas en la sesión más reciente del programa', async () => {
+    // Latest (week 6): Press de banca (not primary) and Prensa done; P_BENCH in the session but
+    // without done sets (w). The previous one (week 5) opens with P_BENCH done.
+    const { progression } = setup({
+      catalog: [BENCH, P_BENCH, P_PRESS],
+      history: {
+        bench: [weekSession('w6', BENCH, 6, [[60, 8, 2]])],
+        'p-bench': [weekSession('w5', P_BENCH, 5, [[60, 8, 2]])],
+        'p-press': [
+          weekSession('w6', P_PRESS, 6, [[100, 10, 2]]),
+          weekSession('w5', P_PRESS, 5, [[100, 10, 2]]),
+        ],
+      },
+      workouts: [
+        workout('w6', wednesday(6), [BENCH, P_BENCH, P_PRESS]),
+        workout('w5', wednesday(5), [P_BENCH, P_PRESS]),
+      ],
+    });
+
+    expect((await progression.getProgress(TODAY)).defaultExerciseId).toBe(P_PRESS.id);
+  });
+
+  it('(v) sin isPrimary hecho en ella: el primer ítem con series hechas', async () => {
+    const { progression } = setup({
+      catalog: [BENCH, P_PRESS, PRESS],
+      history: {
+        bench: [weekSession('w6', BENCH, 6, [[60, 8, 2]])],
+        'leg-press': [weekSession('w6', PRESS, 6, [[100, 10, 2]])],
+        'p-press': [weekSession('w5', P_PRESS, 5, [[100, 10, 2]])],
+      },
+      workouts: [workout('w6', wednesday(6), [PRESS, P_PRESS, BENCH])],
+    });
+
+    expect((await progression.getProgress(TODAY)).defaultExerciseId).toBe(PRESS.id);
+  });
+
+  it('(z) dos sesiones el mismo día: la primera de listWorkouts (startedAt más reciente)', async () => {
+    const day = wednesday(6);
+    const { progression } = setup({
+      catalog: [P_BENCH, P_PRESS],
+      history: {
+        'p-bench': [weekSession('late', P_BENCH, 6, [[60, 8, 2]])],
+        'p-press': [weekSession('early', P_PRESS, 6, [[100, 10, 2]])],
+      },
+      workouts: [
+        workout('late', day, [P_BENCH], `${day}T19:00:00.000-06:00`),
+        workout('early', day, [P_PRESS], `${day}T07:00:00.000-06:00`),
+      ],
+    });
+
+    expect((await progression.getProgress(TODAY)).defaultExerciseId).toBe(P_BENCH.id);
+  });
+
+  it('sin sesión cerrada del programa: el primero de exercises', async () => {
+    const { progression } = setup({
+      catalog: [BENCH, P_PRESS],
+      history: { 'p-press': [weekSession('w1', P_PRESS, 1, [[100, 10, 2]])] },
+    });
+
+    expect((await progression.getProgress(TODAY)).defaultExerciseId).toBe(P_PRESS.id);
+  });
+});
+
+describe('getProgress: fallos (caso (aa))', () => {
+  const reads = ['getPosition', 'getBlocks', 'listExercises', 'getExerciseHistory', 'listWorkouts'];
+
+  it.each(reads)('si %s rechaza, getProgress rechaza con ese error', async (read) => {
+    const boom = new Error(read);
+    const { progression } = setup({
+      catalog: [BENCH],
+      history: { bench: [weekSession('w1', BENCH, 1, [[60, 8, 2]])] },
+      fail: { [read]: boom },
+    });
+
+    await expect(progression.getProgress(TODAY)).rejects.toBe(boom);
+  });
+
+  it('si la fila de progressionSettings no se puede leer, getProgress rechaza', async () => {
+    const { progression, db } = setup({ catalog: [BENCH] });
+    db.close();
+
+    await expect(progression.getProgress(TODAY)).rejects.toMatchObject({
+      name: 'DatabaseClosedError',
+    });
   });
 });

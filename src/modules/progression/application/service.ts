@@ -23,6 +23,7 @@ import type {
   Suggestion,
   SuggestionKind,
 } from '../domain/types';
+import type { WeeklyBest } from '../domain/weekly-best';
 import type { SettingsStore } from './ports';
 
 // Use cases of `progression` (docs/modules/progression.md §4, plans of spec 010 §6.2 and spec 011
@@ -32,9 +33,10 @@ import type { SettingsStore } from './ports';
 
 export interface ProgressionDeps {
   clock: Clock;
-  training: Pick<TrainingApi, 'getExerciseHistory'>;
+  // listWorkouts and getBlocks: spec 012, for getProgress.
+  training: Pick<TrainingApi, 'getExerciseHistory' | 'listWorkouts'>;
   // The original plan, not the one compose decorates (spec 011 plan §6.4).
-  plan: Pick<PlanApi, 'getExercises' | 'listExercises' | 'getPosition'>;
+  plan: Pick<PlanApi, 'getExercises' | 'listExercises' | 'getPosition' | 'getBlocks'>;
   health: Pick<HealthApi, 'getPainSummary' | 'getPainForWorkouts'>;
 }
 
@@ -53,6 +55,24 @@ export interface ProgressionApi {
   startManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
   /** RN-PRG-22, case (p). */
   endManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
+  /** RN-PRG-25, 26 (spec 012). */
+  getProgress(today: LocalDate): Promise<Progress>;
+}
+
+type Exercise = Awaited<ReturnType<ProgressionDeps['plan']['listExercises']>>[number];
+
+/** Contract §4: the progress of one exercise; `weeks` is never empty. */
+export interface ExerciseProgress {
+  exercise: Exercise;
+  weeks: WeeklyBest[];
+}
+
+/** Contract §4: the "Ejercicio" tab of "Progreso". */
+export interface Progress {
+  /** Only those with weeks, in the catalog's order (by id, as listExercises). */
+  exercises: ExerciseProgress[];
+  /** RN-PRG-26; null only if exercises is empty. */
+  defaultExerciseId: ID | null;
 }
 
 /** `suggest` evaluates the first two valid sessions; skipped ones need room (plan §6.1). */
@@ -272,5 +292,6 @@ export function createProgression(
     },
     startManualDeload,
     endManualDeload,
+    getProgress: () => Promise.reject(new Error('not implemented: getProgress (spec 012 T10)')),
   };
 }
