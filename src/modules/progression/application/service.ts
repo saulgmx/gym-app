@@ -1,5 +1,5 @@
 import type { HealthApi } from '@/modules/health';
-import type { PlanApi } from '@/modules/plan';
+import { lightWeeks, type PlanApi } from '@/modules/plan';
 import type { PrefillSuggestion, SuggestionProvider, TrainingApi } from '@/modules/training';
 import {
   addDays,
@@ -23,7 +23,7 @@ import type {
   Suggestion,
   SuggestionKind,
 } from '../domain/types';
-import type { WeeklyBest } from '../domain/weekly-best';
+import { defaultExerciseId, weeklyBest, type WeeklyBest } from '../domain/weekly-best';
 import type { SettingsStore } from './ports';
 
 // Use cases of `progression` (docs/modules/progression.md §4, plans of spec 010 §6.2 and spec 011
@@ -273,6 +273,59 @@ export function createProgression(
     return ok(await getDeloadStatus(today));
   }
 
+  // Contract §4, "Progreso" (plan of spec 012 §6.2). Every read in one Promise.all chain, so a
+  // rejection rejects getProgress with that error and nothing half done (case (aa)).
+  async function getProgress(today: LocalDate): Promise<Progress> {
+    const [position, blocks, catalog, from] = await Promise.all([
+      plan.getPosition(today),
+      plan.getBlocks(),
+      plan.listExercises(),
+      manualFrom(),
+    ]);
+    const { startDate } = position;
+    // The whole history, without limit: every week of the program. Only the catalog's exercises
+    // are read, so one no longer in it does not appear (spec §7).
+    const [histories, workouts] = await Promise.all([
+      Promise.all(catalog.map((e) => training.getExerciseHistory(e.id))),
+      training.listWorkouts({ from: startDate, to: today }),
+    ]);
+
+    const light = lightWeeks(blocks); // RN-PLN-31
+    const exercises = catalog.flatMap((exercise, i): ExerciseProgress[] => {
+      const weeks = weeklyBest({
+        metric: exercise.metric,
+        sessions: (histories[i] ?? []).map(({ workoutId, date, programWeek, sets }) => ({
+          workoutId,
+          date,
+          programWeek,
+          sets: sets.map(({ weightKg, reps }) => ({ weightKg, reps })),
+        })),
+        startDate,
+        lightWeeks: light,
+        manualDeloadFrom: from,
+      });
+      return weeks.length > 0 ? [{ exercise, weeks }] : [];
+    });
+
+    // RN-PRG-26: the most recent closed session of the program, first in RN-TRN-26's order (z).
+    // An exercise has done sets in it if its history has a session with its workoutId.
+    const latest = workouts[0];
+    const doneInLatest = new Set(
+      catalog
+        .filter((_, i) => histories[i]?.some((s) => s.workoutId === latest?.id))
+        .map((e) => e.id),
+    );
+    return {
+      exercises,
+      defaultExerciseId: defaultExerciseId({
+        latest: latest?.items ?? [],
+        doneInLatest,
+        isPrimary: (id) => catalog.some((e) => e.id === id && e.isPrimary),
+        candidates: exercises.map((e) => e.exercise.id),
+      }),
+    };
+  }
+
   async function getSuggestion(exerciseId: ID): Promise<Suggestion | null> {
     return (await getSuggestions([exerciseId])).get(exerciseId) ?? null;
   }
@@ -292,6 +345,6 @@ export function createProgression(
     },
     startManualDeload,
     endManualDeload,
-    getProgress: () => Promise.reject(new Error('not implemented: getProgress (spec 012 T10)')),
+    getProgress,
   };
 }
