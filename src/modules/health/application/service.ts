@@ -1,5 +1,4 @@
 import {
-  compareInstants,
   ok,
   type Clock,
   type ID,
@@ -10,6 +9,7 @@ import {
 import {
   assessPain,
   checkPainInput,
+  latestFirst,
   noticeOf,
   overThresholdTwice,
   persistentAlert,
@@ -51,16 +51,6 @@ export interface HealthApi {
   // RN-HLT-20 (spec 006): the entry of each id that has one; [] answers without reading.
   getPainForWorkouts(workoutIds: ID[]): Promise<Map<ID, PainEntry>>;
   painGate: PainGate;
-}
-
-// RN-HLT-14: latest first by instant (never as strings, ADR-0009); equal instants by the greater id.
-function latestFirst(entries: readonly PainEntry[]): PainEntry[] {
-  return [...entries].sort((a, b) => {
-    const byInstant = compareInstants(b.recordedAt, a.recordedAt);
-    if (byInstant !== 0) return byInstant;
-    // Greater id first; code-unit order, as UUIDv7 sorts (ADR-0009), not localeCompare.
-    return Number(a.id < b.id) - Number(a.id > b.id);
-  });
 }
 
 export function createHealthService(deps: {

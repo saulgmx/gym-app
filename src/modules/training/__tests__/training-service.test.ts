@@ -648,6 +648,7 @@ describe('getExerciseHistory (RN-TRN-08)', () => {
     expect(w09).toEqual({
       workoutId: 'w09',
       date: '2026-11-09',
+      programWeek: 1,
       repRange: [9, 12],
       plannedSets: 2,
       sets: [
@@ -671,6 +672,26 @@ describe('getExerciseHistory (RN-TRN-08)', () => {
 
   it('sin sesiones del ejercicio → []', async () => {
     expect(await history().getExerciseHistory(id('jalon'))).toEqual([]);
+  });
+
+  it('RN-TRN-08 (t): programWeek del workout, también null fuera del programa', async () => {
+    const { service } = setup({
+      initial: [
+        {
+          workout: { ...stored('w10', 'completed', '2026-11-10'), programWeek: 6 },
+          sets: [doneSet('g1', 'w10', 'prensa', 1)],
+        },
+        {
+          workout: { ...stored('w11', 'completed', '2026-11-11'), programWeek: null },
+          sets: [doneSet('h1', 'w11', 'prensa', 1)],
+        },
+      ],
+    });
+    const sessions = await service.getExerciseHistory(id('prensa'));
+    expect(sessions.map((s) => [s.workoutId, s.programWeek])).toEqual([
+      ['w11', null],
+      ['w10', 6],
+    ]);
   });
 });
 

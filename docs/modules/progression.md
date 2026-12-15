@@ -316,6 +316,7 @@ Las letras siguen las del plan de la spec 012 §7; (m) a (t) son de `plan`, `hea
 - **(v)** Ningún `isPrimary` con series hechas en ella → el primer ítem por `order` con series hechas.
 - **(w)** Un `isPrimary` sin series hechas en ella (sesión parcial) → se salta.
 - **(x)** Ninguno de sus ejercicios está en `candidates` → el primero de `candidates`.
+- **(x′)** Un ítem con series hechas que no está en `candidates` (fuera del catálogo) se salta, también si es `isPrimary`; se sigue con el siguiente (spec 012 T3).
 - **(y)** `candidates` vacío → `null`.
 - **(z)** Dos sesiones con la misma fecha → la de `startedAt` más reciente (el orden de `listWorkouts`, RN-TRN-26).
 - **(aa) Fallo de lectura:** `getProgress` rechaza con ese error; `useProgress` lo lanza en el render.

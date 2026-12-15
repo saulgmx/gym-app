@@ -60,6 +60,7 @@ function session(
   return {
     workoutId: id(workoutId),
     date: date(options.on ?? '2026-12-10'),
+    programWeek: 1,
     repRange: range,
     plannedSets: planned,
     sets: sets.map(([weightKg, reps, rir, extra], i): SetLog => ({

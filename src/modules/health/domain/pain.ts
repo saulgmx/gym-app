@@ -1,9 +1,10 @@
-import { err, ok, type Result } from '@/shared/kernel';
+import { compareInstants, err, ok, type Result } from '@/shared/kernel';
 import { BAND_MESSAGES, EMERGENCY_MESSAGE, NOTICE_MESSAGES, RED_FLAG_MESSAGE } from './messages';
 import {
   RED_FLAGS,
   type HealthError,
   type PainAssessment,
+  type PainEntry,
   type PainNoticeInfo,
   type PainReading,
   type PainStatus,
@@ -151,4 +152,19 @@ export function noticeOf(
     return { cause: 'attention', message: NOTICE_MESSAGES.attention(latest.level) };
   }
   return null;
+}
+
+/** RN-HLT-14: latest first by instant (never as strings, ADR-0009); equal instants by the greater id. */
+export function latestFirst(entries: readonly PainEntry[]): PainEntry[] {
+  return [...entries].sort((a, b) => {
+    const byInstant = compareInstants(b.recordedAt, a.recordedAt);
+    if (byInstant !== 0) return byInstant;
+    // Greater id first; code-unit order, as UUIDv7 sorts (ADR-0009), not localeCompare.
+    return Number(a.id < b.id) - Number(a.id > b.id);
+  });
+}
+
+/** RN-HLT-22 (spec 012): the `limit` latest entries, in the order of RN-HLT-14. */
+export function recentPain(entries: readonly PainEntry[], limit: number): PainEntry[] {
+  return limit > 0 ? latestFirst(entries).slice(0, limit) : [];
 }

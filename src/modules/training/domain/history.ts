@@ -26,6 +26,7 @@ export function exerciseHistory(
         {
           workoutId: workout.id,
           date: workout.date,
+          programWeek: workout.programWeek,
           repRange: item.repRange,
           plannedSets: item.plannedSets,
           sets: done,
