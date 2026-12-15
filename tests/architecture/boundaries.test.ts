@@ -8,7 +8,7 @@ import { FIXTURES, FIXTURES_TSCONFIG, cruiseFixtures, lintFixtures } from './har
 
 const TRAINING_APP = 'src/modules/training/application';
 const HEALTH = 'src/modules/health';
-const FIXTURE_FILES = 21; // .ts/.tsx files under fixtures/src
+const FIXTURE_FILES = 25; // .ts/.tsx files under fixtures/src
 
 describe('eslint-plugin-boundaries', () => {
   let messages: Map<string, Linter.LintMessage[]>;
@@ -76,6 +76,12 @@ describe('dependency-cruiser', () => {
     ['AC-7', 'domain-is-pure', `${HEALTH}/domain/violates-impure.ts`],
     ['AC-8', 'shared-no-modules', 'src/shared/kernel/violates-imports-module.ts'],
     ['plan §6.4', 'not-to-unresolvable', `${HEALTH}/application/violates-unresolvable.ts`],
+    ['spec 012 plan §6.3', 'uplot-only-in-chart', 'src/app/violates-uplot-outside-chart.ts'],
+    [
+      'spec 012 plan §6.3',
+      'chart-only-in-lazy-pages',
+      'src/app/pages/violates-chart-outside-lazy-pages.ts',
+    ],
   ])('%s: %s reports %s', (_id, rule, file) => {
     expect(rulesFrom(file)).toContain(rule);
   });
