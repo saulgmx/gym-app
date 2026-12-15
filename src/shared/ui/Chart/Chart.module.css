@@ -1,0 +1,9 @@
+/* Chart (modules/shared.md §4): the container uPlot draws into, as wide as its parent. */
+
+.chart {
+  width: 100%;
+
+  /* The canvas has a fixed pixel width until ResizeObserver runs; without this, that width
+     becomes the container's minimum and the chart never shrinks (e.g. 390 → 320 px). */
+  contain: inline-size;
+}

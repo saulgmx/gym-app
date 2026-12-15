@@ -37,7 +37,8 @@ describe('app router', () => {
 
     expect(router.state.location.pathname).toBe('/progreso');
     expect(screen.getByRole('heading', { level: 1, name: 'Progreso' })).toBeInTheDocument();
-    expect(screen.getByText('Aún no hay entrenamientos registrados.')).toBeInTheDocument();
+    // The page loads apart (spec 012 plan §6.3): its text arrives after the chunk.
+    expect(await screen.findByText('Aún no hay entrenamientos registrados.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Hoy' })).not.toHaveAttribute('aria-current');
   });

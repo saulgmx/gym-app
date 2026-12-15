@@ -37,6 +37,24 @@ module.exports = {
       from: { path: '^src/modules/[^/]+/domain/' },
       to: { path: 'node_modules/(react|react-dom|dexie|zustand)(/|$)' },
     },
+    {
+      name: 'uplot-only-in-chart',
+      comment:
+        'Only shared/ui/Chart may import uPlot, so it stays out of the initial bundle ' +
+        '(ADR-0004, spec 012 plan §6.3).',
+      severity: 'error',
+      from: { pathNot: '^src/shared/ui/Chart/' },
+      to: { path: 'node_modules/uplot/' },
+    },
+    {
+      name: 'chart-only-in-lazy-pages',
+      comment:
+        'Chart pulls uPlot in: only pages loaded with React.lazy may import it ' +
+        '(spec 012 plan §6.3).',
+      severity: 'error',
+      from: { pathNot: '^src/(app/pages/progress|shared/ui/Chart)/' },
+      to: { path: '^src/shared/ui/Chart/' },
+    },
     ...Object.entries(MODULE_GRAPH).map(([from, allowed]) => ({
       name: 'module-graph',
       comment: `${from} may only depend on: ${allowed.join(', ') || 'no other module'} (architecture §5.1, AC-5).`,

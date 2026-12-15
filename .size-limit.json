@@ -1,8 +1,14 @@
 [
   {
-    "name": "Initial JS (QS-10, AC-34)",
-    "path": "dist/assets/*.js",
+    "name": "Initial JS (QS-10, spec 012 AC-31)",
+    "path": ["dist/assets/index-*.js", "dist/assets/workbox-window*.js"],
     "gzip": true,
     "limit": "200 kB"
+  },
+  {
+    "name": "Progreso, cargado aparte (spec 012)",
+    "path": ["dist/assets/*.js", "!dist/assets/index-*.js", "!dist/assets/workbox-window*.js"],
+    "gzip": true,
+    "limit": "40 kB"
   }
 ]

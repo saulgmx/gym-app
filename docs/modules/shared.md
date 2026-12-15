@@ -192,11 +192,14 @@ interface ChartProps {
   band?: { from: number; to: number };       // franja --warn-tint con borde punteado --warn en `from`
   height: number;                            // px; el ancho es el del contenedor (ResizeObserver)
 }
+interface ChartColors { accent: string; muted: string; warn: string; warnTint: string; border: string; surface: string }  // de las variables CSS
 function Chart(props: ChartProps): JSX.Element;
 function chartOptions(props: ChartProps, colors: ChartColors, width: number): uPlot.Options;   // pura, probada aparte
+function chartData(points: readonly ChartPoint[]): uPlot.AlignedData;                       // pura: [x, y], con null en los huecos
 ```
 
-- Sin ejes de uPlot: etiquetas, ejes y resúmenes son HTML de quien lo usa.
+- Sin ejes de uPlot: etiquetas, ejes y resúmenes son HTML de quien lo usa. Tres líneas guía horizontales en `--border` (abajo, en medio y arriba de `yRange`), como el tablero.
+- Cambiar las props vuelve a crear la instancia de uPlot (los *hooks* leen las props); cambiar solo el ancho del contenedor la redimensiona.
 - Los puntos (llenos o huecos, con el color de `tone`) los dibuja un *hook* `draw`; la franja, un *hook* `drawClear`, debajo de la línea. Un margen interno evita que los puntos de los extremos se corten.
 - Los colores se leen de las variables CSS (`--accent`, `--text-muted`, `--warn`, `--warn-tint`, `--border`, `--surface`) al montar, con `getComputedStyle`.
 - `uplot` y `uPlot.min.css` solo se importan en `src/shared/ui/Chart/`, y `Chart` solo se importa desde `src/app/pages/progress/`, que se carga con `React.lazy`: dos reglas de dependency-cruiser (`uplot-only-in-chart`, `chart-only-in-lazy-pages`).
