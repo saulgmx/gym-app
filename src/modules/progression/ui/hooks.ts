@@ -65,10 +65,16 @@ export function useDeloadStatus(
   return keyed?.key === today ? keyed.value : undefined;
 }
 
-// Spec 012 T11 skeleton; T12 implements it.
-export const useProgress: (
-  progression: ProgressionApi,
-  today: LocalDate,
-) => Progress | undefined = () => {
-  throw new Error('not implemented: useProgress (spec 012 T12)');
-};
+// Spec 012 (contract §4, plan §6.2): the "Ejercicio" tab of "Progreso", keyed by the date. It
+// follows the tables that plan's and training's APIs read and progressionSettings, so it changes
+// by itself when a session closes (AC-34), a manual deload starts or a backup is restored.
+// Unlike the hooks above it throws its errors in the render, for the route's error boundary
+// (AC-36): the screen has nothing to show without it, while a failed suggestion must not block
+// training.
+export function useProgress(progression: ProgressionApi, today: LocalDate): Progress | undefined {
+  const keyed = useLiveQuery(
+    async () => ({ key: today, value: await progression.getProgress(today) }),
+    [progression, today],
+  );
+  return keyed?.key === today ? keyed.value : undefined;
+}
