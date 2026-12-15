@@ -277,9 +277,10 @@ describe('Progreso: entrada y vacíos (spec §4.1, §6.4)', () => {
 
     await tapToNavigate(user, await tab('Dolor lumbar'));
 
-    expect(
-      screen.getByRole('link', { name: 'Upper, jueves 10 de diciembre, dolor 6 de 10' }),
-    ).toHaveAttribute('href', '/historial/previa');
+    expect(screen.getByRole('link', { name: 'Upper, Jue 10 dic, dolor 6 de 10' })).toHaveAttribute(
+      'href',
+      '/historial/previa',
+    );
   });
 
   it('spec §6.3: sesiones cerradas sin ninguna entrada de dolor (un respaldo raro)', async () => {
@@ -402,6 +403,27 @@ describe('Progreso: selector de ejercicio (spec §4.2, §6.2)', () => {
       expect.stringContaining('Semana 1'),
     ]);
   });
+
+  it.each(['elegir', 'Cerrar'])(
+    'AC-9 y AC-10 (%s): el foco vuelve al selector aunque el clic no lo enfocara, como en Safari',
+    async (how) => {
+      const env = await threeWeeks();
+      const { user } = await open(env.services);
+      const button = await selector();
+      // WebKit does not focus a button on click, so the dialog finds the body focused.
+      act(() => {
+        button.blur();
+      });
+      fireEvent.click(button);
+      expect(document.activeElement).toBe(document.body);
+
+      const target = how === 'elegir' ? 'Dominadas' : 'Cerrar';
+      await user.click(within(picker()).getByRole('button', { name: target }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(await selector()).toHaveFocus();
+    },
+  );
 
   it('AC-10: "Cerrar" cierra sin cambiar de ejercicio y el foco vuelve al selector', async () => {
     const env = await threeWeeks();
@@ -642,7 +664,7 @@ describe('Progreso: dolor lumbar (spec §4.4, §6.3)', () => {
     const { router, user } = await open(env.services, '/progreso?vista=dolor');
 
     const link = await screen.findByRole('link', {
-      name: 'Full body B, miércoles 6 de enero, dolor 2 de 10',
+      name: 'Full body B, Mié 6 ene, dolor 2 de 10',
     });
     expect(within(link).getByText('Full body B')).toBeInTheDocument();
     expect(within(link).getByText('Mié 6 ene')).toBeInTheDocument();

@@ -31,7 +31,6 @@ const PAIN: PainRow[] = [
     date: 'Sáb 12 dic',
     level: 2,
     warn: false,
-    label: 'Upper, sábado 12 de diciembre, dolor 2 de 10',
   },
   {
     workoutId: 'w1' as ID,
@@ -39,7 +38,6 @@ const PAIN: PainRow[] = [
     date: 'Vie 11 dic',
     level: 5,
     warn: true,
-    label: 'Lower, viernes 11 de diciembre, dolor 5 de 10',
   },
 ];
 
@@ -126,16 +124,26 @@ describe('PainSessionList', () => {
     expect(rows).toHaveLength(2);
   });
 
-  it('AC-5 y AC-30: cada fila es un enlace a su sesión, con el nombre accesible recibido', () => {
+  it('AC-5 y AC-30: cada fila es un enlace a su sesión; su nombre es el texto visible con separadores ocultos (WCAG 2.5.3)', () => {
     renderInRouter(<PainSessionList rows={PAIN} />);
 
     const first = screen.getByRole('link', {
-      name: 'Upper, sábado 12 de diciembre, dolor 2 de 10',
+      name: 'Upper, Sáb 12 dic, dolor 2 de 10',
     });
     expect(first).toHaveAttribute('href', '/historial/w2');
-    expect(
-      screen.getByRole('link', { name: 'Lower, viernes 11 de diciembre, dolor 5 de 10' }),
-    ).toHaveAttribute('href', '/historial/w1');
+    expect(screen.getByRole('link', { name: 'Lower, Vie 11 dic, dolor 5 de 10' })).toHaveAttribute(
+      'href',
+      '/historial/w1',
+    );
+  });
+
+  it('AC-32: sin aria-label; los separadores ", ", ", dolor" y " de 10" solo se oyen', () => {
+    renderInRouter(<PainSessionList rows={PAIN} />);
+
+    const link = screen.getByRole('link', { name: /^Upper,/ });
+    expect(link).not.toHaveAttribute('aria-label');
+    const hidden = [...link.querySelectorAll('.visually-hidden')].map((el) => el.textContent);
+    expect(hidden).toEqual([', ', ', dolor', ' de 10']);
   });
 
   it('AC-30: el nombre, la fecha y el chip con el nivel se ven en la fila', () => {

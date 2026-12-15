@@ -9,7 +9,6 @@ import {
   formatBest,
   formatDelta,
   painPoints,
-  painRowLabel,
   painSummary,
   progressFigures,
   type ExerciseKind,
@@ -319,11 +318,5 @@ describe('fechas y nombres de las filas', () => {
     expect(formatShortDate('2027-02-12' as LocalDate)).toBe('Vie 12 feb');
     expect(formatShortDate('2026-12-12' as LocalDate)).toBe('Sáb 12 dic');
     expect(formatShortDate('2027-09-06' as LocalDate)).toBe('Lun 6 sept');
-  });
-
-  it('AC-30: el nombre accesible de una fila de dolor', () => {
-    expect(painRowLabel('Upper', '2026-12-12' as LocalDate, 2)).toBe(
-      'Upper, sábado 12 de diciembre, dolor 2 de 10',
-    );
   });
 });

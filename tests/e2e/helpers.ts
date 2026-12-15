@@ -397,3 +397,112 @@ export const NOT_A_BACKUP = {
   mimeType: 'application/json',
   buffer: Buffer.from('esto no es json'),
 };
+
+// Spec 012: weeks of closed sessions for "Progreso", written straight into IndexedDB. Open the app
+// on week 10 first (openTodayOn(page, PROGRESS_DAY)); the program starts on Monday 16-nov-2026.
+// Torso A every Monday of weeks 1 to 10 (Press de banca 30 → 55 kg, light in weeks 1, 5 and 9;
+// Dominadas from assistance 15 kg to ballast 5 kg, without week 5; Extensión de tríceps sobre la
+// cabeza en polea in weeks 2 and 3; Plancha only in week 2), and Pierna A without sets every
+// Thursday of weeks 6 to 10, so 15 sessions with pain. The latest is Thursday 21-ene-2027 (3/10).
+
+export const PROGRESS_DAY = '2027-01-22T09:00:00-06:00';
+
+const PROGRESS_EXERCISES = {
+  banca: '01a1e960-d60b-70b0-9bc5-86e186b54b58',
+  dominadas: '01a1e960-d612-7c22-8c83-fd934b7eb862',
+  triceps: '01a1e960-d61f-79df-95a8-a040b4a14991',
+  plancha: '01a1e960-d621-748b-8f0c-7a19b5fadecf',
+};
+const BANCA_KG = [30, 40, 42.5, 45, 35, 47.5, 50, 52.5, 40, 55];
+const DOMINADAS_KG: Partial<Record<number, number>> = { 1: -15, 2: -10, 3: -5, 4: 0, 6: 2.5, 7: 5 };
+const PAIN_LEVELS = [1, 2, 0, 3, 5, 2, 1, 4, 2, 6, 3, 2, 1, 2, 3];
+
+/** The id of the n-th seeded workout (1-based, in date order). */
+export const progressWorkoutId = (n: number) =>
+  `01a1e960-0000-7000-8000-${String(n).padStart(12, '0')}`;
+
+export async function putProgressWeeks(page: Page) {
+  const day = (week: number, weekday: number) =>
+    new Date(Date.UTC(2026, 10, 16 + 7 * (week - 1) + weekday)).toISOString().slice(0, 10);
+  const workouts: object[] = [];
+  const sets: object[] = [];
+  const pain: object[] = [];
+  const add = (
+    week: number,
+    date: string,
+    name: string,
+    logs: [string, number | null, number][],
+  ) => {
+    const n = workouts.length + 1;
+    const id = progressWorkoutId(n);
+    workouts.push({
+      id,
+      templateId: null,
+      name,
+      programWeek: week,
+      date,
+      plannedFor: date,
+      startedAt: `${date}T18:00:00-06:00`,
+      finishedAt: `${date}T18:50:00-06:00`,
+      status: 'completed',
+      items: logs.map(([exerciseId], i) => ({
+        exerciseId,
+        options: [exerciseId],
+        order: i + 1,
+        plannedSets: 1,
+        maxSets: 3,
+        repRange: [6, 10],
+        targetRir: [1, 2],
+      })),
+    });
+    logs.forEach(([exerciseId, weightKg, reps], i) => {
+      sets.push({
+        id: `01a1e960-0001-7000-8000-${String(n * 10 + i).padStart(12, '0')}`,
+        workoutId: id,
+        exerciseId,
+        setNumber: 1,
+        weightKg,
+        reps,
+        rir: 2,
+        done: true,
+        isExtra: false,
+        completedAt: `${date}T18:20:00-06:00`,
+      });
+    });
+    pain.push({
+      id: `01a1e960-0002-7000-8000-${String(n).padStart(12, '0')}`,
+      workoutId: id,
+      date,
+      recordedAt: `${date}T18:50:00-06:00`,
+      level: PAIN_LEVELS[n - 1] ?? 1,
+      redFlags: [],
+    });
+  };
+  const { banca, dominadas, triceps, plancha } = PROGRESS_EXERCISES;
+  for (let week = 1; week <= 10; week++) {
+    const logs: [string, number | null, number][] = [[banca, BANCA_KG[week - 1] ?? 0, 8]];
+    const assisted = DOMINADAS_KG[week];
+    if (assisted !== undefined) logs.push([dominadas, assisted, week < 4 ? 8 : 6]);
+    if (week === 2 || week === 3) logs.push([triceps, 20 + week * 2.5, 12]);
+    if (week === 2) logs.push([plancha, null, 50]);
+    add(week, day(week, 0), 'Torso A', logs);
+    if (week >= 6) add(week, day(week, 3), 'Pierna A', []);
+  }
+  await putRows(page, 'workouts', workouts);
+  await putRows(page, 'sets', sets);
+  await putRows(page, 'painEntries', pain);
+}
+
+/** True once the canvas of the chart has painted pixels (uPlot draws after mounting). */
+export async function chartIsDrawn(page: Page): Promise<boolean> {
+  return page
+    .locator('canvas')
+    .first()
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx || canvas.width === 0) return false;
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) return true;
+      return false;
+    });
+}
