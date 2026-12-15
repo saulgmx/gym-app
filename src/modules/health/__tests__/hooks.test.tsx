@@ -4,7 +4,14 @@ import { Dexie } from 'dexie';
 import { Component, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sequentialIds, type Clock, type ID, type Instant, type LocalDate } from '@/shared/kernel';
-import { createHealth, healthStores, usePainForWorkouts, usePainSummary, type HealthApi } from '..';
+import {
+  createHealth,
+  healthStores,
+  usePainForWorkouts,
+  usePainSummary,
+  useRecentPain,
+  type HealthApi,
+} from '..';
 
 // usePainSummary over the real health module and IndexedDB in memory (RN-HLT-19, contract v1.7).
 
@@ -120,6 +127,12 @@ class TestBoundary extends Component<{ children: ReactNode }, { error: Error | n
   }
 }
 
+function Recent() {
+  const recent = useRecentPain(health, 12);
+  if (recent === undefined) return <p>cargando</p>;
+  return <p>{String(recent.length)} entradas</p>;
+}
+
 function Back() {
   const summary = usePainSummary(health);
   if (summary === undefined) return <p>cargando</p>;
@@ -200,6 +213,52 @@ describe('usePainForWorkouts', () => {
   });
 });
 
+describe('useRecentPain (RN-HLT-22)', () => {
+  const workouts = (entries: { workoutId: ID }[] | undefined) => entries?.map((e) => e.workoutId);
+
+  it('undefined en el primer render y luego [] sin entradas', async () => {
+    const { result } = renderHook(() => useRecentPain(health, 12));
+    expect(result.current).toBeUndefined();
+
+    await waitFor(() => {
+      expect(result.current).toEqual([]);
+    });
+  });
+
+  it('las limit más recientes; se actualiza sola al registrar dolor', async () => {
+    await record('w1', 2, '2026-11-16T19:00:00-06:00');
+    await record('w2', 5, '2026-11-18T19:00:00-06:00');
+    const { result } = renderHook(() => useRecentPain(health, 2));
+    await waitFor(() => {
+      expect(workouts(result.current)).toEqual(['w2', 'w1']);
+    });
+
+    await record('w3', 4, '2026-11-20T19:00:00-06:00');
+
+    await waitFor(() => {
+      expect(workouts(result.current)).toEqual(['w3', 'w2']);
+    });
+  });
+
+  it('con otro limit, undefined hasta tener el suyo (clave limit)', async () => {
+    await record('w1', 2, '2026-11-16T19:00:00-06:00');
+    await record('w2', 5, '2026-11-18T19:00:00-06:00');
+    const { result, rerender } = renderHook(({ limit }) => useRecentPain(health, limit), {
+      initialProps: { limit: 1 },
+    });
+    await waitFor(() => {
+      expect(workouts(result.current)).toEqual(['w2']);
+    });
+
+    rerender({ limit: 2 });
+
+    expect(result.current).toBeUndefined();
+    await waitFor(() => {
+      expect(workouts(result.current)).toEqual(['w2', 'w1']);
+    });
+  });
+});
+
 describe('errores', () => {
   it('RN-HLT-19: un error de la consulta se lanza en el render y lo captura el boundary', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined); // React logs caught errors
@@ -212,6 +271,22 @@ describe('errores', () => {
     render(
       <TestBoundary>
         <Back />
+      </TestBoundary>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('disk failure');
+  });
+
+  it('RN-HLT-22: useRecentPain lanza el error de la consulta en el render', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await record('w1', 4, '2026-11-16T19:00:00-06:00');
+    db.table('painEntries').hook('reading', () => {
+      throw new Error('disk failure');
+    });
+
+    render(
+      <TestBoundary>
+        <Recent />
       </TestBoundary>,
     );
 

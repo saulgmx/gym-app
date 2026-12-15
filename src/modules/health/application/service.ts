@@ -50,6 +50,8 @@ export interface HealthApi {
   hasPainEntry(workoutId: ID): Promise<boolean>;
   // RN-HLT-20 (spec 006): the entry of each id that has one; [] answers without reading.
   getPainForWorkouts(workoutIds: ID[]): Promise<Map<ID, PainEntry>>;
+  // RN-HLT-22 (spec 012): the `limit` most recent entries, latest first (RN-HLT-14).
+  getRecentPain(limit: number): Promise<PainEntry[]>;
   painGate: PainGate;
 }
 
@@ -102,6 +104,8 @@ export function createHealthService(deps: {
       const found = await repository.findByWorkoutIds(workoutIds);
       return new Map(found.map((entry) => [entry.workoutId, entry]));
     },
+
+    getRecentPain: () => Promise.reject(new Error('not implemented: getRecentPain (spec 012 T14)')),
 
     // RN-HLT-18: painGate is the same function.
     hasPainEntry,

@@ -27,3 +27,8 @@ export function usePainForWorkouts(
   );
   return keyed?.key === key ? keyed.value : undefined;
 }
+
+// Spec 012 T13 skeleton; T14 implements it.
+export const useRecentPain: (health: HealthApi, limit: number) => PainEntry[] | undefined = () => {
+  throw new Error('not implemented: useRecentPain (spec 012 T14)');
+};
