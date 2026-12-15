@@ -1,5 +1,6 @@
-import type { ID, LocalDate } from '@/shared/kernel';
-import type { BestSet, DoneSet } from './best-set';
+import { addDays, type ID, type LocalDate } from '@/shared/kernel';
+import { beats, bestOf, type BestSet, type DoneSet } from './best-set';
+import { manualWindow, touchesWindow } from './deload';
 import type { ExerciseMetric } from './types';
 
 // Weekly progress (contract §3 and §6.3, plan of spec 012 §6.1 and §6.2): RN-PRG-25 and 26.
@@ -45,10 +46,46 @@ export interface DefaultExerciseInput {
   candidates: readonly ID[];
 }
 
-export const weeklyBest: (input: WeeklyBestInput) => WeeklyBest[] = () => {
-  throw new Error('Not implemented (spec 012 T4)');
-};
+/** RN-PRG-25: the best set of each program week, ascending. */
+export function weeklyBest(input: WeeklyBestInput): WeeklyBest[] {
+  const byWeek = new Map<number, Omit<WeeklyBest, 'light'>>();
 
-export const defaultExerciseId: (input: DefaultExerciseInput) => ID | null = () => {
-  throw new Error('Not implemented (spec 012 T4)');
-};
+  for (const session of input.sessions) {
+    // (b) Only sessions of the current program; (c) a session without sets has no best.
+    if (session.programWeek === null || session.date < input.startDate) continue;
+    const best = bestOf(input.metric, session.sets);
+    if (best === null) continue;
+
+    const week = session.programWeek;
+    const previous = byWeek.get(week);
+    // (d), (e) The best set; on a tie, the most recent date and then the last of the input.
+    const wins =
+      previous === undefined ||
+      beats(best, previous) ||
+      (!beats(previous, best) && session.date >= previous.date);
+    if (wins) byWeek.set(week, { ...best, week, workoutId: session.workoutId, date: session.date });
+  }
+
+  // (i) to (k) Light by the plan, or by any of its 7 days inside the last manual deload.
+  const manual = input.manualDeloadFrom === null ? null : manualWindow(input.manualDeloadFrom);
+  const isLight = (week: number) => {
+    if (input.lightWeeks.includes(week)) return true;
+    if (manual === null) return false;
+    return touchesWindow(manual, addDays(input.startDate, 7 * (week - 1)));
+  };
+
+  return [...byWeek.values()]
+    .sort((a, b) => a.week - b.week)
+    .map((row) => ({ ...row, light: isLight(row.week) }));
+}
+
+/** RN-PRG-26: the exercise "Progreso" opens with. */
+export function defaultExerciseId(input: DefaultExerciseInput): ID | null {
+  const done = [...input.latest]
+    .sort((a, b) => a.order - b.order)
+    .map((item) => item.exerciseId)
+    .filter((exerciseId) => input.doneInLatest.has(exerciseId))
+    // (x') An exercise outside the catalog has no progress to show.
+    .filter((exerciseId) => input.candidates.includes(exerciseId));
+  return done.find(input.isPrimary) ?? done[0] ?? input.candidates[0] ?? null;
+}

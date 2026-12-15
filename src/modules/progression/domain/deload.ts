@@ -18,6 +18,14 @@ export function manualWindow(from: LocalDate): { from: LocalDate; to: LocalDate 
   return { from, to: addDays(from, MANUAL_DAYS - 1) };
 }
 
+/** The 7 days from `monday` share at least one day with the manual deload window (RN-PRG-21, 25). */
+export function touchesWindow(
+  window: { from: LocalDate; to: LocalDate },
+  monday: LocalDate,
+): boolean {
+  return window.from <= addDays(monday, 6) && window.to >= monday;
+}
+
 export interface StalledInput {
   today: LocalDate;
   /** Any order; the ones outside S1-S4 are ignored. */
@@ -53,7 +61,7 @@ export function isStalled(input: StalledInput): boolean {
   const manual = input.manualDeloadFrom === null ? null : manualWindow(input.manualDeloadFrom);
   const isDeload = (monday: LocalDate) =>
     input.scheduledDeloadWeeks.includes(monday) ||
-    (manual !== null && manual.from <= addDays(monday, 6) && manual.to >= monday);
+    (manual !== null && touchesWindow(manual, monday));
 
   // (g) Each pair (S1-S2, S2-S3, S3-S4) has to be "without progress".
   const pairs = [
