@@ -73,6 +73,16 @@ El archivo `specs/NNN-<feature>/spec.md` lleva tres partes con las secciones que
 - **Antes de abrir un PR que toca algo compartido** (barra de pestañas, rutas, "Hoy", componentes de varias páginas): correr los E2E en local, no solo en la tarea de E2E. Una pestaña nueva rompió una prueba que contaba las pestañas y el CI falló (PR #55).
 - Las trampas conocidas al probar y depurar están en [`guia-de-desarrollo.md`](guia-de-desarrollo.md).
 
+### Ejecución delegada
+
+Algunas tareas las escribe un modelo local, Qwen, lanzado por Claude Code ([ADR-0014](adr/0014-ejecucion-delegada-modelo-local.md)). La columna `Resp.` de `tasks.md` dice quién hace cada tarea: `C` (Claude Code), `Q` (Qwen) o `U` (el dueño del producto, con su dispositivo o una decisión).
+
+- **Qué puede ser `Q`:** una hoja (componente o sección de UI y su CSS, código repetitivo) con un solo objetivo, como máximo unos pocos archivos listados en la tarea, sin conexiones entre módulos y verificable por comando. Nunca el dominio de `progression` o `health`, esquemas o migraciones de Dexie, ni la restricción lumbar.
+- **Pruebas:** las escribe Claude Code antes de delegar, con su commit en rojo local; Qwen no las edita.
+- **Cómo:** brief autocontenido en `~/qwen-calib/<tarea>/`, worktree aparte desde el commit en rojo, calentamiento del modelo y `~/qwen-calib/run-qwen.sh <tarea> <intento> qwen3.8-27b-splash` en segundo plano mientras sigue el resto del punto de control.
+- **Verificación:** la de la tarea, mutaciones a mano y que el diff solo toque los archivos permitidos. Hasta 3 intentos; después la tarea se escala a Claude Code y se marca ⚠ con el motivo.
+- **Registro:** la nota de la tarea en `tasks.md` lleva modelo, intento, duración, turnos, errores, mutaciones y ediciones del revisor; el commit lleva `Implemented-by: <modelo> (attempt n/3)`.
+
 ### Ramas, commits y PRs
 
 - Una rama y un PR por punto de control (A, B, C… de `tasks.md`); un commit por tarea.
