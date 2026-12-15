@@ -111,8 +111,9 @@ const tab = (name: 'Ejercicio' | 'Dolor lumbar') => screen.findByRole('tab', { n
 const selector = () => screen.findByRole('button', { name: /^Ejercicio/ });
 const picker = () => screen.getByRole('dialog', { name: 'Elige un ejercicio' });
 /** The value of a figure ("Última semana", "Mejor marca", "Desde sem. N"). */
-const figure = (label: string) =>
+const rawFigure = (label: string) =>
   screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+const figure = (label: string) => rawFigure(label)?.replace(/\u00a0/g, ' ');
 /** The props the stub got. Typed here: only src/app/pages/progress may import Chart, also for
  *  types (dependency-cruiser `chart-only-in-lazy-pages`). */
 interface StubProps {
@@ -530,6 +531,8 @@ describe('Progreso: cifras, gráfica y lista del ejercicio (spec §4.3, §6.2)',
     expect(within(chart).getByText('Peso corporal')).toBeInTheDocument();
     expect(within(chart).getByText('Asist. 10 kg')).toBeInTheDocument();
     expect(chartProps().yRange).toEqual([-10, 0]);
+    // T25: at 320 px the number and its unit never split ("Asist. 5 / kg").
+    expect(rawFigure('Última semana')).toBe('Asist. 5\u00a0kg');
     expect(figure('Desde sem. 2')).toBe('—');
   });
 

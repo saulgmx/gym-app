@@ -9,6 +9,6 @@
     "name": "Progreso, cargado aparte (spec 012)",
     "path": ["dist/assets/*.js", "!dist/assets/index-*.js", "!dist/assets/workbox-window*.js"],
     "gzip": true,
-    "limit": "40 kB"
+    "limit": "33 kB"
   }
 ]

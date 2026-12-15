@@ -72,6 +72,10 @@ export function ExercisePanel({
   );
 }
 
+/** The figures are narrow (a third of 320 px): a no-break space keeps "5 kg" together, so
+ *  "Lastre 5 kg" wraps before the number and not before the unit (T25). */
+const keepUnit = (text: string) => text.replace(/ (kg|reps|s)\b/g, '\u00a0$1');
+
 function ExerciseDetail({ current }: { current: ExerciseProgress }) {
   const { exercise, weeks } = current;
   // Chart compares `points` by identity (shared.md §4): a new array would rebuild uPlot.
@@ -93,15 +97,15 @@ function ExerciseDetail({ current }: { current: ExerciseProgress }) {
       <dl className={styles.figures}>
         <div className={styles.figure}>
           <dt>{PROGRESS_TEXTS.lastWeek}</dt>
-          <dd>{figures.last}</dd>
+          <dd>{keepUnit(figures.last)}</dd>
         </div>
         <div className={styles.figure}>
           <dt>{PROGRESS_TEXTS.bestMark}</dt>
-          <dd>{figures.best}</dd>
+          <dd>{keepUnit(figures.best)}</dd>
         </div>
         <div className={styles.figure}>
           <dt>{formatSinceLabel(figures.since.week)}</dt>
-          <dd data-accent="">{figures.since.text}</dd>
+          <dd data-accent="">{keepUnit(figures.since.text)}</dd>
         </div>
       </dl>
       <ProgressChart
