@@ -6,6 +6,7 @@ import {
   getDayPlan,
   getPosition,
   getWeekPlan,
+  lightWeeks,
   type PlanSnapshot,
 } from '../domain/schedule';
 import type {
@@ -512,5 +513,43 @@ describe('applyDeload (spec 011)', () => {
     expect(plan.plannedItems.map(unchanged)).toEqual(original.plannedItems.map(unchanged));
     expect(plan.plannedItems[0]?.note).toBe('Pelvis pegada al respaldo');
     expect(plan.plannedItems[1]?.alternatives).toHaveLength(2);
+  });
+});
+
+describe('lightWeeks (spec 012)', () => {
+  it('RN-PLN-31: las semanas con factor menor que 1 y todas las de un bloque de descarga', () => {
+    expect(lightWeeks([block1, block2, deload])).toEqual([1, 6]);
+  });
+
+  it('RN-PLN-31 (n): un factor de 1 o sin entrada no es ligera', () => {
+    const full = { ...block2, weekFactors: { 4: 1 } };
+    expect(lightWeeks([full])).toEqual([]);
+    expect(lightWeeks([{ ...block2, weekFactors: { 4: 0.99 } }])).toEqual([4]);
+  });
+
+  it('RN-PLN-31: un bloque de descarga marca todas sus semanas, sean cuales sean sus factores', () => {
+    const long = { ...deload, startWeek: 6, endWeek: 8, weekFactors: { 7: 1 } };
+    expect(lightWeeks([long])).toEqual([6, 7, 8]);
+  });
+
+  it('RN-PLN-31: un factor con una semana fuera de su bloque no la marca', () => {
+    // RN-PLN-15 (g) lo rechaza en el seed; locate solo lee el factor del bloque de la semana.
+    expect(lightWeeks([{ ...block2, weekFactors: { 2: 0.7 } }])).toEqual([]);
+  });
+
+  it('RN-PLN-31 (o): bloques desordenados dan un resultado ascendente y sin repetidos', () => {
+    const early = { ...block1, weekFactors: { 1: 0.7, 3: 0.8 } };
+    const overlapping = { ...deload, startWeek: 3, endWeek: 3 };
+    expect(lightWeeks([deload, overlapping, block2, early])).toEqual([1, 3, 6]);
+  });
+
+  it('RN-PLN-31 (o): sin bloques → []', () => {
+    expect(lightWeeks([])).toEqual([]);
+  });
+
+  it('RN-PLN-31: no modifica la entrada', () => {
+    const blocks = Object.freeze([deload, block1].map((b) => Object.freeze({ ...b })));
+    expect(lightWeeks(blocks)).toEqual([1, 6]);
+    expect(blocks.map((b) => b.id)).toEqual([deload.id, block1.id]);
   });
 });

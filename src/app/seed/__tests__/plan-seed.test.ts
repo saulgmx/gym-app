@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createPlan, planStores, type PlanApi, type TodayPlan } from '@/modules/plan';
+import { createPlan, lightWeeks, planStores, type PlanApi, type TodayPlan } from '@/modules/plan';
 import { fixedClock, type LocalDate } from '@/shared/kernel';
 import planSeed from '../plan-seed.json';
 import expectedSummary from './plan-seed.summary.md?raw';
@@ -202,6 +202,10 @@ describe('seed real del plan', () => {
         Array.from({ length: b.endWeek - b.startWeek + 1 }, (_, i) => b.startWeek + i),
       );
       expect(weeks).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    });
+
+    it('RN-PLN-31 (m): las semanas ligeras son la 1, 5, 9 y 15 (spec 012)', async () => {
+      expect(lightWeeks(await plan.getBlocks())).toEqual([1, 5, 9, 15]);
     });
 
     it('ningún ejercicio high en el catálogo (P-1, RN-PLN-07)', () => {
