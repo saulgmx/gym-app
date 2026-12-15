@@ -62,4 +62,11 @@ describe('short names with a period', () => {
     expect(formatWeekRange('2026-11-16' as LocalDate)).toBe('16-22 nov');
     expect(formatWeekRange('2026-11-30' as LocalDate)).toBe('30 nov-6 dic');
   });
+
+  it('spec 012 AC-13 y AC-30: formatShortDate → "Vie 12 feb", sin punto', async () => {
+    const { formatShortDate } = await importFormatDate();
+
+    expect(formatShortDate('2027-02-12' as LocalDate)).toBe('Vie 12 feb');
+    expect(formatShortDate('2026-12-12' as LocalDate)).toBe('Sáb 12 dic');
+  });
 });
