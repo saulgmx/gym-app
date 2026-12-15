@@ -1,9 +1,11 @@
 import type { JSX } from 'react';
+import { Link } from 'react-router';
 import type { ID } from '@/shared/kernel';
+import { PROGRESS_TEXTS } from './texts';
+import styles from './PainSessionList.module.css';
 
-// "Por sesión" (spec 012 §6.3): the detail of the pain chart and its accessible alternative; each
-// row opens the session in "Historial". A leaf: it gets the rows already formatted by PainPanel.
-// Skeleton of T21; T22 writes the body.
+// "Por sesión" (spec 012 §6.3): the back pain of each closed session; each row opens it in
+// "Historial". A leaf: the panels own the data; it gets the rows already formatted.
 
 export interface PainRow {
   workoutId: ID;
@@ -24,6 +26,30 @@ export interface PainSessionListProps {
   rows: readonly PainRow[];
 }
 
-export const PainSessionList: (props: PainSessionListProps) => JSX.Element = () => {
-  throw new Error('spec 012 T22');
-};
+export function PainSessionList({ rows }: PainSessionListProps): JSX.Element {
+  return (
+    <section className={styles.section}>
+      <h2>{PROGRESS_TEXTS.bySession}</h2>
+      <ul className={styles.list}>
+        {rows.map((row) => (
+          <li key={row.workoutId}>
+            <Link to={`/historial/${row.workoutId}`} aria-label={row.label} className={styles.row}>
+              <span className={styles.name}>{row.name}</span>{' '}
+              <span className={styles.date}>{row.date}</span>{' '}
+              <span
+                className={styles.chip}
+                data-level={row.level}
+                data-warn={row.warn ? '' : undefined}
+              >
+                {row.level}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link to="/historial" className={styles.seeAll}>
+        {PROGRESS_TEXTS.seeAll}
+      </Link>
+    </section>
+  );
+}

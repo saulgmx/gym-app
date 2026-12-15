@@ -1,0 +1,30 @@
+.card {
+  margin-top: 1.25rem;
+  padding: 1.25rem 1rem;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.0625rem;
+}
+
+.card p {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+}
+
+/* The app's main button, as StartWorkoutButton's. */
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  border-radius: var(--radius-button);
+  background: var(--accent);
+  padding: 0 1rem;
+  color: var(--bg);
+  font-weight: 600;
+  text-decoration: none;
+}

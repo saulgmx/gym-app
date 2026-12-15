@@ -1,7 +1,9 @@
 import type { JSX } from 'react';
+import { PROGRESS_TEXTS } from './texts';
+import styles from './WeekList.module.css';
 
-// "Por semana" (spec 012 §6.2): the detail of the exercise chart and its accessible alternative.
-// A leaf: it gets the rows already formatted by ExercisePanel. Skeleton of T21; T22 writes the body.
+// "Por semana" (spec 012 §6.2): the best set of each week of an exercise.
+// A leaf: the panels own the data; it gets the rows already formatted and is not interactive.
 
 export interface WeekRow {
   week: number;
@@ -20,6 +22,27 @@ export interface WeekListProps {
   rows: readonly WeekRow[];
 }
 
-export const WeekList: (props: WeekListProps) => JSX.Element = () => {
-  throw new Error('spec 012 T22');
-};
+export function WeekList({ rows }: WeekListProps): JSX.Element {
+  return (
+    <section className={styles.section}>
+      <h2>{PROGRESS_TEXTS.byWeek}</h2>
+      <ul className={styles.list}>
+        {rows.map((row, i) => (
+          <li key={row.week} className={styles.row} data-latest={i === 0 ? '' : undefined}>
+            <span className={styles.title}>{row.title}</span>{' '}
+            <span className={styles.meta}>
+              <span>{row.date}</span>
+              {row.light && (
+                <>
+                  {' '}
+                  <span>{PROGRESS_TEXTS.light}</span>
+                </>
+              )}
+            </span>{' '}
+            <span className={styles.value}>{row.value}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
