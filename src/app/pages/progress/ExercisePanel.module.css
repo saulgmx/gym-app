@@ -1,0 +1,79 @@
+/* The "Ejercicio" tab (spec 012 §6.2; design §2). */
+
+/* The selector: 56 px, the label over the name, a chevron. */
+.selector {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 3.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.selectorLabel {
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.selectorName {
+  grid-column: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.chevron {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+}
+
+.figure {
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  padding: 0.75rem;
+}
+
+.figure dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.figure dd {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-heading);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* "Desde sem. N" in --accent (design §2). */
+.figure dd[data-accent] {
+  color: var(--accent);
+}
+
+.summary {
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+}

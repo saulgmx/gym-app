@@ -1,0 +1,5 @@
+/* "Progreso" (spec 012 §6.1): the week of the program under the heading, as "Hoy". */
+.subtitle {
+  margin: -0.25rem 0 1rem;
+  color: var(--text-muted);
+}

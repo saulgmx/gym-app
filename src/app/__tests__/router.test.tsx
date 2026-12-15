@@ -1,10 +1,14 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeTestDatabases, renderRoute, tapToNavigate } from './test-app';
 
 // Spec 000 AC-22, AC-24, AC-25 and §6 (empty pages, document titles), on the real route table.
 // Spec 006 AC-1 to AC-3 (Historial) and spec 007 AC-1 and AC-2 (Ajustes).
+
+// jsdom has no canvas nor matchMedia, which uPlot needs on import: Chart is replaced (spec 012
+// plan §6.3), as in progress-page.test.tsx.
+vi.mock('@/shared/ui/Chart', () => ({ Chart: () => null }));
 
 // Pages read AppContext, so routes render with real test services (spec 001 plan §6.11).
 const renderAt = (path: string) => renderRoute(path);
@@ -38,7 +42,7 @@ describe('app router', () => {
     expect(router.state.location.pathname).toBe('/progreso');
     expect(screen.getByRole('heading', { level: 1, name: 'Progreso' })).toBeInTheDocument();
     // The page loads apart (spec 012 plan §6.3): its text arrives after the chunk.
-    expect(await screen.findByText('Aún no hay entrenamientos registrados.')).toBeInTheDocument();
+    expect(await screen.findByText('Aún no hay series guardadas')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Progreso' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Hoy' })).not.toHaveAttribute('aria-current');
   });

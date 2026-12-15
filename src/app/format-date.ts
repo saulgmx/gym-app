@@ -47,6 +47,12 @@ export function formatShortDateTitle(date: LocalDate): string {
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${String(instant.getUTCDate())} ${month}`;
 }
 
+/** "Vie 12 feb": a row of "Progreso" (spec 012 §6.2 and §6.3). Without periods, as above. */
+export function formatShortDate(date: LocalDate): string {
+  const month = shortMonth.format(new Date(`${date}T00:00:00Z`)).replace('.', '');
+  return `${formatShortDay(date)} ${month}`;
+}
+
 /** "16-22 nov", or "30 nov-6 dic" when the week crosses a month (also a year, without it): the
  *  week of a history group (spec 006 §6.1). The month has no period, as in formatShortDateTitle. */
 export function formatWeekRange(weekStart: LocalDate): string {

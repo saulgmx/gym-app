@@ -206,6 +206,7 @@ export function useDeloadStatus(progression: ProgressionApi, today: LocalDate): 
 export function useProgress(progression: ProgressionApi, today: LocalDate): Progress | undefined;                  // spec 012
 export { SuggestionBanner } from './ui';                              // ({ suggestion }: { suggestion: Suggestion }); plan de la 010 §6.3
 export { manualWindow } from './domain';                              // RN-PRG-22; "Hoy" la usa para la fecha del diálogo de activar (spec 011 T15)
+export { beats } from './domain';                                     // RN-PRG-21; "Mejor marca" de "Progreso" (spec 012 T19)
 
 // Después: getSettings, updateSettings (014); getWeeklyVolume (v1.1); NextSessionList.
 ```
@@ -372,5 +373,7 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 14. **Spec 011, T15 (14-dic-2026):** `manualWindow` sale por `index.ts`: "Hoy" la usa para la fecha del diálogo de activar ("Hasta el domingo 7 de febrero…"), así que los 7 días de RN-PRG-22 siguen en un solo sitio. Aprobado por el dueño del producto con las recomendaciones del punto de control C.
 
 15. **Plan de la spec 012 (14-dic-2026):** la mejor serie sale de `deload.ts` a `domain/best-set.ts` (`bestOf`, `beats`), sin cambiar RN-PRG-21. Nuevas: `weeklyBest` (RN-PRG-25), `defaultExerciseId` (RN-PRG-26), `getProgress` y `useProgress`, con los casos de §6.3. `createProgression` pide además `training.listWorkouts` y `plan.getBlocks`. `useProgress` lanza sus errores, a diferencia de los hooks de la 010 y la 011: sin progreso no hay pantalla que mostrar, mientras que una sugerencia que falla no debe impedir entrenar. Las semanas ligeras del plan vienen de `plan.lightWeeks` (RN-PLN-31); las del deload manual se calculan aquí, porque `manualDeloadFrom` es de este módulo.
+
+16. **Spec 012, T19 (14-dic-2026):** `beats` sale por `index.ts`: la cifra "Mejor marca" de "Progreso" elige la mejor de las semanas con la misma comparación de RN-PRG-21, sin copiarla en `app`. Aprobado por el dueño del producto con las recomendaciones del punto de control D.
 
 Preguntas abiertas: ninguna.

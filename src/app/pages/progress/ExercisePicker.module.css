@@ -1,0 +1,76 @@
+/* The sheet "Elige un ejercicio" (spec 012 §6.2). It scrolls on its own when the list is long. */
+.sheet {
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.close {
+  min-height: var(--touch-min);
+  border: none;
+  background: transparent;
+  padding: 0 0.5rem;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.group + .group {
+  margin-top: 1rem;
+}
+
+.group h3 {
+  margin: 0 0 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.list {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 48 px; the chosen one with an --accent border and text (aria-pressed). */
+.option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: transparent;
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.option[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}

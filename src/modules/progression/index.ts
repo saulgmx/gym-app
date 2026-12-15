@@ -31,6 +31,8 @@ export function createProgression(deps: ProgressionDeps): ProgressionApi {
 
 // RN-PRG-22: the 7 days of a manual deload, for the date of "Hoy"'s dialog (contract decision 14).
 export { manualWindow } from './domain/deload';
+// RN-PRG-21: the comparison of the best set, for "Mejor marca" in "Progreso" (spec 012 T19).
+export { beats } from './domain/best-set';
 export { progressionStores } from './infrastructure/schema';
 export { useDeloadStatus, useProgress, useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
