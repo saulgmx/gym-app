@@ -13,6 +13,7 @@ import {
   noticeOf,
   overThresholdTwice,
   persistentAlert,
+  recentPain,
 } from '../domain/pain';
 import type {
   HealthError,
@@ -50,6 +51,8 @@ export interface HealthApi {
   hasPainEntry(workoutId: ID): Promise<boolean>;
   // RN-HLT-20 (spec 006): the entry of each id that has one; [] answers without reading.
   getPainForWorkouts(workoutIds: ID[]): Promise<Map<ID, PainEntry>>;
+  // RN-HLT-22 (spec 012): the `limit` most recent entries, latest first (RN-HLT-14).
+  getRecentPain(limit: number): Promise<PainEntry[]>;
   painGate: PainGate;
 }
 
@@ -102,6 +105,10 @@ export function createHealthService(deps: {
       const found = await repository.findByWorkoutIds(workoutIds);
       return new Map(found.map((entry) => [entry.workoutId, entry]));
     },
+
+    // RN-HLT-22: every entry, as getPainSummary, because an Instant does not sort as text
+    // (ADR-0009); recentPain orders them as RN-HLT-14.
+    getRecentPain: async (limit) => recentPain(await repository.listAll(), limit),
 
     // RN-HLT-18: painGate is the same function.
     hasPainEntry,

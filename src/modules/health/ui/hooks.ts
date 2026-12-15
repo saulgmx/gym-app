@@ -27,3 +27,13 @@ export function usePainForWorkouts(
   );
   return keyed?.key === key ? keyed.value : undefined;
 }
+
+// RN-HLT-22 (spec 012): the pain series of "Progreso". Keyed by `limit`, as usePainForWorkouts,
+// so another limit reads as loading; it throws its errors in the render, as usePainSummary.
+export function useRecentPain(health: HealthApi, limit: number): PainEntry[] | undefined {
+  const keyed = useLiveQuery(
+    async () => ({ key: limit, value: await health.getRecentPain(limit) }),
+    [health, limit],
+  );
+  return keyed?.key === limit ? keyed.value : undefined;
+}

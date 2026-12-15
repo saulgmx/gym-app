@@ -476,6 +476,69 @@ describe('getPainForWorkouts', () => {
   });
 });
 
+describe('getRecentPain (RN-HLT-22)', () => {
+  /** Records one entry per workout, an hour apart, in this order: w1 is the oldest. */
+  async function recordInOrder(workoutIds: string[]) {
+    const ctx = setup();
+    for (const [i, workoutId] of workoutIds.entries()) {
+      ctx.time.set(`2026-11-${String(16 + i)}T19:00:00-06:00`);
+      okValue(
+        await ctx.health.recordPain(id(workoutId), {
+          level: i,
+          redFlags: [],
+          date: date(`2026-11-${String(16 + i)}`),
+        }),
+      );
+    }
+    return ctx;
+  }
+
+  const workouts = (entries: PainEntry[]) => entries.map((e) => e.workoutId);
+
+  it('(p) las limit más recientes, la más reciente primero, con la entrada guardada', async () => {
+    const { db, health } = await recordInOrder(['w1', 'w2', 'w3', 'w4']);
+    const stored = await entries(db);
+
+    const recent = await health.getRecentPain(2);
+
+    expect(workouts(recent)).toEqual(['w4', 'w3']);
+    expect(recent[0]).toEqual(stored.find((e) => e.workoutId === 'w4'));
+    expect(workouts(await health.getRecentPain(3))).toEqual(['w4', 'w3', 'w2']);
+  });
+
+  it('(p) con menos entradas que limit, todas', async () => {
+    const { health } = await recordInOrder(['w1', 'w2']);
+    expect(workouts(await health.getRecentPain(12))).toEqual(['w2', 'w1']);
+  });
+
+  it('(q) con offsets distintos ordena por instante, no por string', async () => {
+    // 10:00+01:00 is 09:00Z and comes BEFORE 09:30Z, though it sorts after it as a string.
+    const { health, time } = setup(openDb(), '2026-11-17T10:00:00+01:00');
+    okValue(
+      await health.recordPain(id('madrid'), { level: 5, redFlags: [], date: date('2026-11-17') }),
+    );
+    time.set('2026-11-17T09:30:00+00:00');
+    okValue(
+      await health.recordPain(id('londres'), { level: 2, redFlags: [], date: date('2026-11-17') }),
+    );
+
+    expect(workouts(await health.getRecentPain(2))).toEqual(['londres', 'madrid']);
+  });
+
+  it('(s) limit ≤ 0 o sin entradas → []', async () => {
+    const { health } = await recordInOrder(['w1']);
+    expect(await health.getRecentPain(0)).toEqual([]);
+    expect(await health.getRecentPain(-1)).toEqual([]);
+    expect(await setup().health.getRecentPain(5)).toEqual([]);
+  });
+
+  it('RN-HLT-16: si la base falla, rechaza', async () => {
+    const { db, health } = setup();
+    db.close();
+    await expect(health.getRecentPain(5)).rejects.toMatchObject({ name: 'DatabaseClosedError' });
+  });
+});
+
 describe('fallos del almacenamiento', () => {
   it('RN-HLT-16: si la base falla, recordPain, getPainSummary, hasPainEntry y getPainForWorkouts rechazan', async () => {
     const { db, health } = setup();

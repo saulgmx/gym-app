@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ID, LocalDate } from '@/shared/kernel';
-import type { ProgressionApi } from '../application/service';
+import type { Progress, ProgressionApi } from '../application/service';
 import type { DeloadStatus, Suggestion } from '../domain/types';
 
 // Reactive suggestion queries (docs/modules/progression.md §4, plan of spec 010 §6.2). They live in
@@ -62,5 +62,19 @@ export function useDeloadStatus(
       return { key: today, value: null };
     }
   }, [progression, today]);
+  return keyed?.key === today ? keyed.value : undefined;
+}
+
+// Spec 012 (contract §4, plan §6.2): the "Ejercicio" tab of "Progreso", keyed by the date. It
+// follows the tables that plan's and training's APIs read and progressionSettings, so it changes
+// by itself when a session closes (AC-34), a manual deload starts or a backup is restored.
+// Unlike the hooks above it throws its errors in the render, for the route's error boundary
+// (AC-36): the screen has nothing to show without it, while a failed suggestion must not block
+// training.
+export function useProgress(progression: ProgressionApi, today: LocalDate): Progress | undefined {
+  const keyed = useLiveQuery(
+    async () => ({ key: today, value: await progression.getProgress(today) }),
+    [progression, today],
+  );
   return keyed?.key === today ? keyed.value : undefined;
 }
