@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+### Añadido
+
+- **Progreso** (spec 012): la pestaña "Progreso" muestra, por ejercicio, la mejor serie de cada semana en una gráfica de línea con las semanas ligeras o de descarga marcadas, la última semana, la mejor marca, el avance desde la primera semana normal y la lista por semana; también funciona con asistencia y lastre. La pestaña "Dolor lumbar" grafica el dolor de las últimas 12 sesiones con la banda de alerta y lista cada sesión con enlace a su detalle. Se elige el ejercicio en una hoja, la pestaña queda en la URL y todo funciona sin conexión. La gráfica (uPlot) se carga aparte, solo al abrir "Progreso"; la base y el respaldo no cambian.
+
 ## [0.4.0] - 2026-12-14
 
 Cierra la spec 011.
