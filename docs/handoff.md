@@ -4,16 +4,16 @@
 
 ## Estado
 
-- **Versión:** `v0.4.0`, publicada el 14-dic-2026 con el PR #122. El tag apunta a `9783374`. `CHANGELOG.md` tiene en `[Sin publicar]` la pestaña "Progreso" (spec 012).
-- **Producción** (https://gym.saulgmx.com) sirve `v0.4.0`. **Desarrollo:** https://gym-dev-saulgmx.vercel.app sirve `main`.
-- **Spec 012 (progreso): hecha.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E: E2E y dos arreglos) y #131 (cierre). Verificada en el iPhone en desarrollo con un respaldo de prueba (T27); el tiempo de abrir "Progreso" no se anotó.
+- **Versión:** `v0.5.0`, publicada el 14-dic-2026 con el PR #132. El tag apunta a `4f69f67`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
+- **Producción** (https://gym.saulgmx.com) sirve `v0.5.0` (comprobado: el bundle trae `/progreso` y el trozo de "Progreso" trae el arreglo de las filas de dolor). **Desarrollo:** https://gym-dev-saulgmx.vercel.app, igual que producción.
+- **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; anotar el tiempo de abrir "Progreso" (no se anotó en T27); comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
+- **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
 - **ADR-0014 aceptado** (14-dic-2026): 0 de 7 tareas `Q` escaladas. Reglas en `docs/README.md`, "Ejecución delegada".
 - **Presupuesto:** "Initial JS" 187.01 kB de 200 kB; el trozo de "Progreso" mide 27.87 kB, con límite de 33 kB.
 
 ## Siguiente tarea
 
-1. **Release `v0.5.0`** con [`release.md`](release.md), después de fusionar el #131: PR `chore/release-v0.5.0`, tag y `production`. En el iPhone, después de actualizar producción: abrir "Progreso" con los datos reales (pocos o ninguno: el programa reinicia el 4-ene-2027) y anotar el tiempo de abrirla. Con la versión publicada, revisar de paso en el iPhone los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
-2. **Spec 013 (peso corporal, RF-34):** tabla `bodyMetrics` (base v5), registro y gráfica con meta semanal, respaldo. Empieza por el diseño y la spec (`docs/templates/`); reutiliza `shared/ui/Chart` desde una página cargada aparte (dependency-cruiser `chart-only-in-lazy-pages`).
+**Spec 013 (peso corporal, RF-34):** tabla `bodyMetrics` (base v5), registro y gráfica con meta semanal, respaldo. Empieza por el diseño y la spec (`docs/templates/`); reutiliza `shared/ui/Chart` desde una página cargada aparte (dependency-cruiser `chart-only-in-lazy-pages`). Antes, el 4-ene-2027 reinicia el programa: a fin de diciembre se cambia `startDate` a `2027-01-04` con un respaldo.
 
 ## Avisos
 
@@ -26,4 +26,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos con la release v0.5.0 (cierra la spec 012). Lee primero docs/README.md, docs/handoff.md y docs/release.md. Guíame paso a paso."
+"Vamos con la spec 013 (peso corporal). Lee primero docs/README.md y docs/handoff.md. Empecemos por el diseño. Guíame paso a paso."
