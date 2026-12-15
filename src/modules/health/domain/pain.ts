@@ -4,6 +4,7 @@ import {
   RED_FLAGS,
   type HealthError,
   type PainAssessment,
+  type PainEntry,
   type PainNoticeInfo,
   type PainReading,
   type PainStatus,
@@ -152,3 +153,8 @@ export function noticeOf(
   }
   return null;
 }
+
+/** RN-HLT-22 (spec 012): the `limit` latest entries, in the order of RN-HLT-14. */
+export const recentPain: (entries: readonly PainEntry[], limit: number) => PainEntry[] = () => {
+  throw new Error('Not implemented (spec 012 T7)');
+};
