@@ -1,4 +1,4 @@
-import { err, ok, type Result } from '@/shared/kernel';
+import { compareInstants, err, ok, type Result } from '@/shared/kernel';
 import { BAND_MESSAGES, EMERGENCY_MESSAGE, NOTICE_MESSAGES, RED_FLAG_MESSAGE } from './messages';
 import {
   RED_FLAGS,
@@ -154,7 +154,17 @@ export function noticeOf(
   return null;
 }
 
+/** RN-HLT-14: latest first by instant (never as strings, ADR-0009); equal instants by the greater id. */
+export function latestFirst(entries: readonly PainEntry[]): PainEntry[] {
+  return [...entries].sort((a, b) => {
+    const byInstant = compareInstants(b.recordedAt, a.recordedAt);
+    if (byInstant !== 0) return byInstant;
+    // Greater id first; code-unit order, as UUIDv7 sorts (ADR-0009), not localeCompare.
+    return Number(a.id < b.id) - Number(a.id > b.id);
+  });
+}
+
 /** RN-HLT-22 (spec 012): the `limit` latest entries, in the order of RN-HLT-14. */
-export const recentPain: (entries: readonly PainEntry[], limit: number) => PainEntry[] = () => {
-  throw new Error('Not implemented (spec 012 T7)');
-};
+export function recentPain(entries: readonly PainEntry[], limit: number): PainEntry[] {
+  return limit > 0 ? latestFirst(entries).slice(0, limit) : [];
+}
