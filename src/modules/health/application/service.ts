@@ -13,6 +13,7 @@ import {
   noticeOf,
   overThresholdTwice,
   persistentAlert,
+  recentPain,
 } from '../domain/pain';
 import type {
   HealthError,
@@ -105,7 +106,9 @@ export function createHealthService(deps: {
       return new Map(found.map((entry) => [entry.workoutId, entry]));
     },
 
-    getRecentPain: () => Promise.reject(new Error('not implemented: getRecentPain (spec 012 T14)')),
+    // RN-HLT-22: every entry, as getPainSummary, because an Instant does not sort as text
+    // (ADR-0009); recentPain orders them as RN-HLT-14.
+    getRecentPain: async (limit) => recentPain(await repository.listAll(), limit),
 
     // RN-HLT-18: painGate is the same function.
     hasPainEntry,
