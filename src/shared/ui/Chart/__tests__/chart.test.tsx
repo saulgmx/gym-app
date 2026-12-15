@@ -113,6 +113,37 @@ describe('Chart', () => {
     expect(plot.instances[1]?.data).toEqual([[1], [9]]);
   });
 
+  it('yRange y band iguales por valor no recrean la instancia; otra band sí', () => {
+    const { rerender } = render(<Chart {...PROPS} />);
+    rerender(<Chart {...PROPS} yRange={[0, 10]} band={{ from: 4, to: 10 }} />);
+    expect(plot.instances).toHaveLength(1);
+    rerender(<Chart {...PROPS} yRange={[0, 10]} band={{ from: 5, to: 10 }} />);
+    expect(plot.instances).toHaveLength(2);
+  });
+
+  it('band llega a las opciones: el hook drawClear pinta la franja, y sin band no', () => {
+    const fills = (props: ChartProps) => {
+      plot.instances.length = 0;
+      const { unmount } = render(<Chart {...props} />);
+      const rects: unknown[] = [];
+      const ctx = new Proxy(
+        { fillRect: (...args: unknown[]) => rects.push(args) },
+        { get: (t, k) => (k in t ? t[k as keyof typeof t] : () => undefined), set: () => true },
+      );
+      const u = {
+        ctx,
+        bbox: { left: 0, top: 0, width: 100, height: 100 },
+        valToPos: (v: number) => v,
+      };
+      for (const hook of plot.instances[0]?.opts.hooks?.drawClear ?? [])
+        hook?.(u as unknown as uPlot);
+      unmount();
+      return rects.length;
+    };
+    expect(fills(PROPS)).toBe(1);
+    expect(fills({ points: PROPS.points, line: 'muted', yRange: [0, 10], height: 160 })).toBe(0);
+  });
+
   it('destruye la instancia y deja de observar al desmontar', () => {
     const { unmount } = render(<Chart {...PROPS} />);
     unmount();
