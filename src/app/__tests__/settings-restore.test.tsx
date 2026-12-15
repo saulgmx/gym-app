@@ -591,6 +591,10 @@ describe('Restaurar respaldo: archivos rechazados (§6.3)', () => {
     await act(() => user.click(downloadButton()));
 
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    // Wait for the file, or the late download reaches the next test's deliverFile (guía §2, Asincronía).
+    await waitFor(() => {
+      expect(deliverFile).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('spec 008 AC-7: exportar el CSV borra "Respaldo restaurado."', async () => {
