@@ -414,8 +414,8 @@ describe('Progreso: selector de ejercicio (spec §4.2, §6.2)', () => {
       act(() => {
         button.blur();
       });
-      fireEvent.click(button);
       expect(document.activeElement).toBe(document.body);
+      fireEvent.click(button);
 
       const target = how === 'elegir' ? 'Dominadas' : 'Cerrar';
       await user.click(within(picker()).getByRole('button', { name: target }));

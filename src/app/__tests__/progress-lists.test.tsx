@@ -137,13 +137,13 @@ describe('PainSessionList', () => {
     );
   });
 
-  it('AC-32: sin aria-label; los separadores ", ", ", dolor" y " de 10" solo se oyen', () => {
+  it('AC-32: sin aria-label; los separadores ",", ", dolor" y "de 10" solo se oyen', () => {
     renderInRouter(<PainSessionList rows={PAIN} />);
 
     const link = screen.getByRole('link', { name: /^Upper,/ });
     expect(link).not.toHaveAttribute('aria-label');
     const hidden = [...link.querySelectorAll('.visually-hidden')].map((el) => el.textContent);
-    expect(hidden).toEqual([', ', ', dolor', ' de 10']);
+    expect(hidden).toEqual([',', ', dolor', 'de 10']);
   });
 
   it('AC-30: el nombre, la fecha y el chip con el nivel se ven en la fila', () => {

@@ -1,9 +1,7 @@
 import type { PainEntry } from '@/modules/health';
 import type { Exercise } from '@/modules/plan';
 import { beats, type BestSet, type WeeklyBest } from '@/modules/progression';
-import type { LocalDate } from '@/shared/kernel';
 import type { ChartPoint } from '@/shared/ui/Chart';
-import { formatLongDate } from '../../format-date';
 
 // Computed texts of "Progreso" (spec 012 §6.2 and §6.3, plan §6.1 and §6.4). Pure; tested as the
 // spec's acceptance criteria (progress-format.test.ts).
@@ -167,9 +165,4 @@ export function painPoints(entries: readonly Pick<PainEntry, 'level'>[]): ChartP
   return [...entries]
     .reverse()
     .map((e, x) => ({ x, y: e.level, tone: e.level >= PAIN_BAND ? 'warn' : 'muted' }));
-}
-
-/** "Upper, sábado 12 de diciembre, dolor 2 de 10" (AC-30). */
-export function painRowLabel(name: string, date: LocalDate, level: number): string {
-  return `${name}, ${formatLongDate(date)}, dolor ${String(level)} de 10`;
 }

@@ -59,7 +59,8 @@ test('AC-4 y AC-5: "Dolor lumbar", abrir una sesión, volver a la pestaña; las 
   await expect.poll(() => chartIsDrawn(page)).toBe(true);
 
   // The latest of the 15 seeded sessions: Pierna A on Thursday 21-ene, pain 3.
-  await page.getByRole('link', { name: 'Pierna A, Jue 21 ene, dolor 3 de 10' }).click();
+  // Browsers may put a space before the hidden commas (they sit in grid items): "Pierna A , …".
+  await page.getByRole('link', { name: /^Pierna A ?, Jue 21 ene ?, dolor 3 de 10$/ }).click();
   await expect(page).toHaveURL(new RegExp(`/historial/${progressWorkoutId(15)}$`));
 
   await page.goBack();

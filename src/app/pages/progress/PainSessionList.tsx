@@ -17,8 +17,6 @@ export interface PainRow {
   level: number;
   /** 4 or more: the amber chip (RN-HLT-02). */
   warn: boolean;
-  /** "Upper, sábado 12 de diciembre, dolor 2 de 10": the link's accessible name (AC-30). */
-  label: string;
 }
 
 export interface PainSessionListProps {
@@ -33,16 +31,22 @@ export function PainSessionList({ rows }: PainSessionListProps): JSX.Element {
       <ul className={styles.list}>
         {rows.map((row) => (
           <li key={row.workoutId}>
-            <Link to={`/historial/${row.workoutId}`} aria-label={row.label} className={styles.row}>
-              <span className={styles.name}>{row.name}</span>{' '}
-              <span className={styles.date}>{row.date}</span>{' '}
+            {/* The name is the visible text plus separators only heard, "Upper, Sáb 12 dic,
+                dolor 2 de 10", so it contains what is seen (WCAG 2.5.3, spec §6.3). The spaces are
+                text between elements: the name trims each element's edges. */}
+            <Link to={`/historial/${row.workoutId}`} className={styles.row}>
+              <span className={styles.name}>{row.name}</span>
+              <span className="visually-hidden">,</span>{' '}
+              <span className={styles.date}>{row.date}</span>
+              <span className="visually-hidden">, dolor</span>{' '}
               <span
                 className={styles.chip}
                 data-level={row.level}
                 data-warn={row.warn ? '' : undefined}
               >
                 {row.level}
-              </span>
+              </span>{' '}
+              <span className="visually-hidden">de 10</span>
             </Link>
           </li>
         ))}
