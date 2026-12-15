@@ -114,8 +114,8 @@ Componentes genéricos, accesibles y con objetivo táctil ≥ 44 px.
 | `IconButton` | Botón cuadrado de 44 px |
 | `NumberField` | `<input>` con `inputmode`, `label`, pasos y teclado numérico |
 | `Dialog`, `ConfirmDialog` | `<dialog>` nativo con foco atrapado (ver abajo) |
-| `ChipSelect` | Selección única con chips (RF-31 selector de ejercicio) |
-| `Chart` | Envoltorio de uPlot (ADR-0004) con tabla alternativa accesible |
+| `ChipSelect` | Selección única con chips |
+| `Chart` | Envoltorio de uPlot (ADR-0004): solo dibuja puntos, línea y una franja; el canvas es `aria-hidden` y la página da el texto accesible (resumen y lista). Se importa de `@/shared/ui/Chart`, **no** del *barrel* `@/shared/ui`, para que uPlot no entre en el bundle inicial (spec 012 plan §6.3; API abajo) |
 | `StatCard` | Valor + etiqueta |
 | `Note` | Caja de aviso con icono decorativo y contenido libre (texto y, si hace falta, un botón). `tone: 'warn'` (borde y icono `--warn`, fondo `--warn-tint`, triángulo; avisos de salud) o `'neutral'` (borde `--border`, icono de información; aviso de deload). Reemplaza a `SafetyNote`, que vivía en `health/ui`, cuando "Hoy" la necesitó para el deload (spec 011 plan §6.5). El rol (`role="note"` u otro) lo pone quien la usa |
 | `tokens.css` | Variables de spec §7.4: colores `--bg`, `--surface`, `--surface-2`, `--border`, `--text`, `--text-muted`, `--accent`, `--warn`, `--warn-tint` (`--warn` al 12%, fondo de los avisos de salud; `--text` encima da 13.58:1, spec 005), `--backdrop` (fondo de los diálogos modales, spec 002); `--font-heading` (Space Grotesk), `--font-body` (Inter); `--radius-input` (0.75rem), `--radius-button` (1rem), `--radius-card` (1.25rem); `--touch-min` (2.75rem = 44 px). Único archivo con colores literales (stylelint) |
@@ -179,6 +179,27 @@ function ConfirmDialog(props: {
 - Botones ≥ 44 px; confirmar es `--accent` con texto `--bg` (14.10:1), o `--warn` en `destructive`.
 - Anclado abajo, a todo el ancho, con margen `env(safe-area-inset-bottom)`: la "confirmación inferior" del diseño de "Hoy" (spec 003 plan §6.12). Sin opción de posición mientras ningún uso pida otra (P-7).
 - jsdom no implementa `showModal` ni `close`: `tests/setup/unit.ts` añade un relleno mínimo solo para pruebas; el comportamiento real lo cubre el E2E en Chromium y WebKit.
+
+### `Chart` (spec 012, plan §6.3)
+
+```ts
+type ChartTone = 'accent' | 'muted' | 'warn';
+interface ChartPoint { x: number; y: number | null; tone: ChartTone; hollow?: boolean }  // y null: hueco, la línea se corta
+interface ChartProps {
+  points: readonly ChartPoint[];             // x ascendente
+  line: ChartTone;                           // color de la línea
+  yRange: readonly [min: number, max: number];
+  band?: { from: number; to: number };       // franja --warn-tint con borde punteado --warn en `from`
+  height: number;                            // px; el ancho es el del contenedor (ResizeObserver)
+}
+function Chart(props: ChartProps): JSX.Element;
+function chartOptions(props: ChartProps, colors: ChartColors, width: number): uPlot.Options;   // pura, probada aparte
+```
+
+- Sin ejes de uPlot: etiquetas, ejes y resúmenes son HTML de quien lo usa.
+- Los puntos (llenos o huecos, con el color de `tone`) los dibuja un *hook* `draw`; la franja, un *hook* `drawClear`, debajo de la línea. Un margen interno evita que los puntos de los extremos se corten.
+- Los colores se leen de las variables CSS (`--accent`, `--text-muted`, `--warn`, `--warn-tint`, `--border`, `--surface`) al montar, con `getComputedStyle`.
+- `uplot` y `uPlot.min.css` solo se importan en `src/shared/ui/Chart/`, y `Chart` solo se importa desde `src/app/pages/progress/`, que se carga con `React.lazy`: dos reglas de dependency-cruiser (`uplot-only-in-chart`, `chart-only-in-lazy-pages`).
 
 ## 5. Dónde vive cada componente de la spec §7.5
 

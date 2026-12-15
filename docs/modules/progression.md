@@ -4,7 +4,7 @@
 
 ## 1. Responsabilidad
 
-Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload y el volumen semanal por músculo. Las sugerencias se **calculan al leerlas** desde el historial de `training` y el dolor de `health`; no se guardan (spec 010, decisión 12); el estado de deload, también (spec 011). Lo único que guarda es el deload manual (spec 011); la 014 añade sus ajustes a la misma fila.
+Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload, la mejor serie de cada semana del programa (pantalla "Progreso", spec 012) y el volumen semanal por músculo. Las sugerencias se **calculan al leerlas** desde el historial de `training` y el dolor de `health`; no se guardan (spec 010, decisión 12); el estado de deload, también (spec 011). Lo único que guarda es el deload manual (spec 011); la 014 añade sus ajustes a la misma fila.
 
 **Pruebas primero** (P-5): cada regla RN-PRG se implementa después de su prueba.
 
@@ -121,6 +121,43 @@ function deloadStatus(input: {                 // RN-PRG-20, 22
 }): DeloadStatus;
 ```
 
+La mejor serie (plan de la spec 012 §6.1) es una comparación sola en `domain/best-set.ts`, que usan el estancamiento (RN-PRG-21) y el progreso por semana (RN-PRG-25). `weeklyBest` y `defaultExerciseId` viven en `domain/weekly-best.ts`.
+
+```ts
+// domain/best-set.ts
+type BestSet = { weightKg: number | null; reps: number };   // weightKg null en reps y time; reps = reps o segundos
+function bestOf(metric: ExerciseMetric, sets: readonly { weightKg: number | null; reps: number | null }[]): BestSet | null;
+function beats(a: BestSet, b: BestSet): boolean;              // estrictamente mejor: más peso y, con el mismo, más reps
+
+// domain/weekly-best.ts
+interface ProgressSession {                // una sesión cerrada del ejercicio
+  workoutId: ID;
+  date: LocalDate;                         // Workout.date
+  programWeek: number | null;              // Workout.programWeek
+  sets: readonly { weightKg: number | null; reps: number | null }[];   // hechas, también extras
+}
+interface WeeklyBest extends BestSet {
+  week: number;
+  workoutId: ID;                           // el de la mejor serie; si empatan, la sesión más reciente
+  date: LocalDate;
+  light: boolean;                          // semana ligera o de descarga (RN-PRG-25)
+}
+function weeklyBest(input: {               // RN-PRG-25
+  metric: ExerciseMetric;
+  sessions: readonly ProgressSession[];    // en cualquier orden
+  startDate: LocalDate;                    // del programa actual
+  lightWeeks: readonly number[];           // plan.lightWeeks(blocks), RN-PLN-31
+  manualDeloadFrom: LocalDate | null;
+}): WeeklyBest[];                          // por week ascendente; [] sin sesiones del programa
+
+function defaultExerciseId(input: {        // RN-PRG-26
+  latest: readonly { exerciseId: ID; order: number }[];   // items de la sesión cerrada más reciente del programa; [] sin ella
+  doneInLatest: ReadonlySet<ID>;           // ejercicios con series hechas en esa sesión
+  isPrimary: (id: ID) => boolean;
+  candidates: readonly ID[];               // los ejercicios de Progress.exercises, en su orden
+}): ID | null;
+```
+
 ## 4. API pública (`index.ts`)
 
 Lo que construyen la spec 010 (plan §6.2) y la 011 (plan §6.3 y §6.4). Lo demás entra con su spec: `getSettings` y `updateSettings` (014), `getWeeklyVolume` (v1.1) y `NextSessionList` (spec de "Para la próxima sesión").
@@ -129,8 +166,8 @@ Lo que construyen la spec 010 (plan §6.2) y la 011 (plan §6.3 y §6.4). Lo dem
 export function createProgression(deps: {
   db: Dexie;                                                          // progressionSettings (spec 011)
   clock: Clock;
-  training: Pick<TrainingApi, 'getExerciseHistory'>;
-  plan: Pick<PlanApi, 'getExercises' | 'listExercises' | 'getPosition'>;   // el plan original, sin decorar (spec 011 plan §6.4)
+  training: Pick<TrainingApi, 'getExerciseHistory' | 'listWorkouts'>;      // listWorkouts: spec 012
+  plan: Pick<PlanApi, 'getExercises' | 'listExercises' | 'getPosition' | 'getBlocks'>;   // el plan original, sin decorar (spec 011 plan §6.4); getBlocks: spec 012
   health: Pick<HealthApi, 'getPainSummary' | 'getPainForWorkouts'>;
 }): ProgressionApi;
 
@@ -151,6 +188,12 @@ interface ProgressionApi {
   startManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;  // RN-PRG-22
   endManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;    // RN-PRG-22
   dataPort: DataPort<ProgressionBackup>;                              // RN-PRG-24
+  getProgress(today: LocalDate): Promise<Progress>;                   // RN-PRG-25, 26 (spec 012)
+}
+interface ExerciseProgress { exercise: Exercise; weeks: WeeklyBest[] }   // weeks nunca vacío
+interface Progress {
+  exercises: ExerciseProgress[];        // solo los que tienen semanas; orden del catálogo (por id, como listExercises)
+  defaultExerciseId: ID | null;         // RN-PRG-26; null solo si exercises está vacío
 }
 type ProgressionBackup = { settings: ProgressionSettings | null };
 
@@ -159,6 +202,8 @@ type ProgressionBackup = { settings: ProgressionSettings | null };
 export function useSuggestion(progression: ProgressionApi, exerciseId: ID): Suggestion | null | undefined;
 export function useSuggestions(progression: ProgressionApi, exerciseIds: ID[]): Map<ID, Suggestion> | undefined;
 export function useDeloadStatus(progression: ProgressionApi, today: LocalDate): DeloadStatus | null | undefined;  // spec 011
+// useProgress sí lanza sus errores en el render (spec 012 AC-36): la pantalla no tiene nada que mostrar sin él.
+export function useProgress(progression: ProgressionApi, today: LocalDate): Progress | undefined;                  // spec 012
 export { SuggestionBanner } from './ui';                              // ({ suggestion }: { suggestion: Suggestion }); plan de la 010 §6.3
 export { manualWindow } from './domain';                              // RN-PRG-22; "Hoy" la usa para la fecha del diálogo de activar (spec 011 T15)
 
@@ -171,6 +216,8 @@ export { manualWindow } from './domain';                              // RN-PRG-
 - **Estado de deload** (`getDeloadStatus(today)`, spec 011 plan §6.3): `plan.getPosition` de `today` y del lunes y el domingo de S1 a S4 (una semana del programa que toca una semana ISO contiene su lunes o su domingo), `plan.listExercises()` filtrada por `isPrimary`, `training.getExerciseHistory(id, { before: lunes de today })` por cada `isPrimary`, en paralelo y sin `limit`, `health.getPainSummary().overThresholdTwice` y la fila de `progressionSettings`. Con eso arma `isStalled` y `deloadStatus`.
 - **Activar y terminar** (RN-PRG-22): activar lee la posición del plan antes de la transacción (terminar no la necesita), y la fila se lee y se escribe en una transacción `rw` de `progressionSettings`. Devuelven el estado nuevo, el mismo que daría `getDeloadStatus(today)` después de escribir (al terminar, con la recomendación si se cumple), o `deload-already-active` y `no-manual-deload` sin escribir (§6.2, casos (o) y (p)). Activar conserva las demás claves de la fila.
 - **`useDeloadStatus(progression, today)`** no lanza, como los de la 010: registra el error con `console.error` y da `null`; `undefined` mientras carga o con el resultado de otra fecha. `useLiveQuery` sigue `progressionSettings` y las tablas que leen `training`, `health` y `plan`.
+- **Progreso** (`getProgress(today)`, plan de la spec 012 §6.2): `plan.getPosition(today).startDate`, `plan.getBlocks()`, `plan.listExercises()` y la fila de `progressionSettings`, juntas; luego, en paralelo, `training.getExerciseHistory(id)` de cada ejercicio del catálogo, sin `limit`, y `training.listWorkouts({ from: startDate, to: today })[0]` (la sesión cerrada más reciente del programa). `weeklyBest` por ejercicio con `plan.lightWeeks(blocks)`; `defaultExerciseId` con los `items` de esa sesión y los ejercicios cuyo historial tiene su `workoutId`. El historial solo se pide de los ejercicios del catálogo, así que uno que ya no está no aparece. Si una lectura rechaza, `getProgress` rechaza con ese error, sin resultado a medias.
+- **`useProgress(progression, today)`:** `undefined` mientras carga o con el resultado de otra fecha; **lanza** sus errores en el render (los atrapa el *error boundary* de la ruta), a diferencia de `useSuggestion` y `useDeloadStatus`. `useLiveQuery` sigue las tablas que leen `plan`, `training` y `progressionSettings`.
 - **Respaldo** (RN-PRG-24): `dataPort` con `name 'progression'`, `version 1`, `order 35`, `tables ['progressionSettings']` y `missingData: { settings: null }` (RN-DAT-02).
 - **Hooks:** la clave de `useSuggestions` es el texto de los IDs unidos, como `usePainForWorkouts`, para que un arreglo nuevo con los mismos IDs no vuelva a consultar. `useLiveQuery` sigue las tablas de `training`, `health` y `plan` que leen sus API, así que la sugerencia cambia sola al cerrar una sesión, registrar dolor o restaurar un respaldo.
 
@@ -205,6 +252,8 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | RN-PRG-22 | **Deload manual:** activarlo guarda `manualDeloadFrom` = hoy y está vigente de hoy a hoy + 6 días, ambos incluidos (`manualWindow`). Terminarlo reescribe la fila sin el campo. Solo se activa sin deload activo ni programado, y se termina con un deload manual vigente o programado. Al vencer, el campo se conserva: RN-PRG-21 lo usa para saber qué semanas fueron de deload. | RF-36, spec 011 |
 | RN-PRG-23 | **Series y RIR del deload manual:** con un deload manual vigente, `compose` aplica `plan.applyDeload` (RN-PLN-30) al `getTodayPlan` que reciben `training` (puerto `PlanReader`) y la app: `volumeFactor` 0.5 en lugar del de la semana y RIR `[4, 4]`. Una sesión ya empezada no cambia. Si `isManualDeloadActive` falla, el día sale sin cambios y se registra el error. | RF-05, spec 011, decisión 4 |
 | RN-PRG-24 | **Respaldo:** el `DataPort` de `progression` exporta `{ settings }` (la fila o `null`), versión 1. `validate`: esquema Zod estricto; un fallo es `progression/invalid-backup` con `{ rule: 'schema', issues }`; solo `fromVersion` 1. `describe`: sin cifras ni referencias. `current()`: `{}`. `importData` vacía la tabla y escribe la fila si no es `null`. Un respaldo sin `progression` se restaura con `missingData` (RN-DAT-02). | P-2, ADR-0013, spec 011 |
+| RN-PRG-25 | **Mejor serie por semana del programa** (RF-31). Entran las sesiones con `programWeek` no nulo y `date ≥ startDate` del programa actual. Por cada `programWeek` con series hechas: la mejor según `bestOf`/`beats` (la de RN-PRG-21: más peso y, con el mismo, más reps; en `reps` y `time`, solo reps o segundos; `null` cuenta como 0; las extras cuentan), con el `workoutId` y la `date` de su sesión, y `light` si la semana está en `lightWeeks` (RN-PLN-31) o si alguno de sus días (`startDate + 7 × (week − 1)` y los 6 siguientes) cae en `manualWindow(manualDeloadFrom)`. Salida por semana ascendente. | RF-31, spec 012 |
+| RN-PRG-26 | **Ejercicio por defecto de "Progreso"**: de la sesión cerrada más reciente del programa, el primer ítem por `order` que sea `isPrimary` y tenga series hechas en ella; si no hay, el primer ítem con series hechas; si ninguno está en `candidates`, el primero de `candidates`; `null` sin candidatos. | Spec 012 AC-7 |
 | RN-PRG-30 | Serie efectiva para volumen: serie `done` con `RIR ≤ 4`; cuenta 1 para el músculo principal y 0.5 para cada secundario. [PROPUESTO] | RF-35 (v1.1) |
 
 ### 6.1 Casos de borde (plan de la spec 010 §7)
@@ -247,6 +296,30 @@ S1 a S4 son las 4 semanas ISO completas anteriores a la de `today`, de la más a
 
 Las letras siguen las del plan de la spec 011 §7; (n) es de `data` (RN-DAT-02) y (s) a (v) de `plan` (RN-PLN-30).
 
+### 6.3 Casos de borde del progreso (plan de la spec 012 §7)
+
+Las letras siguen las del plan de la spec 012 §7; (m) a (t) son de `plan`, `health` y `training`.
+
+- **(a) Vacío (RN-PRG-25):** sin sesiones, o todas fuera del programa → `[]`.
+- **(b) Fuera del programa:** `date < startDate` o `programWeek: null` → la sesión se ignora.
+- **(c) Sesión sin series:** se ignora; una semana sin series no sale.
+- **(d) Varias sesiones en una semana:** una entrada con la mejor; `workoutId` y `date` de su sesión.
+- **(e) Empate exacto entre sesiones de la misma semana:** la de `date` más reciente; con la misma fecha, la última de la entrada.
+- **(f) `reps` y `time`:** `weightKg: null`; gana el mayor `reps` aunque una serie traiga peso (dato roto).
+- **(g) `null`** en `weightKg` o `reps` de una serie hecha: cuenta como 0.
+- **(h) Asistencia y lastre:** comparación con signo: −5 > −10, 0 > −5, 2.5 > 0.
+- **(i) Semana en `lightWeeks`:** `light: true`.
+- **(j) Deload manual del miércoles de la semana 7:** semanas 7 y 8 ligeras; la 6 y la 9 no.
+- **(k) `manualDeloadFrom` antes de `startDate` o en el futuro:** marca solo las semanas que cruza; ninguna si no cruza.
+- **(l) Pureza:** no modifica la entrada.
+- **(u) Por defecto (RN-PRG-26):** la sesión más reciente tiene un `isPrimary` con series en el ítem 3 y otros con series en el 1 y el 2 → el del ítem 3.
+- **(v)** Ningún `isPrimary` con series hechas en ella → el primer ítem por `order` con series hechas.
+- **(w)** Un `isPrimary` sin series hechas en ella (sesión parcial) → se salta.
+- **(x)** Ninguno de sus ejercicios está en `candidates` → el primero de `candidates`.
+- **(y)** `candidates` vacío → `null`.
+- **(z)** Dos sesiones con la misma fecha → la de `startedAt` más reciente (el orden de `listWorkouts`, RN-TRN-26).
+- **(aa) Fallo de lectura:** `getProgress` rechaza con ese error; `useProgress` lo lanza en el render.
+
 ## 7. Pruebas de dominio (escribir antes del código)
 
 - RN-PRG-06/10: 3 × 10 con 60 kg, rango 6-10, RIR 1, barra → `increase` a 62.5 kg (60 × 1.025 = 61.5 → redondea a 62.5).
@@ -265,10 +338,12 @@ Las letras siguen las del plan de la spec 011 §7; (n) es de `data` (RN-DAT-02) 
 - RN-PRG-21: S1-S4 con 100 × 10 y 60 × 8 → estancado; progreso por reps (60 × 9), por peso con menos reps (62.5 × 6) y por menos asistencia (−10 → −5) → no; semana en curso ignorada; semana sin entrenar o de deload (del plan o manual que toca dos semanas) corta la racha (§6.2 (a) a (g)).
 - RN-PRG-22: `manualWindow` del lunes 1-feb-2027 → domingo 7; vigente el 7, vencido el 8; activar y terminar según (o) y (p).
 - RN-PRG-02 con la API: semana 15 y manual vigente → `deload`; manual `upcoming` → no (§6.2 (r)).
+- RN-PRG-25: semana 6 con 50 × 8, 52.5 × 6 y 52.5 × 7 → 52.5 × 7; dos sesiones en la semana 6 con 52.5 × 6 y 52.5 × 8 → 52.5 × 8 con la fecha de la segunda; Dominadas −10, −5, 0 y 2.5 en semanas seguidas → crecientes; plancha 45 y 50 s → 50 s; extra que gana; semanas 1, 5 y 15 ligeras con el seed; deload manual de miércoles → dos semanas ligeras; sesiones de antes de `startDate` o con `programWeek: null` → fuera (§6.3 (a) a (l)).
+- RN-PRG-26: §6.3 (u) a (y).
 
 ## 8. Trazabilidad
 
-RF-12 (vía puerto), RF-24, RF-30, RF-35, RF-36, RF-50, spec §6.1, §6.3. Specs de la fase 4: 010 (progresión), 011 (deload) y 014 (ajustes).
+RF-12 (vía puerto), RF-24, RF-30, RF-31, RF-35, RF-36, RF-50, spec §6.1, §6.3. Specs de la fase 4: 010 (progresión), 011 (deload), 012 (progreso) y 014 (ajustes).
 
 ## 9. Decisiones
 
@@ -294,5 +369,7 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 13. **Plan de la spec 011 (14-dic-2026):** el deload tiene dos estados, recomendado y activo (RN-PRG-20; spec 011, decisión 1): el estancamiento (RN-PRG-21, ahora con sus semanas definidas) y el dolor recomiendan; la semana del plan y el deload manual activan. `DeloadStatus` cambia de forma (§3) y su cálculo son funciones puras en `domain/deload.ts`. El deload manual dura 7 días (RN-PRG-22) y se guarda en `progressionSettings`, que llega con la 011 solo con `manualDeloadFrom` (base v4, §2), con su `DataPort` (RN-PRG-24) y `missingData` para los respaldos anteriores (RN-DAT-02). `createProgression` recibe `db` y `plan.listExercises` y `plan.getPosition`; `setManualDeload` se reemplaza por `startManualDeload` y `endManualDeload`, y entran `getDeloadStatus`, `isManualDeloadActive` y `useDeloadStatus` (§4). El 50% de series lo aplica `plan.applyDeload` desde `compose` (RN-PRG-23, RN-PLN-30), no `training`. El dolor sale de `PainSummary.overThresholdTwice`, que no pierde la condición cuando una bandera roja gana la prioridad de `persistentAlert`. Casos de borde en §6.2.
 
 14. **Spec 011, T15 (14-dic-2026):** `manualWindow` sale por `index.ts`: "Hoy" la usa para la fecha del diálogo de activar ("Hasta el domingo 7 de febrero…"), así que los 7 días de RN-PRG-22 siguen en un solo sitio. Aprobado por el dueño del producto con las recomendaciones del punto de control C.
+
+15. **Plan de la spec 012 (14-dic-2026):** la mejor serie sale de `deload.ts` a `domain/best-set.ts` (`bestOf`, `beats`), sin cambiar RN-PRG-21. Nuevas: `weeklyBest` (RN-PRG-25), `defaultExerciseId` (RN-PRG-26), `getProgress` y `useProgress`, con los casos de §6.3. `createProgression` pide además `training.listWorkouts` y `plan.getBlocks`. `useProgress` lanza sus errores, a diferencia de los hooks de la 010 y la 011: sin progreso no hay pantalla que mostrar, mientras que una sugerencia que falla no debe impedir entrenar. Las semanas ligeras del plan vienen de `plan.lightWeeks` (RN-PLN-31); las del deload manual se calculan aquí, porque `manualDeloadFrom` es de este módulo.
 
 Preguntas abiertas: ninguna.

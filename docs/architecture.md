@@ -139,6 +139,8 @@ src/app/
 
 Las páginas son las únicas que combinan componentes de varios módulos. Contienen composición, no reglas de negocio.
 
+**Página cargada aparte (spec 012, plan §6.3):** la ruta `progreso` carga `pages/progress/ProgressPage` con `React.lazy` dentro de `<Suspense>`, para que uPlot (`shared/ui/Chart`, ADR-0004) no entre en el bundle inicial. Dos reglas de dependency-cruiser lo vigilan: solo `shared/ui/Chart` importa `uplot` (`uplot-only-in-chart`) y solo `pages/progress/` importa `shared/ui/Chart` (`chart-only-in-lazy-pages`). El trozo entra en el precache del service worker como cualquier `.js`.
+
 **`plan` decorado (spec 011, plan §6.4):** `compose` arma un `PlanApi` igual al de `plan` salvo `getTodayPlan(date)`, que aplica `plan.applyDeload` (RN-PLN-30) cuando `progression.isManualDeloadActive(date)` es true; si esa consulta falla, registra el error y devuelve el día sin cambios. Ese objeto es el `PlanReader` de `training` y el `plan` que reciben las páginas, así que la sesión, "Hoy" y la vista previa del día ven el deload manual sin cambiar su código. `progression` recibe el `plan` original, porque necesita la semana de deload **del plan**. `getWeekPlan` no se decora: la tira de días no muestra series.
 
 ## 6. Vista de ejecución
@@ -432,7 +434,7 @@ Cada escenario se convierte en al menos una prueba automática.
 | QS-07 | Mantenibilidad | Un módulo importa un archivo interno de otro | CI falla | `eslint-plugin-boundaries` |
 | QS-08 | Mantenibilidad | Probar un módulo | Se prueba con repositorios en memoria, sin Dexie ni React | Pruebas de contrato |
 | QS-09 | Evolución | Sustituir Dexie por HTTP en `training` | Solo cambia `infrastructure/`; la API pública no cambia | Revisión de diseño en v2 |
-| QS-10 | Rendimiento | Build de producción | Bundle inicial < 200 KB gzip | `size-limit` en CI |
+| QS-10 | Rendimiento | Build de producción | Bundle inicial < 200 KB gzip | `size-limit` en CI, con dos entradas: el inicial (`index-*.js` y `workbox-window*.js`) y lo cargado aparte (el resto), para que entre las dos midan todo el JS (spec 012 plan §6.3) |
 
 ## 10. Riesgos y deuda técnica
 
