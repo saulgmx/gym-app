@@ -6,6 +6,10 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-12-14
+
+Cierra la spec 012.
+
 ### Añadido
 
 - **Progreso** (spec 012): la pestaña "Progreso" muestra, por ejercicio, la mejor serie de cada semana en una gráfica de línea con las semanas ligeras o de descarga marcadas, la última semana, la mejor marca, el avance desde la primera semana normal y la lista por semana; también funciona con asistencia y lastre. La pestaña "Dolor lumbar" grafica el dolor de las últimas 12 sesiones con la banda de alerta y lista cada sesión con enlace a su detalle. Se elige el ejercicio en una hoja, la pestaña queda en la URL y todo funciona sin conexión. La gráfica (uPlot) se carga aparte, solo al abrir "Progreso"; la base y el respaldo no cambian.
@@ -58,7 +62,8 @@ Primer release: el MVP. Agrupa las specs 000 a 008.
 - **Respaldo** (spec 007): exportar e importar todos los datos en JSON, validado con Zod.
 - **Exportar las series a CSV** (spec 008).
 
-[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.4.0...HEAD
+[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.5.0
 [0.4.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.4.0
 [0.3.1]: https://github.com/saulgmx/gym-app/releases/tag/v0.3.1
 [0.3.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.3.0
