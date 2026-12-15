@@ -1,6 +1,6 @@
 # Diseño de la pantalla "Progreso" (para evaluar contra la spec 012)
 
-Estado: **diseño elegido** (14-dic-2026), con las decisiones de la sección 8 cerradas; lo construye la spec 012 ([`specs/012-progreso/spec.md`](specs/012-progreso/spec.md)). Fuente visual: lienzo "App de seguimiento de entrenamiento: diseño" (https://claude.ai/artifact/4n7JmYVCDFjgH558Foi2Zk), tableros **"Progreso B: línea y pestañas"** (`ProgresoB.dc.html`) y **"Progreso: sin datos o una semana"** (`ProgresoVacio.dc.html`, ajuste `estado`). "Progreso A" (barras, todo en una pantalla) y el borrador "Progreso (fase 4)" están descartados. Ruta: `/progreso` (spec.md §7.2), pestaña ya prevista en la barra inferior. **Pantalla nueva.**
+Estado: **implementado** (spec 012, 14-dic-2026), con las decisiones de la sección 8 cerradas; lo construyó la spec 012 ([`specs/012-progreso/spec.md`](specs/012-progreso/spec.md)). Fuente visual: lienzo "App de seguimiento de entrenamiento: diseño" (https://claude.ai/artifact/4n7JmYVCDFjgH558Foi2Zk), tableros **"Progreso B: línea y pestañas"** (`ProgresoB.dc.html`) y **"Progreso: sin datos o una semana"** (`ProgresoVacio.dc.html`, ajuste `estado`). "Progreso A" (barras, todo en una pantalla) y el borrador "Progreso (fase 4)" están descartados. Ruta: `/progreso` (spec.md §7.2), pestaña ya prevista en la barra inferior. **Pantalla nueva.**
 
 Requerimientos: RF-31 (gráfica por ejercicio, mejor serie por semana) y RF-33 (gráfica y lista del dolor lumbar por sesión). El peso corporal (RF-34) es de la spec 013 y no aparece aquí (P-7).
 
