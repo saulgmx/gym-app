@@ -304,7 +304,8 @@ describe('Progreso: entrada y vacíos (spec §4.1, §6.4)', () => {
       getProgress: () => Promise.reject(new Error('disk failure')),
     };
 
-    await open({ ...env.services, progression });
+    // Not open(): the error can replace the page before its heading is ever seen.
+    await renderRoute('/progreso', { ...env.services, progression });
 
     expect(await screen.findByText(GENERIC_ERROR_MESSAGE)).toBeInTheDocument();
   });
@@ -317,7 +318,8 @@ describe('Progreso: entrada y vacíos (spec §4.1, §6.4)', () => {
       getRecentPain: () => Promise.reject(new Error('disk failure')),
     };
 
-    await open({ ...env.services, health });
+    // Not open(): the error can replace the page before its heading is ever seen.
+    await renderRoute('/progreso', { ...env.services, health });
 
     expect(await screen.findByText(GENERIC_ERROR_MESSAGE)).toBeInTheDocument();
   });
