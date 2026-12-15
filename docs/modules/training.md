@@ -58,6 +58,7 @@ interface SetLog {
 
 interface ExerciseSession {          // salida de getExerciseHistory
   workoutId: ID; date: LocalDate; repRange: [number, number];
+  programWeek: number | null;       // Workout.programWeek (spec 012: semanas de "Progreso")
   plannedSets: number;              // del ítem del ejercicio en ese workout, como repRange (spec 010)
   sets: SetLog[];                   // solo las completadas, en orden
 }
@@ -266,7 +267,7 @@ No escucha eventos. Los eventos se publican desde que un módulo los escuche (`W
 | RN-TRN-05 | Al marcar `done` se fija `completedAt = clock.now()`; al desmarcar se borra y los valores se conservan. | RF-11 |
 | RN-TRN-06 | `finishWorkout` exige `painGate.hasPainEntry(workoutId)`; si no, `training/pain-required`. | RF-21 |
 | RN-TRN-07 | `completed` y `discarded` son estados finales en v1: ninguna operación cambia sus series ni sus `notes`, y todas devuelven `training/workout-closed`. Un workout `discarded` no se recupera. Mientras está `in_progress` todo se puede editar, también las series ya hechas. | P-7, decisión 1 |
-| RN-TRN-08 | `getExerciseHistory` devuelve solo workouts `completed` y series `done`, del más reciente al más antiguo (por `date` y, si coinciden, por `startedAt`). `before` es exclusivo (`date < before`); sin `limit`, todas. Las series van por `setNumber`, y `repRange` y `plannedSets` salen del ítem de ese ejercicio en ese workout. Un workout sin series hechas del ejercicio no aparece. | RF-12, RF-31, decisión 9 |
+| RN-TRN-08 | `getExerciseHistory` devuelve solo workouts `completed` y series `done`, del más reciente al más antiguo (por `date` y, si coinciden, por `startedAt`). `before` es exclusivo (`date < before`); sin `limit`, todas. Las series van por `setNumber`, y `repRange` y `plannedSets` salen del ítem de ese ejercicio en ese workout. Un workout sin series hechas del ejercicio no aparece. `programWeek` es el del workout, también `null` (fuera del programa; spec 012). | RF-12, RF-31, decisión 9 |
 | RN-TRN-09 | `date` del workout es el día local en que empezó, aunque termine después de medianoche. | ADR-0009 |
 | RN-TRN-10 | `removeSet` solo aplica a series no hechas y nunca deja un ejercicio sin series; renumera `setNumber`. Si no aplica, `training/set-not-removable`. `addExtraSet` añade la serie `n + 1` con `isExtra: true` mientras `n < maxSets` (cuenta todas las series del ejercicio); si no, `training/max-sets-reached`. La serie nueva copia el `weightKg` de la última serie del ejercicio, con `reps` y `rir` en `null`. Renumerar conserva `isExtra`. | RF-16, RN-PLN-05, decisión 8 |
 | RN-TRN-11 | Al marcar una serie como hecha, la serie `setNumber + 1` del mismo ejercicio, si no está hecha y su `weightKg` es `null`, recibe ese `weightKg`, en la misma transacción. Reps y RIR no se copian. | P-6, decisión 2 |
@@ -316,7 +317,7 @@ No escucha eventos. Los eventos se publican desde que un módulo los escuche (`W
 - RN-TRN-26: `in_progress` y `discarded` no salen; límites del rango incluidos; orden.
 - Servicio y repositorio (contrato v1.22): `finishWorkout` inexistente → `workout-not-found`; cerrado o sin series hechas → su error sin llamar al `PainGate`; un `PainGate` que rechaza hace rechazar; con dolor → `completed`, guardado, con `finishedAt` del reloj y las notas; otra pestaña que cierra entre la lectura y la transacción → `workout-closed`; `listWorkouts` con `from > to` → `[]`, días fuera del rango no salen, dos del mismo día por `startedAt` con offsets distintos; `startWorkout` de un día con un `discarded` sí crea; dos `startWorkout` concurrentes de un día ya hecho → ninguno crea; `useCompletedWorkouts` → `undefined`, luego `[]`, se actualiza al cerrar y nunca devuelve el resultado de otro rango.
 - RN-TRN-07: tras descartar, cada operación de escritura → `training/workout-closed`.
-- RN-TRN-08: series no hechas y workouts descartados no aparecen en el historial.
+- RN-TRN-08: series no hechas y workouts descartados no aparecen en el historial; `programWeek` es el del workout, con número y con `null` (caso (t) del plan de la spec 012).
 - RN-TRN-10: quitar una serie hecha o la única → `training/set-not-removable`; renumeración; extra hasta `maxSets`.
 - RN-TRN-11: la siguiente vacía hereda el peso; con peso o hecha no cambia; la última serie no afecta a nadie.
 - RN-TRN-12: un plan con el mismo ejercicio en dos ítems → `startWorkout` lanza.
@@ -373,3 +374,4 @@ RF-10 a RF-17, RF-18 (solo durante el descanso, spec 009), RF-19 a RF-21, RF-23,
 39. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.36); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
 40. **Spec 009 T1 (12-dic-2026):** casos de borde de RN-TRN-32, aprobados por el dueño del producto antes de las pruebas: serie hecha sin `completedAt` (no es referencia ni pendiente), serie hecha sin ítem (lanza si compite por la referencia) y cuándo lanza `restTimer` por un ejercicio que falta en la vista (solo si necesita el rango).
 41. **Plan de la spec 010 (13-dic-2026):** `ExerciseSession` gana `plannedSets`, del ítem del ejercicio en ese workout (RN-TRN-08). `progression` lo necesita para "todas las series planificadas" (RN-PRG-06) y para "N × M" en sus mensajes. Es aditivo: "Anterior" y `useLastSession` no cambian.
+42. **Plan de la spec 012 (14-dic-2026):** `ExerciseSession` gana `programWeek`, copiado del workout (RN-TRN-08), para que `progression` agrupe la mejor serie por semana del programa (RN-PRG-25). Sin índice nuevo: `getExerciseHistory` ya lee el workout de cada sesión. Se descartó una consulta nueva para "Progreso", que repetiría `getExerciseHistory`.
