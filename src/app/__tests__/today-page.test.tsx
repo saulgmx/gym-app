@@ -82,23 +82,23 @@ describe('TodayPage', () => {
     const plancha = screen
       .getAllByRole('listitem')
       .find((item) => item.textContent.startsWith('Plancha'));
-    expect(plancha).toHaveTextContent('3 × 30-45 s');
+    expect(plancha).toHaveTextContent('2 × 30-45 s');
   });
 
-  it('AC-6: miércoles 18 (Full body B, semana 1) → ~55 min', async () => {
+  it('AC-6: miércoles 18 (Full body B, semana 1) → ~50 min', async () => {
     await openToday(at('2026-11-18'));
 
     const region = await screen.findByRole('region', { name: 'Tu sesión de hoy' });
     expect(within(region).getByRole('heading', { level: 2, name: 'Full body B' })).toBeVisible();
-    expect(within(region).getByText('7 ejercicios · ~55 min')).toBeVisible();
+    expect(within(region).getByText('7 ejercicios · ~50 min')).toBeVisible();
   });
 
-  it('AC-6: lunes 23 (Full body B, semana 2, factor 1) → ~75 min y RIR 2-3', async () => {
+  it('AC-6: lunes 23 (Full body B, semana 2, factor 1) → ~70 min y RIR 2-3', async () => {
     await openToday(at('2026-11-23'));
 
     const region = await screen.findByRole('region', { name: 'Tu sesión de hoy' });
     expect(within(region).getByRole('heading', { level: 2, name: 'Full body B' })).toBeVisible();
-    expect(within(region).getByText('7 ejercicios · ~75 min')).toBeVisible();
+    expect(within(region).getByText('7 ejercicios · ~70 min')).toBeVisible();
     expect(chipsOf(region)).toEqual(['Bloque 1 · Full body', 'RIR 2-3']);
     expect(screen.getByText('Semana 2 de 15')).toBeInTheDocument();
   });
@@ -110,7 +110,7 @@ describe('TodayPage', () => {
     expect(within(region).getByRole('heading', { level: 2, name: 'Push' })).toBeVisible();
     // The deload block is named "Descarga": one chip, not two.
     expect(chipsOf(region)).toEqual(['Descarga', 'RIR 4']);
-    expect(within(region).getByText('7 ejercicios · ~55 min')).toBeVisible();
+    expect(within(region).getByText('6 ejercicios · ~50 min')).toBeVisible();
     expect(screen.getByText('Semana 15 de 15')).toBeInTheDocument();
   });
 

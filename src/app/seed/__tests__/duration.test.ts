@@ -50,11 +50,11 @@ describe('duración con el seed real (RN-PLN-27)', () => {
     });
   });
 
-  it('AC-6: Full body B de la semana 1 (miércoles 18-nov) → 55 min', async () => {
+  it('AC-6: Full body B de la semana 1 (miércoles 18-nov) → 50 min', async () => {
     expect(await sessionOn('2026-11-18')).toEqual({
       name: 'Full body B',
-      seconds: 3150,
-      minutes: 55,
+      seconds: 2955,
+      minutes: 50,
     });
   });
 

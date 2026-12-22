@@ -229,7 +229,7 @@ describe('detalle de una sesión', () => {
       'Prensa de piernas',
       'Press de banca con barra',
       'Jalón al pecho',
-      'Curl femoral',
+      'Curl femoral sentado',
       'Elevaciones laterales',
       'Curl con barra Z',
       'Dead bug',
@@ -314,7 +314,12 @@ describe('detalle de una sesión', () => {
     const ctx = await examples();
     await open(ctx, ctx.m18);
 
-    for (const name of ['Curl femoral', 'Elevaciones laterales', 'Curl con barra Z', 'Dead bug']) {
+    for (const name of [
+      'Curl femoral sentado',
+      'Elevaciones laterales',
+      'Curl con barra Z',
+      'Dead bug',
+    ]) {
       const item = itemOf(name);
       expect(within(item).getByText('Sin series')).toBeVisible();
       expect(within(item).getByRole('heading', { level: 3 })).toHaveAttribute('data-empty');

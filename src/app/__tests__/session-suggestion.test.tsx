@@ -549,22 +549,23 @@ describe('banner de sugerencia en la sesión (spec 010 §6.1, T16)', () => {
 });
 
 // Spec 010b: one change at a time. Prefill and banner are checked together, because they ask for
-// the suggestion on their own. Full body B is on Wednesday 18 (week 1: row 2 sets, Press de hombro
-// 1), Monday 23 and Friday 27 (week 2: 3 and 2), Wednesday 2-dec and Friday 11-dec (weeks 3 and 4);
-// Torso A is on Monday 14-dec (week 5, the first of block 2: row 2).
+// the suggestion on their own. Torso A is on Mondays: 14-dec (week 5, the first of block 2:
+// row 2 sets, Press de hombro 1), 21-dec, 28-dec and 4-jan (weeks 6 to 8: 3 and 2). Full body B on
+// Friday 11-dec (week 4) has 4 sets of the row.
 describe('un cambio a la vez (spec 010b, RN-PRG-08)', () => {
   const ROW = '01a1e960-d614-76df-870e-8f81deb86789' as ID; // Remo con mancuernas
   const MACHINE = '01a1e960-d614-7846-83c2-5c38e0cacb1d' as ID; // Remo en máquina
   const SHOULDER = '01a1e960-d618-77eb-9659-2fe6af478a0d' as ID; // Press de hombro
 
-  const WEEK_1 = '2026-11-18';
-  const MONDAY = '2026-11-23';
-  const FRIDAY = '2026-11-27';
+  const WEEK_5 = '2026-12-14';
+  const WEEK_6 = '2026-12-21';
+  const WEEK_7 = '2026-12-28';
+  const WEEK_8 = '2027-01-04';
 
   const times = (n: number, set: Logged): Logged[] => Array.from({ length: n }, () => set);
   const MORE = 'Hoy pasas de 2 a 3 series: primero más series, después más peso.';
-  const topOf = (sets: number, kg: number) =>
-    `La última vez hiciste ${String(sets)} × 12 con ${String(kg)} kg, el tope del rango.`;
+  const topOf = (sets: number, kg: number, reps = 10) =>
+    `La última vez hiciste ${String(sets)} × ${String(reps)} con ${String(kg)} kg, el tope del rango.`;
 
   /** Starts the session of `on` and opens it on `exerciseId`. */
   async function open(env: Env, on: string, exerciseId: ID) {
@@ -590,31 +591,31 @@ describe('un cambio a la vez (spec 010b, RN-PRG-08)', () => {
 
   it('AC-1: de 2 a 3 series mantiene 14 kg, en las 3 series y en el banner', async () => {
     const env = await setup();
-    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) });
-    const { today } = await open(env, MONDAY, ROW);
+    await closeDay(env, WEEK_5, { [ROW]: times(2, [14, 10, 2]) });
+    const { today } = await open(env, WEEK_6, ROW);
     await expectBoth(env, today, ROW, [14, 14, 14], ['Mantén 14 kg.', MORE]);
     expect(banner()).toHaveAttribute('data-kind', 'hold');
   });
 
   it('AC-2 y AC-3: con las 3 series hechas y 3 hoy, sube a 16 kg', async () => {
     const env = await setup();
-    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) });
-    await closeDay(env, MONDAY, { [ROW]: times(3, [14, 12, 2]) });
-    const { today } = await open(env, FRIDAY, ROW);
+    await closeDay(env, WEEK_5, { [ROW]: times(2, [14, 10, 2]) });
+    await closeDay(env, WEEK_6, { [ROW]: times(3, [14, 10, 2]) });
+    const { today } = await open(env, WEEK_7, ROW);
     await expectBoth(env, today, ROW, [16, 16, 16], ['Sube a 16 kg.', topOf(3, 14)]);
   });
 
   it('AC-4: la primera semana de un bloque, con menos series, también sube', async () => {
     const env = await setup();
-    await closeDay(env, '2026-12-11', { [ROW]: times(3, [14, 12, 2]) });
-    const { today } = await open(env, '2026-12-14', ROW);
-    await expectBoth(env, today, ROW, [16, 16], ['Sube a 16 kg.', topOf(3, 14)]);
+    await closeDay(env, '2026-12-11', { [ROW]: times(4, [14, 12, 2]) });
+    const { today } = await open(env, WEEK_5, ROW);
+    await expectBoth(env, today, ROW, [16, 16], ['Sube a 16 kg.', topOf(4, 14, 12)]);
   });
 
   it('AC-5: con dolor 5 la última vez baja a 12 kg, aunque hoy haya más series', async () => {
     const env = await setup();
-    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) }, { level: 5 });
-    const { today } = await open(env, MONDAY, ROW);
+    await closeDay(env, WEEK_5, { [ROW]: times(2, [14, 10, 2]) }, { level: 5 });
+    const { today } = await open(env, WEEK_6, ROW);
     await expectBoth(
       env,
       today,
@@ -648,18 +649,18 @@ describe('un cambio a la vez (spec 010b, RN-PRG-08)', () => {
     const env = await setup();
     await closeDay(
       env,
-      WEEK_1,
+      WEEK_5,
       { [SHOULDER]: [[8, 12, 2]] },
       { extras: { [SHOULDER]: [[8, 12, 2]] } },
     );
-    const { today } = await open(env, MONDAY, SHOULDER);
-    await expectBoth(env, today, SHOULDER, [9, 9], ['Sube a 9 kg.', topOf(2, 8)]);
+    const { today } = await open(env, WEEK_6, SHOULDER);
+    await expectBoth(env, today, SHOULDER, [9, 9], ['Sube a 9 kg.', topOf(2, 8, 12)]);
   });
 
   it('AC-9: el remo en máquina sin historial queda sin peso y es "Primera vez"', async () => {
     const env = await setup();
-    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) });
-    const { today, user } = await open(env, MONDAY, ROW);
+    await closeDay(env, WEEK_5, { [ROW]: times(2, [14, 10, 2]) });
+    const { today, user } = await open(env, WEEK_6, ROW);
 
     await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
     await user.click(
@@ -677,9 +678,9 @@ describe('un cambio a la vez (spec 010b, RN-PRG-08)', () => {
 
   it('AC-10: cada remo sube según su propio historial', async () => {
     const env = await setup();
-    await closeDay(env, MONDAY, { [MACHINE]: times(3, [40, 12, 2]) }, { choose: [[ROW, MACHINE]] });
-    await closeDay(env, FRIDAY, { [ROW]: times(3, [14, 12, 2]) });
-    const { today, user } = await open(env, '2026-12-02', ROW);
+    await closeDay(env, WEEK_6, { [MACHINE]: times(3, [40, 10, 2]) }, { choose: [[ROW, MACHINE]] });
+    await closeDay(env, WEEK_7, { [ROW]: times(3, [14, 10, 2]) });
+    const { today, user } = await open(env, WEEK_8, ROW);
     await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
 
     await user.click(
@@ -695,8 +696,8 @@ describe('un cambio a la vez (spec 010b, RN-PRG-08)', () => {
 
   it('AC-11: al cambiar, RN-PRG-08 usa el historial de la alternativa: mantiene 40 kg', async () => {
     const env = await setup();
-    await closeDay(env, WEEK_1, { [MACHINE]: times(2, [40, 12, 2]) }, { choose: [[ROW, MACHINE]] });
-    const { today, user } = await open(env, MONDAY, ROW);
+    await closeDay(env, WEEK_5, { [MACHINE]: times(2, [40, 10, 2]) }, { choose: [[ROW, MACHINE]] });
+    const { today, user } = await open(env, WEEK_6, ROW);
     await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
 
     await user.click(

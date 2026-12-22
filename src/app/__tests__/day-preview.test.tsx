@@ -49,10 +49,11 @@ describe('DayPreviewPage', () => {
     await openDay('/dia/2026-11-20');
 
     const title = await screen.findByRole('heading', { level: 2, name: 'Full body A' });
-    expect(screen.getAllByText(/RIR/)).toHaveLength(1);
+    // A note may set its own minimum ("RIR 2 como mínimo", spec 010c); the target is only here.
+    expect(screen.getAllByText(/RIR 3-4/)).toHaveLength(1);
     expect(title.nextElementSibling).toHaveTextContent('RIR 3-4');
     for (const exercise of within(screen.getByRole('list')).getAllByRole('listitem')) {
-      expect(exercise).not.toHaveTextContent('RIR');
+      expect(exercise).not.toHaveTextContent('RIR 3-4');
     }
   });
 
