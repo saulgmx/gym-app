@@ -6,6 +6,17 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+El plan nuevo llega con las instalaciones nuevas; una app ya instalada conserva el suyo.
+
+### Añadido
+
+- **Curl femoral sentado** y **Press de pecho en máquina** en el catálogo (spec 010c). El curl anterior pasa a llamarse "Curl femoral acostado" y conserva su historial.
+- **Más alternativas para entrenar en otros gimnasios** (spec 010c): prensa y hack squat, presses en máquina, fondos, remo en polea, pantorrilla y tríceps.
+
+### Cambiado
+
+- **Plan de entrenamiento revisado** (spec 010c): sesiones de 70 min como máximo, un solo ejercicio pesado de pierna a dos piernas por sesión, volumen más equilibrado y notas de seguridad en prensa, hack squat, curl femoral y pantorrilla.
+
 ## [0.6.0] - 2026-12-21
 
 Cierra los cambios de la app de la spec 010b.

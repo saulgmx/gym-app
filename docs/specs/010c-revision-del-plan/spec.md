@@ -97,5 +97,5 @@ Aprobadas por el dueño del producto el 21-dic-2026:
 | T1 | `docs/plan.md` y esta spec | docs | Revisión | — | C | ☑ |
 | T2 | Pruebas del seed: resumen a mano desde `docs/plan.md`, AC-1 a AC-6 y duraciones | `app/seed` | En rojo | AC-1 a 6 | C | ☑ |
 | T3 | `plan-seed.json`, y las pruebas de `app` y E2E que usan sus valores | `app/seed`, `app` | T2 y `training-safety` en verde; suite, lint y tipos | AC-1 a 7 | C | ☑ |
-| T4 | `specs/README.md`, `handoff.md` y `CHANGELOG.md`, después de fusionar `docs/record-v0.6.0`, que toca los mismos archivos | docs | — | — | C | ☐ |
+| T4 | `specs/README.md`, `handoff.md`, `CHANGELOG.md` y la T14 de la 010b | docs | Revisión | — | C | ☑ |
 | T5 | Publicar antes del 4-ene-2027 y reinstalar la app ese lunes | — | "Semana 1 de 15" y Full body A | AC-1 | C y U | ☐ |

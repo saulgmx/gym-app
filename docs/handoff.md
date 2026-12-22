@@ -4,7 +4,7 @@
 
 ## Estado
 
-- **Versión:** `v0.6.0`, publicada el 21-dic-2026 con el PR #139. El tag apunta a `23ad4e4`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
+- **Versión:** `v0.6.0`, publicada el 21-dic-2026 con el PR #139. El tag apunta a `23ad4e4`. `CHANGELOG.md` tiene la 010c en `[Sin publicar]`.
 - **Producción** (https://gym.saulgmx.com) sirve `v0.6.0` (comprobado: el bundle trae el texto de RN-PRG-08). **Desarrollo:** https://gym-dev-saulgmx.vercel.app, igual que producción.
 - **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
 - **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
@@ -13,9 +13,16 @@
 
 ## Siguiente tarea
 
-**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026, con su [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md) y [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md). Puntos de control A (T1 a T5, PR #137) y B (T6 a T11, PR #138) hechos. T12 comprobada en el iPhone y T13 publicada (`v0.6.0`, PR #139). Sigue T14: el respaldo corregido, con `v0.6.0` ya instalada y antes del 4-ene-2027; al terminarla, la 010b pasa a "Hecha" en `specs/README.md`.
+**Spec 010c (revisión del plan de entrenamiento):** [`spec.md`](specs/010c-revision-del-plan/spec.md), por la vía ligera y aprobada el 21-dic-2026. T1 a T4 hechas en la rama `feat/010c-plan-review`. Falta:
 
-**Respaldo de fin de mes:** el 4-ene-2027 reinicia el programa. En el mismo archivo se cambian `startDate` a `2027-01-04` y el remo (010b §7). Las sesiones de remo registradas (16 y 21-dic-2026) fueron con mancuernas, confirmado por el dueño del producto: no hay series que mover al remo en máquina. Si registra más antes de descargar el respaldo, se vuelve a preguntar. Aparte, va a revisar el plan de entrenamiento en otro chat; si cambia ejercicios, van en este mismo respaldo.
+1. Correr los E2E (no se pudieron correr al implementarla), abrir el PR y fusionarlo.
+2. T5: publicarla como `v0.7.0` (`release.md`) **antes del 4-ene-2027**. Al terminar, la 010c pasa a "Hecha" en `specs/README.md`.
+
+**Reinicio del 4-ene-2027 (tuyo):** la app empieza de cero, sin respaldo corregido; la T14 de la 010b no se hace. Con la versión nueva ya en producción:
+
+1. Antes de borrar, descargar un respaldo normal, solo como archivo, y anotar los últimos pesos. No se restaura: traería el plan anterior.
+2. El lunes 4, eliminar la app y reinstalarla desde Safari. El programa empieza el lunes de la semana en que se abre por primera vez (RN-PLN-13): antes del 4 empezaría el 28-dic.
+3. Comprobar "Semana 1 de 15" y Full body A.
 
 **Después, spec 013 (peso corporal, RF-34):** tabla `bodyMetrics` (base v5), registro y gráfica con meta semanal, respaldo. Empieza por el diseño y la spec (`docs/templates/`); reutiliza `shared/ui/Chart` desde una página cargada aparte (dependency-cruiser `chart-only-in-lazy-pages`).
 
@@ -30,4 +37,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Seguimos con la spec 010b (docs/specs/010b-un-cambio-a-la-vez/). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md y docs/handoff.md, y después su plan.md y tasks.md. Continúa en la primera tarea sin hacer."
+"Seguimos con la spec 010c (docs/specs/010c-revision-del-plan/spec.md). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md y docs/handoff.md. Falta publicarla antes del 4-ene-2027: sigue docs/release.md."
