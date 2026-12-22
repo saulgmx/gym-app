@@ -552,6 +552,37 @@ describe('banner de sugerencia en la sesión (spec 010 §6.1, T16)', () => {
 // the suggestion on their own. Torso A is on Mondays: 14-dec (week 5, the first of block 2:
 // row 2 sets, Press de hombro 1), 21-dec, 28-dec and 4-jan (weeks 6 to 8: 3 and 2). Full body B on
 // Friday 11-dec (week 4) has 4 sets of the row.
+describe('incrementos configurados (spec 014, RN-PRG-28)', () => {
+  const pressTop: Logged[] = [
+    [100, 12, 2],
+    [100, 12, 2],
+    [100, 12, 2],
+  ];
+
+  it('AC-4: Máquina en 10 kg → la Prensa empieza con 110 kg y el banner dice lo mismo', async () => {
+    const env = await setup();
+    await closeDay(env, LAST, { [PRESS]: pressTop });
+    await env.services.progression.moveStep('machine', 'up');
+
+    const { today } = await openSession(env, PRESS);
+
+    expect(await prefilled(env, PRESS, today)).toEqual([110, 110, 110]);
+    expect((await bannerTexts())[0]).toBe('Sube a 110 kg.');
+  });
+
+  it('AC-9: con la sesión en curso, las series no cambian y el banner usa el paso nuevo', async () => {
+    const env = await setup();
+    await closeDay(env, LAST, { [PRESS]: pressTop });
+    const { today } = await openSession(env, PRESS);
+    expect((await bannerTexts())[0]).toBe('Sube a 105 kg.');
+
+    await env.services.progression.moveStep('machine', 'up');
+
+    expect(await screen.findByText('Sube a 110 kg.')).toBeInTheDocument();
+    expect(await prefilled(env, PRESS, today)).toEqual([105, 105, 105]);
+  });
+});
+
 describe('un cambio a la vez (spec 010b, RN-PRG-08)', () => {
   const ROW = '01a1e960-d614-76df-870e-8f81deb86789' as ID; // Remo con mancuernas
   const MACHINE = '01a1e960-d614-7846-83c2-5c38e0cacb1d' as ID; // Remo en máquina

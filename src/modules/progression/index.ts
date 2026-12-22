@@ -33,8 +33,10 @@ export function createProgression(deps: ProgressionDeps): ProgressionApi {
 export { manualWindow } from './domain/deload';
 // RN-PRG-21: the comparison of the best set, for "Mejor marca" in "Progreso" (spec 012 T19).
 export { beats } from './domain/best-set';
+// RN-PRG-28: for the ends of − and + in Ajustes (spec 014).
+export { STEP_OPTIONS } from './domain/types';
 export { progressionStores } from './infrastructure/schema';
-export { useDeloadStatus, useProgress, useSuggestion, useSuggestions } from './ui/hooks';
+export { useDeloadStatus, useProgress, useSteps, useSuggestion, useSuggestions } from './ui/hooks';
 export { SuggestionBanner, type SuggestionBannerProps } from './ui/SuggestionBanner';
 
 // Weekly progress types (contract §3 and §4), spec 012 T4 and T9.
@@ -51,6 +53,9 @@ export type {
   ProgressionError,
   ProgressionErrorCode,
   ProgressionSettings,
+  ProgressionSteps,
+  StepKg,
+  StepName,
   Suggestion,
   SuggestionKind,
 } from './domain/types';

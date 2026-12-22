@@ -80,6 +80,16 @@ describe('"Hoy subes" (AC-21, AC-22, AC-24)', () => {
     ]);
   });
 
+  it('spec 014 AC-4: con Máquina en 10 kg, la Prensa sube a 110 kg', async () => {
+    const env = await atNight(TODAY);
+    await closeDay(env, LAST, { [PRESS]: three([100, 12, 2]) });
+    await env.services.progression.moveStep('machine', 'up');
+
+    await openToday(env);
+
+    expect(await rows()).toEqual(['Prensa de piernas, 110 kg']);
+  });
+
   it('AC-21: entre los chips y "Empezar sesión", dentro de la tarjeta', async () => {
     const env = await atNight(TODAY);
     await closeDay(env, LAST, { [BENCH]: BENCH_TOP });

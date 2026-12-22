@@ -19,7 +19,9 @@ import type {
   PrimarySession,
   ProgressionError,
   ProgressionSettings,
+  ProgressionSteps,
   SessionInput,
+  StepName,
   Suggestion,
   SuggestionKind,
 } from '../domain/types';
@@ -64,6 +66,10 @@ export interface ProgressionApi {
   startManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
   /** RN-PRG-22, case (p). */
   endManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;
+  /** RN-PRG-28; DEFAULT_STEPS if none was saved (spec 014). */
+  getSteps(): Promise<ProgressionSteps>;
+  /** RN-PRG-28: to the next value of STEP_OPTIONS; at an end nothing changes. */
+  moveStep(step: StepName, direction: 'up' | 'down'): Promise<ProgressionSteps>;
   /** RN-PRG-25, 26 (spec 012). */
   getProgress(today: LocalDate): Promise<Progress>;
 }
@@ -366,6 +372,8 @@ export function createProgression(
     },
     startManualDeload,
     endManualDeload,
+    getSteps: () => Promise.resolve(DEFAULT_STEPS),
+    moveStep: () => Promise.resolve(DEFAULT_STEPS),
     getProgress,
   };
 }

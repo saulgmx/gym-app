@@ -5,6 +5,7 @@ import type { RedFlag } from '@/modules/health';
 import {
   createProgression,
   useDeloadStatus,
+  useSteps,
   useSuggestion,
   useSuggestions,
 } from '@/modules/progression';
@@ -87,6 +88,8 @@ function failing(): Parameters<typeof useSuggestion>[0] {
     isManualDeloadActive: boom,
     startManualDeload: boom,
     endManualDeload: boom,
+    getSteps: boom,
+    moveStep: boom,
     getProgress: boom,
   };
 }
@@ -427,6 +430,41 @@ describe('useDeloadStatus', () => {
   it('AC-29: un error se registra con console.error y da null, sin lanzar', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = renderHook(() => useDeloadStatus(failing(), NEXT_MONDAY));
+    await waitFor(() => {
+      expect(result.current).toBeNull();
+    });
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'storage' }));
+  });
+});
+
+describe('useSteps (spec 014)', () => {
+  it('AC-1: undefined mientras carga; después los pasos por defecto', async () => {
+    const w = await world();
+    const { result } = renderHook(() => useSteps(w.progression));
+    expect(result.current).toBeUndefined();
+    await waitFor(() => {
+      expect(result.current).toEqual({
+        incrementsKg: { barbell: 2.5, dumbbell: 2, machine: 5, cable: 2.5, bodyweight: 2.5 },
+        assistanceStepKg: 5,
+      });
+    });
+  });
+
+  it('se actualiza sola con moveStep', async () => {
+    const w = await world();
+    const { result } = renderHook(() => useSteps(w.progression));
+    await waitFor(() => {
+      expect(result.current?.incrementsKg.machine).toBe(5);
+    });
+    await w.progression.moveStep('machine', 'up');
+    await waitFor(() => {
+      expect(result.current?.incrementsKg.machine).toBe(10);
+    });
+  });
+
+  it('un error se registra con console.error y da null, sin lanzar', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useSteps(failing()));
     await waitFor(() => {
       expect(result.current).toBeNull();
     });
