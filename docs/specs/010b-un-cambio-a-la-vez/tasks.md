@@ -14,7 +14,7 @@
 | # | Tarea | Módulo / capa | Verificación | Cubre | Resp. | Estado |
 |---|---|---|---|---|---|---|
 | T1 | Pruebas del catálogo: `plan-seed.summary.md` a mano desde `docs/plan.md`, 37 ejercicios, 10 `isPrimary` y las 4 plantillas con el remo en máquina como alternativa; `backup-roundtrip` (37) y las filas del remo en `series-csv` | `app/seed`, `app` | Pruebas en rojo | AC-12 | C | ☑ |
-| T2 | `plan-seed.json`: nombre y equipo del remo actual, ejercicio nuevo (ID del plan §4) y 4 alternativas | `app/seed` | T1 en verde; `training-safety.test.ts` en verde (P-1) | AC-12 | C | ☐ |
+| T2 | `plan-seed.json`: nombre y equipo del remo actual, ejercicio nuevo (ID del plan §4) y 4 alternativas | `app/seed` | T1 en verde; `training-safety.test.ts` en verde (P-1) | AC-12 | C | ☑ |
 | T3 | Prueba de AC-13: respaldo con el catálogo anterior y una sesión de remo cerrada, corregido como en la spec §7 y restaurado: sesiones intactas, remo como mancuernas, `startDate` 2027-01-04 y cambio a máquina en una sesión | `app` | En verde; se pone roja si la corrección omite el ejercicio nuevo o cambia el ID | AC-13 | C | ☐ |
 | T4 | Pruebas de RN-PRG-18: casos (j) a (o) y la tabla de la spec §5; en `suggest.test.ts`, AC-15 y AC-16 y las bajadas con mancuernas | `progression/domain` | Pruebas en rojo | RN-PRG-18; AC-15, 16 | C | ☐ |
 | T5 | Implementar RN-PRG-18 en `steps.ts` y usarla en `suggest.ts` | `progression/domain` | T4 en verde; Stryker | Ídem | C | ☐ |
