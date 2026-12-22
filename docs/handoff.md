@@ -4,7 +4,7 @@
 
 ## Estado
 
-- **Versión:** `v0.6.0`, publicada el 21-dic-2026 con el PR #139. El tag apunta a `23ad4e4`. `CHANGELOG.md` tiene la 010c en `[Sin publicar]`.
+- **Versión:** `v0.6.0`, publicada el 21-dic-2026 con el PR #139. El tag apunta a `23ad4e4`. En curso, `v0.7.0`.
 - **Producción** (https://gym.saulgmx.com) sirve `v0.6.0` (comprobado: el bundle trae el texto de RN-PRG-08). **Desarrollo:** https://gym-dev-saulgmx.vercel.app, igual que producción.
 - **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
 - **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
@@ -13,10 +13,7 @@
 
 ## Siguiente tarea
 
-**Spec 010c (revisión del plan de entrenamiento):** [`spec.md`](specs/010c-revision-del-plan/spec.md), por la vía ligera y aprobada el 21-dic-2026. T1 a T4 hechas en la rama `feat/010c-plan-review`. Falta:
-
-1. Correr los E2E (no se pudieron correr al implementarla), abrir el PR y fusionarlo.
-2. T5: publicarla como `v0.7.0` (`release.md`) **antes del 4-ene-2027**. Al terminar, la 010c pasa a "Hecha" en `specs/README.md`.
+**Spec 010c (revisión del plan de entrenamiento):** [`spec.md`](specs/010c-revision-del-plan/spec.md), por la vía ligera y aprobada el 21-dic-2026. T1 a T4 hechas (PR #141). En curso, T5: publicar `v0.7.0` (PR de release, tag y `production`; `release.md`) **antes del 4-ene-2027** y reinstalar la app ese lunes. Al terminar, la 010c pasa a "Hecha" en `specs/README.md`.
 
 **Reinicio del 4-ene-2027 (tuyo):** la app empieza de cero, sin respaldo corregido; la T14 de la 010b no se hace. Con la versión nueva ya en producción:
 

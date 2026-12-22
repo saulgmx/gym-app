@@ -6,6 +6,8 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-21
+
 El plan nuevo llega con las instalaciones nuevas; una app ya instalada conserva el suyo.
 
 ### Añadido
@@ -91,7 +93,8 @@ Primer release: el MVP. Agrupa las specs 000 a 008.
 - **Respaldo** (spec 007): exportar e importar todos los datos en JSON, validado con Zod.
 - **Exportar las series a CSV** (spec 008).
 
-[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.6.0...HEAD
+[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.7.0
 [0.6.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.6.0
 [0.5.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.5.0
 [0.4.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.4.0
