@@ -237,6 +237,11 @@ describe('weightUp y weightDown (RN-PRG-18)', () => {
       expect(downWith(12, 10)).toEqual([10, 10]);
     });
 
+    it('RN-PRG-18: desde 12 kg justos ya usa el paso configurado (1 → 11, 1.25 → 11.25)', () => {
+      expect(downWith(12, 1)).toEqual([11, 10]);
+      expect(downWith(12, 1.25)).toEqual([11.25, 10]);
+    });
+
     it.each([1, 1.25, 2, 2.5, 5, 10])('§6.5 (f): desde 12 kg, el paso %s no baja de 10', (step) => {
       for (const w of [12, 12.25, 12.5, 13, 14, 15, 17.5, 20]) {
         expect(Math.min(...downWith(w, step))).toBeGreaterThanOrEqual(10);

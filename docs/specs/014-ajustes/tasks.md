@@ -16,8 +16,8 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 
 | # | Tarea | Módulo / capa | Verificación | Cubre | Resp. | Estado |
 |---|---|---|---|---|---|---|
-| T1 | Pruebas de `steps.test.ts`: casos (a) a (h) del contrato §6.5 y (k) a (m) de §6.4; actualizar las que fijan el resultado anterior, citando RN-PRG-27. El caso (a) compara con resultados escritos a mano, no con la fórmula | `progression/domain` | Pruebas en rojo solo en los casos fuera de la rejilla o con otro paso | RN-PRG-10, 11, 14, 18, 27; AC-5 a AC-8 | C | ☐ |
-| T2 | Implementar RN-PRG-27 en `gridUp` y `gridDown`, y RN-PRG-18 en `weightUp` y `weightDown` (entre 10 y 12 kg, como mucho a 10) | `progression/domain` | T1 y el resto de `progression` en verde; `npm run mutate` sin sobrevivientes nuevos | Ídem | C | ☐ |
+| T1 | Pruebas de `steps.test.ts`: casos (a) a (h) del contrato §6.5 y (k) a (m) de §6.4; actualizar las que fijan el resultado anterior, citando RN-PRG-27. El caso (a) compara con resultados escritos a mano, no con la fórmula | `progression/domain` | Pruebas en rojo solo en los casos fuera de la rejilla o con otro paso | RN-PRG-10, 11, 14, 18, 27; AC-5 a AC-8 | C | ☑ |
+| T2 | Implementar RN-PRG-27 en `gridUp` y `gridDown`, y RN-PRG-18 en `weightUp` y `weightDown` (entre 10 y 12 kg, como mucho a 10) | `progression/domain` | T1 y el resto de `progression` en verde; `npm run mutate` sin sobrevivientes nuevos | Ídem | C | ☑ |
 
 **Punto de control A:** PR "settings: off-grid weight steps". Visible: solo cambian las sugerencias de pesos que no son múltiplos de su paso.
 
@@ -83,3 +83,6 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 - **Tarea `Q` (T17):** como la 012 T22 (worktree aparte desde el commit en rojo, hasta 3 intentos y después la hace C). Solo toca los dos componentes y sus `.module.css`. Reciben datos y funciones por props; no usan servicios, hooks de módulos ni el reloj. La regla de 1 a 3 la protege el servicio (T7), no la hoja.
 - **Orden en D:** T15 y T16 primero; T17 corre mientras se escriben T20 a T23; T19 espera a T17.
 - **Producción no se toca en las pruebas de borrar.** El reinicio del 4-ene-2027 no depende de esta spec: si `v0.8.0` no está publicada, se hace reinstalando (`handoff.md`).
+- **T1 (22-dic-2026):** 14 pruebas en rojo, todas con pesos fuera de la rejilla. La tabla del caso (a), 12 pesos escritos a mano con los seis pasos, pasó con el código anterior a la spec. También cambia 9.5 kg en mancuerna: por rendimiento baja a 9, no a 8 (RN-PRG-27); por dolor sigue en 8.
+- **T2 (22-dic-2026):** la rejilla, las mancuernas ligeras y la escalera comparten ahora el múltiplo siguiente y el anterior. Stryker: 100% antes y después. Dejó un sobreviviente, `< 12` por `<= 12`, que se mató con 12 kg y paso de 1 kg (→ 11, no 10).
+- **Punto de control A:** "Initial JS" 187.68 kB de 200; "Progreso", 27.9 kB de 33. Los E2E no se corrieron en local (no se tocó nada compartido): los corre el CI.
