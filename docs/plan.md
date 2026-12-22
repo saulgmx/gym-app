@@ -96,7 +96,7 @@ Alterna A/B/A una semana y B/A/B la siguiente.
 |---|---|---|
 | Hack squat o prensa con pies bajos | 3 x 8-12 | Faja solo si la carga es pesada |
 | Press inclinado con mancuernas (banco con respaldo) | 3 x 8-12 | |
-| Remo con apoyo de pecho | 3 x 8-12 | Sin estrés lumbar |
+| Remo con mancuernas y apoyo de pecho (o en máquina) | 3 x 8-12 | Sin estrés lumbar |
 | Patada de glúteo en polea o máquina de glúteo | 3 x 10-15 | Sin arquear la lumbar |
 | Press de hombro con mancuernas (sentado, con respaldo) | 2 x 8-12 | |
 | Fondos en paralelas (o asistidos) | 2-3 x 6-10 | Torso ligeramente inclinado, codos a ~90°, sin balancear piernas |
@@ -125,7 +125,7 @@ Alterna A/B/A una semana y B/A/B la siguiente.
 | Ejercicio | Series x Reps | Notas |
 |---|---|---|
 | Press de banca | 3 x 6-10 | Compuesto principal |
-| Remo con apoyo de pecho | 3 x 6-10 | |
+| Remo con mancuernas y apoyo de pecho (o en máquina) | 3 x 6-10 | |
 | Press de hombro con mancuernas (sentado, con respaldo) | 3 x 8-12 | |
 | Dominadas (o asistidas / jalón al pecho si aún no llegas) | 3 x 6-10 | Sin balanceo, costillas abajo, bajada controlada |
 | Curl con barra Z | 2 x 8-12 | |
@@ -203,7 +203,7 @@ Alterna A/B/A una semana y B/A/B la siguiente.
 | Ejercicio | Series x Reps | Notas |
 |---|---|---|
 | Dominadas (o asistidas / jalón al pecho) | 3-4 x 6-10 | Sin balanceo, bajada controlada |
-| Remo con apoyo de pecho | 3-4 x 8-12 | |
+| Remo con mancuernas y apoyo de pecho (o en máquina) | 3-4 x 8-12 | |
 | Remo en polea baja (agarre neutro) | 3 x 10-12 | Espalda neutra |
 | Pull-over en polea o face pull | 3 x 12-15 | Dorsal y hombro posterior |
 | Curl de bíceps con barra Z | 3 x 8-12 | |
@@ -225,7 +225,7 @@ Alterna A/B/A una semana y B/A/B la siguiente.
 | Ejercicio | Series x Reps | Notas |
 |---|---|---|
 | Press inclinado con mancuernas o máquina | 3 x 6-10 | |
-| Remo con pecho apoyado (agarre distinto al martes) | 3 x 8-10 | |
+| Remo con mancuernas y apoyo de pecho (o en máquina; agarre distinto al martes) | 3 x 8-10 | |
 | Press de hombro en máquina | 2-3 x 8-12 | |
 | Dominadas con agarre neutro (o jalón neutro) | 3 x 6-10 | |
 | Curl en banco inclinado | 2-3 x 10-12 | |
