@@ -1,4 +1,4 @@
-import type { ProgressionSteps } from './types';
+import type { Equipment, ProgressionSteps } from './types';
 
 // Weight grid (RN-PRG-10, 11) and assistance/load ladder (RN-PRG-14), plan of spec 010 §7.
 // Every computation runs in integer hundredths of a kilo (RN-TRN-04 keeps weights on multiples of
@@ -49,6 +49,25 @@ export function gridDown(weightKg: number, stepKg: number, cause: DecreaseCause)
   const percent =
     cause === 'pain' ? floorMultiple(w * 900, 1000, step) : roundMultiple(w * 950, 1000, step);
   return toKg(Math.max(0, Math.min(floorMultiple(w - step, 1, step), percent)));
+}
+
+/** The next weight up for the equipment (RN-PRG-10, 18). Not for assistance or load (RN-PRG-14). */
+export function weightUp(
+  weightKg: number,
+  equipment: Equipment,
+  { incrementsKg }: ProgressionSteps,
+): number {
+  return gridUp(weightKg, incrementsKg[equipment]);
+}
+
+/** The next weight down for the equipment (RN-PRG-11, 18). Not for assistance or load (RN-PRG-14). */
+export function weightDown(
+  weightKg: number,
+  equipment: Equipment,
+  { incrementsKg }: ProgressionSteps,
+  cause: DecreaseCause,
+): number {
+  return gridDown(weightKg, incrementsKg[equipment], cause);
 }
 
 /**

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STEPS, gridDown, gridUp, ladderDown, ladderUp } from '../domain/steps';
-import type { ProgressionSteps } from '../domain/types';
+import {
+  DEFAULT_STEPS,
+  gridDown,
+  gridUp,
+  ladderDown,
+  ladderUp,
+  weightDown,
+  weightUp,
+} from '../domain/steps';
+import type { Equipment, ProgressionSteps } from '../domain/types';
 
 // Weight grid (RN-PRG-10, 11) and assistance/load ladder (RN-PRG-14), with the edge cases of the
 // plan of spec 010 §7 (h), (i), (j), (p), (q), (r) and the examples of the contract §7.
@@ -98,6 +106,77 @@ describe('gridDown (RN-PRG-11)', () => {
   it('§7 (j): con w = 0 se queda en 0', () => {
     expect(gridDown(0, 2.5, 'performance')).toBe(0);
     expect(gridDown(0, 5, 'pain')).toBe(0);
+  });
+});
+
+// Spec 010b, cases (j) to (o) of the contract §6.4.
+describe('weightUp y weightDown (RN-PRG-18)', () => {
+  const up = (w: number, equipment: Equipment = 'dumbbell') =>
+    weightUp(w, equipment, DEFAULT_STEPS);
+  const down = (w: number, equipment: Equipment = 'dumbbell') => [
+    weightDown(w, equipment, DEFAULT_STEPS, 'performance'),
+    weightDown(w, equipment, DEFAULT_STEPS, 'pain'),
+  ];
+
+  it.each([
+    // [weight, up, down by performance, down by pain]: the table of spec 010b §5
+    [5, 6, 4, 4],
+    [8, 9, 7, 7],
+    [9, 10, 8, 8],
+    [10, 12, 9, 9],
+    [12, 14, 10, 10],
+    [14, 16, 12, 12],
+  ])(
+    'RN-PRG-18: mancuerna de %s kg: sube a %s; baja a %s y, por dolor, a %s',
+    (w, u, perf, pain) => {
+      expect(up(w)).toBe(u);
+      expect(down(w)).toEqual([perf, pain]);
+    },
+  );
+
+  it('§6.4 (j): desde menos de 10, el siguiente entero (0 → 1, 5.5 → 6, 9.5 y 9.75 → 10)', () => {
+    expect([0, 0.5, 5.5, 9.5, 9.75].map((w) => up(w))).toEqual([1, 1, 6, 10, 10]);
+  });
+
+  it('§6.4 (k): desde 10, RN-PRG-10 con paso 2 (11 → 14, 20 → 22, 120 → 124)', () => {
+    expect([11, 20, 120].map((w) => up(w))).toEqual([14, 22, 124]);
+  });
+
+  it('§6.4 (l): desde menos de 12, paso 1; un peso que no existe nunca baja a 11', () => {
+    expect(down(11)).toEqual([10, 9]);
+    expect(down(11.5)).toEqual([10, 10]);
+    expect(down(11.75)).toEqual([10, 10]);
+    expect(down(9.5)).toEqual([8, 8]);
+  });
+
+  it('§6.4 (m): desde 12, RN-PRG-11 con paso 2 (13 → 10, 40 → 38 y 36)', () => {
+    expect(down(13)).toEqual([10, 10]);
+    expect(down(40)).toEqual([38, 36]);
+  });
+
+  it('§6.4 (n): nunca < 0 (1 → 0, 0.5 → 0, 0 → 0)', () => {
+    expect([1, 0.5, 0].map((w) => down(w))).toEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+  });
+
+  it('§6.4 (o): los demás equipos no cambian por debajo de 10 kg', () => {
+    expect(up(5, 'machine')).toBe(10);
+    expect(up(5, 'barbell')).toBe(7.5);
+    expect(up(5, 'cable')).toBe(7.5);
+    expect(down(10, 'machine')).toEqual([5, 5]);
+    expect(down(5, 'barbell')).toEqual([2.5, 2.5]);
+  });
+
+  it('desde 10 usa el incremento que recibe (spec 014)', () => {
+    const wide: ProgressionSteps = {
+      ...DEFAULT_STEPS,
+      incrementsKg: { ...DEFAULT_STEPS.incrementsKg, dumbbell: 4 },
+    };
+    expect(weightUp(20, 'dumbbell', wide)).toBe(24);
+    expect(weightDown(20, 'dumbbell', wide, 'performance')).toBe(16);
   });
 });
 
