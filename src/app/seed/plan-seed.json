@@ -204,7 +204,17 @@
     },
     {
       "id": "01a1e960-d614-76df-870e-8f81deb86789",
-      "name": "Remo con apoyo de pecho",
+      "name": "Remo con mancuernas y apoyo de pecho",
+      "muscleGroup": "back",
+      "equipment": "dumbbell",
+      "metric": "weight",
+      "lumbarRisk": "low",
+      "isPrimary": true,
+      "restSeconds": [120, 180]
+    },
+    {
+      "id": "01a1e960-d614-7846-83c2-5c38e0cacb1d",
+      "name": "Remo en máquina con apoyo de pecho",
       "muscleGroup": "back",
       "equipment": "machine",
       "metric": "weight",
@@ -676,6 +686,7 @@
         },
         {
           "exerciseId": "01a1e960-d614-76df-870e-8f81deb86789",
+          "alternatives": ["01a1e960-d614-7846-83c2-5c38e0cacb1d"],
           "order": 3,
           "sets": [3, 3],
           "reps": [8, 12],
@@ -725,6 +736,7 @@
         },
         {
           "exerciseId": "01a1e960-d614-76df-870e-8f81deb86789",
+          "alternatives": ["01a1e960-d614-7846-83c2-5c38e0cacb1d"],
           "order": 2,
           "sets": [3, 3],
           "reps": [6, 10]
@@ -978,6 +990,7 @@
         },
         {
           "exerciseId": "01a1e960-d614-76df-870e-8f81deb86789",
+          "alternatives": ["01a1e960-d614-7846-83c2-5c38e0cacb1d"],
           "order": 2,
           "sets": [3, 4],
           "reps": [8, 12]
@@ -1071,6 +1084,7 @@
         },
         {
           "exerciseId": "01a1e960-d614-76df-870e-8f81deb86789",
+          "alternatives": ["01a1e960-d614-7846-83c2-5c38e0cacb1d"],
           "order": 2,
           "sets": [3, 3],
           "reps": [8, 10],

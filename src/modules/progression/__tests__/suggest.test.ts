@@ -218,6 +218,12 @@ describe('RN-PRG-04: dolor sobre el umbral en la última sesión con el ejercici
     expect(s.targetWeightKg).toBe(35);
   });
 
+  it('RN-PRG-18: mancuerna de 10 → 9 por dolor y por rendimiento', () => {
+    const low = (id: string) => session(id, times(3, [10, 5, 2]));
+    expect(suggest(input(DB_PRESS, [low('w1')], { painLevel: 5 })).targetWeightKg).toBe(9);
+    expect(suggest(input(DB_PRESS, [low('w2'), low('w1')])).targetWeightKg).toBe(9);
+  });
+
   it('§7 (j): con w = 0 no hay bajada posible → hold en 0 con el motivo', () => {
     const s = suggest(input(BENCH, [session('w1', times(3, [0, 10, 1]))], { painLevel: 5 }));
     expect(pick(s)).toEqual({
@@ -449,6 +455,13 @@ describe('RN-PRG-06, 10 y 13: subir', () => {
     expect(suggest(input(DB_PRESS, [top(20)])).targetWeightKg).toBe(22);
     const cable = { ...BENCH, id: 'cable-row' as ID, equipment: 'cable' as const };
     expect(suggest(input(cable, [top(30)])).targetWeightKg).toBe(32.5);
+  });
+
+  it('spec 010b AC-15, AC-16 y RN-PRG-18: mancuernas al tope, 5 → 6, 9 → 10 y 10 → 12', () => {
+    const top = (weightKg: number) =>
+      session('w1', times(3, [weightKg, 12, 2]), { range: [8, 12] });
+    const target = (weightKg: number) => suggest(input(DB_PRESS, [top(weightKg)])).targetWeightKg;
+    expect([5, 9, 10].map(target)).toEqual([6, 10, 12]);
   });
 
   it('RN-PRG-13: la M del texto es la menor rep contada', () => {

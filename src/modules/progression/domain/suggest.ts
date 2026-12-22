@@ -1,8 +1,8 @@
 import { suggestionText, type DecreaseReason, type RepUnit, type TextInput } from './messages';
-import { gridDown, gridUp, ladderDown, ladderUp } from './steps';
+import { ladderDown, ladderUp, weightDown, weightUp } from './steps';
 import type { SessionInput, SessionSet, Suggestion, SuggestInput, SuggestionKind } from './types';
 
-// RN-PRG-00 to 07 and 10 to 17, in order of precedence: the first rule that applies wins
+// RN-PRG-00 to 07 and 10 to 18, in order of precedence: the first rule that applies wins
 // (contract §6, edge cases in §6.1). Pure: the time and the steps come in as parameters (P-5).
 
 const ALERT_LEVEL = 7; // RN-PRG-01: pain 7-10 is the alert band (RN-HLT-02)
@@ -121,7 +121,7 @@ function outcome(input: SuggestInput): Outcome {
       );
       if (!assisted) target = Math.max(0, target);
     } else {
-      target = gridDown(w, steps.incrementsKg[exercise.equipment], decrease.cause);
+      target = weightDown(w, exercise.equipment, steps, decrease.cause);
     }
     if (target === w) {
       // §7 (j), (o): no decrease possible
@@ -146,7 +146,7 @@ function outcome(input: SuggestInput): Outcome {
   const { counted, session } = last;
   const complete = counted.length >= session.plannedSets && last.lowestReps >= max;
   if (complete && counted.every((set) => (set.rir ?? 0) >= 1)) {
-    const target = zones ? ladderUp(w, steps) : gridUp(w, steps.incrementsKg[exercise.equipment]);
+    const target = zones ? ladderUp(w, steps) : weightUp(w, exercise.equipment, steps);
     return {
       kind: 'increase',
       ruleId: 'RN-PRG-06',
