@@ -15,6 +15,7 @@ import {
   persistentAlert,
   recentPain,
 } from '../domain/pain';
+import { checkPainThreshold, DEFAULT_PAIN_THRESHOLD } from '../domain/threshold';
 import type {
   HealthError,
   PainAssessment,
@@ -24,13 +25,10 @@ import type {
   PersistentAlert,
   RedFlag,
 } from '../domain/types';
-import type { PainGate, PainRepository } from './ports';
+import type { PainGate, PainRepository, SettingsStore } from './ports';
 
 // Use cases of the health module (docs/modules/health.md §4, contract v1.6). A storage failure
 // rejects the promise as is (RN-HLT-16, ADR-0010).
-
-// RN-HLT-17: fixed until Ajustes stores healthSettings (RF-51).
-const PAIN_THRESHOLD = 3;
 
 export interface PainSummary {
   latest: PainEntry | null;
@@ -62,10 +60,14 @@ export interface HealthApi {
 
 export function createHealthService(deps: {
   repository: PainRepository;
+  settings: SettingsStore;
   clock: Clock;
   ids: IdGenerator;
 }): HealthApi {
-  const { repository, clock, ids } = deps;
+  const { repository, settings, clock, ids } = deps;
+
+  const getPainThreshold = async () =>
+    (await settings.get())?.painThreshold ?? DEFAULT_PAIN_THRESHOLD;
 
   const hasPainEntry = (workoutId: ID) => repository.existsForWorkout(workoutId);
 
@@ -89,17 +91,18 @@ export function createHealthService(deps: {
 
     assessPain,
 
-    // RN-HLT-17
+    // RN-HLT-17. If the threshold cannot be read it rejects: assuming 3 would loosen a stricter one.
     async getPainSummary() {
-      const ordered = latestFirst(await repository.listAll());
+      const [entries, threshold] = await Promise.all([repository.listAll(), getPainThreshold()]);
+      const ordered = latestFirst(entries);
       const latest = ordered[0] ?? null;
       return {
         latest,
         latestAssessment: latest ? assessPain(latest.level, latest.redFlags) : null,
-        persistentAlert: persistentAlert(ordered, PAIN_THRESHOLD),
-        overThresholdTwice: overThresholdTwice(ordered, PAIN_THRESHOLD),
-        notice: noticeOf(ordered, PAIN_THRESHOLD),
-        threshold: PAIN_THRESHOLD,
+        persistentAlert: persistentAlert(ordered, threshold),
+        overThresholdTwice: overThresholdTwice(ordered, threshold),
+        notice: noticeOf(ordered, threshold),
+        threshold,
       };
     },
 
@@ -118,7 +121,14 @@ export function createHealthService(deps: {
     hasPainEntry,
     painGate: { hasPainEntry },
 
-    getPainThreshold: () => Promise.resolve(PAIN_THRESHOLD),
-    setPainThreshold: () => Promise.resolve(ok(undefined)),
+    getPainThreshold,
+
+    // RN-HLT-23: validate first, without touching storage.
+    async setPainThreshold(value) {
+      const checked = checkPainThreshold(value);
+      if (!checked.ok) return checked;
+      await settings.put({ id: 'singleton', painThreshold: checked.value });
+      return ok(undefined);
+    },
   };
 }

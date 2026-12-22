@@ -38,6 +38,15 @@ export function useRecentPain(health: HealthApi, limit: number): PainEntry[] | u
   return keyed?.key === limit ? keyed.value : undefined;
 }
 
-// Spec 014 (contract §4): the threshold of Ajustes.
-export const usePainThreshold: (health: HealthApi) => PainThreshold | null | undefined = () =>
-  undefined;
+// Spec 014 (contract §4): the threshold of Ajustes. Unlike the hooks above it does not throw: an
+// error is logged and gives null, so Ajustes hides this part and keeps the backup (plan §6.6).
+export function usePainThreshold(health: HealthApi): PainThreshold | null | undefined {
+  return useLiveQuery(async () => {
+    try {
+      return await health.getPainThreshold();
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }, [health]);
+}

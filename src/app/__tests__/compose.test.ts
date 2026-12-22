@@ -3,11 +3,13 @@ import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyDeload, type TodayPlan } from '@/modules/plan';
 import * as kernel from '@/shared/kernel';
-import { fixedClock, type Clock, type LocalDate } from '@/shared/kernel';
+import { fixedClock, type Clock, type ID, type LocalDate } from '@/shared/kernel';
 import { compose } from '../compose';
 import { openDatabase } from '../db';
 import planSeed from '../seed/plan-seed.json';
+import { closeTestDatabases } from './test-app';
 import { putManualDeload } from './test-backup';
+import { closeDay, setup, type Logged } from './test-sessions';
 
 // Spec 001 plan §5 (startup): `ready` resolves with a valid seed and rejects with an invalid one
 // or when the database does not open (AC-21, shown by use(ready) in T17).
@@ -327,5 +329,59 @@ describe('plan decorado con el deload manual (RN-PRG-23)', () => {
     if (!first) throw new Error('no item');
 
     expect((await app.progression.getSuggestion(first, null))?.kind).toBe('deload');
+  });
+});
+
+// Spec 014 §4.2 (RN-HLT-23): the threshold of health reaches progression and the notice of "Hoy"
+// through compose. Full body A falls on Wednesday 2026-11-25 and Monday 2026-11-30.
+describe('umbral de dolor configurado (spec 014, RN-HLT-17, RN-PRG-04, RN-PRG-20)', () => {
+  const BENCH = '01a1e960-d60b-70b0-9bc5-86e186b54b58' as ID; // Press de banca con barra
+  const TODAY = '2026-12-04' as LocalDate;
+  const top: Logged[] = [
+    [60, 10, 1],
+    [60, 10, 1],
+    [60, 10, 1],
+  ];
+
+  afterEach(closeTestDatabases);
+
+  async function withPain2Twice() {
+    const env = await setup();
+    await closeDay(env, '2026-11-25', { [BENCH]: top }, { level: 2 });
+    await closeDay(env, '2026-11-30', { [BENCH]: top }, { level: 2 });
+    env.time.set('2026-12-04T08:00:00-06:00');
+    const { health, progression } = env.services;
+    const read = async () => ({
+      suggestion: await progression.getSuggestion(BENCH, null),
+      summary: await health.getPainSummary(),
+      deload: await progression.getDeloadStatus(TODAY),
+    });
+    return { health, read };
+  }
+
+  it('AC-11, AC-12: con 1, dolor 2 baja la carga, avisa en "Hoy" y recomienda la descarga; AC-13: con 3, nada', async () => {
+    const { health, read } = await withPain2Twice();
+    const usual = await read();
+    expect(usual).toMatchObject({
+      suggestion: { kind: 'increase', targetWeightKg: 62.5 },
+      summary: { notice: null },
+      deload: { recommended: false },
+    });
+
+    expect((await health.setPainThreshold(1)).ok).toBe(true);
+    const strict = await read();
+    expect(strict).toMatchObject({
+      suggestion: { kind: 'decrease', targetWeightKg: 52.5, reason: { ruleId: 'RN-PRG-04' } },
+      summary: { notice: { cause: 'over_threshold_2x' } },
+      deload: { active: false, recommended: true, recommendedReasons: ['pain_2_sessions'] },
+    });
+    expect(strict.summary.notice?.message).toMatch(
+      /^Espalda baja por encima de 1\/10 en las 2 últimas sesiones\./,
+    );
+
+    expect((await health.setPainThreshold(3)).ok).toBe(true);
+    expect((await read()).summary).toEqual(usual.summary);
+    expect((await read()).deload).toEqual(usual.deload);
+    expect((await read()).suggestion).toMatchObject({ kind: 'increase', targetWeightKg: 62.5 });
   });
 });

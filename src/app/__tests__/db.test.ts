@@ -210,6 +210,8 @@ describe('openDatabase', () => {
     expect(v5.verno).toBe(5);
     expect(await dump(v5, Object.keys(V4))).toEqual(before);
     expect(await v5.table('healthSettings').count()).toBe(0);
+    const migrated = createHealth({ db: v5, clock: monday, ids: sequentialIds('q') });
+    expect(await migrated.getPainThreshold()).toBe(3);
     expect(await v5.table('dataMeta').count()).toBe(0);
   });
 
