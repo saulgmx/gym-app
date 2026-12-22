@@ -9,16 +9,17 @@
 - **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
 - **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
 - **ADR-0014 aceptado** (14-dic-2026): 0 de 7 tareas `Q` escaladas. Reglas en `docs/README.md`, "Ejecución delegada".
-- **Presupuesto:** "Initial JS" 187.68 kB de 200 kB; el trozo de "Progreso" mide 27.9 kB, con límite de 33 kB.
+- **Presupuesto:** "Initial JS" 188.33 kB de 200 kB; el trozo de "Progreso" mide 27.9 kB, con límite de 33 kB.
 
 ## Siguiente tarea
 
-**Spec 014 (ajustes; RF-50, 51, 42 y 43), punto de control B:** T3 a T9 de [`specs/014-ajustes/tasks.md`](specs/014-ajustes/tasks.md): base v5, incrementos, umbral de dolor y respaldos v2. Antes de empezar, fusionar el PR del punto de control A (T1 y T2, hechas: pesos fuera de la rejilla, RN-PRG-27).
+**Spec 014 (ajustes; RF-50, 51, 42 y 43), punto de control C:** T10 a T14 de [`specs/014-ajustes/tasks.md`](specs/014-ajustes/tasks.md): fecha del último respaldo y borrar todo. Antes de empezar, fusionar el PR del punto de control B (T3 a T9, hechas: base v5, incrementos, umbral de dolor y respaldos v2).
 
-- **T3:** la v5 lleva **las dos** tablas nuevas, y `healthSettings` va en `healthSettingsStores`, nunca en `healthStores`, que ya usan las versiones 3 y 4 (plan §4).
-- Las pruebas de `progression` y `health` van en su commit en rojo, que se queda local.
+- La tabla `dataMeta` ya existe en la base v5 (`dataStores`, en `data/infrastructure/schema.ts`), vacía y sin uso. No hace falta otra versión de la base.
+- `initialData()` de `progression` es `{ settings: null }` y el de `health`, `{ painEntries: [], settings: null }`. Sus pruebas van en un commit en rojo aparte, local (T11).
+- `dump()` de `app/__tests__/test-backup.ts` ya incluye `healthSettings`, pero no `dataMeta`, porque no viaja en el respaldo: las pruebas de borrar tienen que mirarla aparte.
 - Desde que B llegue a desarrollo, un respaldo hecho ahí no se puede restaurar en producción hasta publicar `v0.8.0`.
-- **T26 (tuya, puede empezar ya):** enseñar el texto del umbral de dolor al traumatólogo. Sin su respuesta no se publica `v0.8.0`.
+- **T26, hecha:** el traumatólogo aprobó el texto del umbral de dolor. Para publicar `v0.8.0` falta la verificación en el iPhone (T27).
 
 **Aplazada, spec 013 (peso corporal, RF-34):** el peso ya se registra en Salud (iPhone); el motivo, en las notas de `specs/README.md`.
 
@@ -39,4 +40,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos con el punto de control B de la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/014-ajustes/. Empecemos por T3. Guíame paso a paso."
+"Vamos con el punto de control C de la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/014-ajustes/. Empecemos por T10. Guíame paso a paso."

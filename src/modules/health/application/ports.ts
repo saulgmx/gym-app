@@ -1,5 +1,5 @@
 import type { ID } from '@/shared/kernel';
-import type { PainEntry } from '../domain/types';
+import type { HealthSettings, PainEntry } from '../domain/types';
 
 // What the health service needs from storage (docs/modules/health.md §4, contract v1.6).
 
@@ -13,6 +13,12 @@ export interface PainRepository {
   listAll(): Promise<PainEntry[]>; // any order; the service sorts (RN-HLT-14)
   existsForWorkout(workoutId: ID): Promise<boolean>;
   findByWorkoutIds(workoutIds: ID[]): Promise<PainEntry[]>; // RN-HLT-20; any order
+}
+
+// The only row of healthSettings (contract §2), spec 014.
+export interface SettingsStore {
+  get(): Promise<HealthSettings | null>; // null: an empty table
+  put(settings: HealthSettings): Promise<void>;
 }
 
 // The port training reads before closing a workout (RN-TRN-06). Declared here with the same shape

@@ -51,6 +51,8 @@ export const errorMessages: Record<ErrorCode, string> = {
   'health/invalid-red-flag': 'Revisa las señales de alarma marcadas.',
   // Spec 007 §6.3 (RN-HLT-21): data wraps it; the same text as data/invalid-module-data.
   'health/invalid-backup': 'El respaldo está dañado o incompleto. No se cambió nada.',
+  // Spec 014 §6: it guards the API; the sheet only offers 1, 2 and 3.
+  'health/invalid-threshold': GENERIC_ERROR_MESSAGE,
   // Spec 007 §6.3: reviewing or restoring a backup.
   'data/file-too-large': 'El archivo es demasiado grande para ser un respaldo de Gym.',
   'data/not-gym-app-file': 'Este archivo no es un respaldo de Gym.',

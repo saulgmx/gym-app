@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ID, LocalDate } from '@/shared/kernel';
 import type { Progress, ProgressionApi, SuggestionRequest } from '../application/service';
-import type { DeloadStatus, Suggestion } from '../domain/types';
+import type { DeloadStatus, ProgressionSteps, Suggestion } from '../domain/types';
 
 // Reactive suggestion queries (docs/modules/progression.md §4, plan of spec 010 §6.2). They live in
 // `ui` because useLiveQuery needs Dexie, and take the API as a parameter, as health's hooks do.
@@ -84,4 +84,17 @@ export function useProgress(progression: ProgressionApi, today: LocalDate): Prog
     [progression, today],
   );
   return keyed?.key === today ? keyed.value : undefined;
+}
+
+// Spec 014 (contract §4): the steps of Ajustes. No key: there are no parameters to go stale. An
+// error gives null, so Ajustes hides this part and keeps the backup (plan §6.6).
+export function useSteps(progression: ProgressionApi): ProgressionSteps | null | undefined {
+  return useLiveQuery(async () => {
+    try {
+      return await progression.getSteps();
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }, [progression]);
 }

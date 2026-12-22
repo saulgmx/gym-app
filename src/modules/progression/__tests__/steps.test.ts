@@ -5,10 +5,17 @@ import {
   gridUp,
   ladderDown,
   ladderUp,
+  movedSteps,
   weightDown,
   weightUp,
 } from '../domain/steps';
-import type { Equipment, ProgressionSteps } from '../domain/types';
+import {
+  STEP_OPTIONS,
+  type Equipment,
+  type ProgressionSteps,
+  type StepKg,
+  type StepName,
+} from '../domain/types';
 
 // Weight grid (RN-PRG-10, 11) and assistance/load ladder (RN-PRG-14), with the edge cases of the
 // plan of spec 010 §7 (h), (i), (j), (p), (q), (r) and the examples of the contract §7. Weights off
@@ -222,12 +229,12 @@ describe('weightUp y weightDown (RN-PRG-18)', () => {
   });
 
   describe('con otro paso de mancuerna (spec 014)', () => {
-    const withStep = (dumbbell: number): ProgressionSteps => ({
+    const withStep = (dumbbell: StepKg): ProgressionSteps => ({
       ...DEFAULT_STEPS,
       incrementsKg: { ...DEFAULT_STEPS.incrementsKg, dumbbell },
     });
-    const upWith = (w: number, step: number) => weightUp(w, 'dumbbell', withStep(step));
-    const downWith = (w: number, step: number) => [
+    const upWith = (w: number, step: StepKg) => weightUp(w, 'dumbbell', withStep(step));
+    const downWith = (w: number, step: StepKg) => [
       weightDown(w, 'dumbbell', withStep(step), 'performance'),
       weightDown(w, 'dumbbell', withStep(step), 'pain'),
     ];
@@ -242,27 +249,24 @@ describe('weightUp y weightDown (RN-PRG-18)', () => {
       expect(downWith(12, 1.25)).toEqual([11.25, 10]);
     });
 
-    it.each([1, 1.25, 2, 2.5, 5, 10])('§6.5 (f): desde 12 kg, el paso %s no baja de 10', (step) => {
+    it.each([...STEP_OPTIONS])('§6.5 (f): desde 12 kg, el paso %s no baja de 10', (step) => {
       for (const w of [12, 12.25, 12.5, 13, 14, 15, 17.5, 20]) {
         expect(Math.min(...downWith(w, step))).toBeGreaterThanOrEqual(10);
       }
     });
 
     it('§6.5 (g): desde 10 sube con el paso (5 → 15, 10 → 20, 1.25 → 11.25)', () => {
-      expect([5, 10, 1.25].map((step) => upWith(10, step))).toEqual([15, 20, 11.25]);
+      expect(([5, 10, 1.25] as const).map((step) => upWith(10, step))).toEqual([15, 20, 11.25]);
     });
 
-    it.each([1, 1.25, 2, 2.5, 5, 10])(
-      '§6.5 (g): el paso %s no cambia nada por debajo de 10',
-      (step) => {
-        expect([5, 8, 9.5].map((w) => upWith(w, step))).toEqual([6, 9, 10]);
-        expect([8, 10, 11].map((w) => downWith(w, step))).toEqual([
-          [7, 7],
-          [9, 9],
-          [10, 9],
-        ]);
-      },
-    );
+    it.each([...STEP_OPTIONS])('§6.5 (g): el paso %s no cambia nada por debajo de 10', (step) => {
+      expect([5, 8, 9.5].map((w) => upWith(w, step))).toEqual([6, 9, 10]);
+      expect([8, 10, 11].map((w) => downWith(w, step))).toEqual([
+        [7, 7],
+        [9, 9],
+        [10, 9],
+      ]);
+    });
   });
 });
 
@@ -336,5 +340,56 @@ describe('ladderUp y ladderDown (RN-PRG-14)', () => {
     expect(ladderUp(3.75, fine)).toBe(5);
     expect(ladderDown(3.75, fine, 2)).toBe(1.25);
     expect(ladderDown(-7.5, fine, 1)).toBe(-10);
+  });
+});
+
+describe('movedSteps (RN-PRG-28)', () => {
+  const NAMES: StepName[] = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'assistance'];
+  const valueOf = (steps: ProgressionSteps, name: StepName) =>
+    name === 'assistance' ? steps.assistanceStepKg : steps.incrementsKg[name];
+
+  it('las opciones son 1, 1.25, 2, 2.5, 5 y 10 kg', () => {
+    expect(STEP_OPTIONS).toEqual([1, 1.25, 2, 2.5, 5, 10]);
+  });
+
+  it.each(NAMES)(
+    '%s recorre las opciones hasta 10 y de vuelta hasta 1, sin tocar los demás',
+    (name) => {
+      const walk = (from: ProgressionSteps, direction: 'up' | 'down') => {
+        const seen: ProgressionSteps[] = [from];
+        for (let i = 0; i < 5; i++) {
+          seen.push(movedSteps(seen.at(-1) ?? from, name, direction));
+        }
+        return seen;
+      };
+      const lowest = walk(DEFAULT_STEPS, 'down').at(-1) ?? DEFAULT_STEPS;
+      const up = walk(lowest, 'up');
+      const down = walk(up.at(-1) ?? lowest, 'down');
+
+      expect(up.map((s) => valueOf(s, name))).toEqual([1, 1.25, 2, 2.5, 5, 10]);
+      expect(down.map((s) => valueOf(s, name))).toEqual([10, 5, 2.5, 2, 1.25, 1]);
+      for (const other of NAMES.filter((n) => n !== name)) {
+        expect(up.map((s) => valueOf(s, other))).toEqual(
+          up.map(() => valueOf(DEFAULT_STEPS, other)),
+        );
+      }
+    },
+  );
+
+  it('(i) en un extremo devuelve los mismos pasos, sin copiarlos', () => {
+    const ends: ProgressionSteps = {
+      incrementsKg: { ...DEFAULT_STEPS.incrementsKg, barbell: 1, machine: 10 },
+      assistanceStepKg: 10,
+    };
+    expect(movedSteps(ends, 'barbell', 'down')).toBe(ends);
+    expect(movedSteps(ends, 'machine', 'up')).toBe(ends);
+    expect(movedSteps(ends, 'assistance', 'up')).toBe(ends);
+  });
+
+  it('no modifica los pasos que recibe', () => {
+    const before = structuredClone(DEFAULT_STEPS);
+    movedSteps(DEFAULT_STEPS, 'cable', 'up');
+    movedSteps(DEFAULT_STEPS, 'assistance', 'down');
+    expect(DEFAULT_STEPS).toEqual(before);
   });
 });

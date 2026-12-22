@@ -47,15 +47,15 @@ describe('spec 007 T13: compose registra los puertos', () => {
       modules: {
         plan: { data: { exercises: unknown[]; program: { startDate: string } } };
         training: { data: unknown };
-        health: { data: unknown };
+        health: { version: number; data: unknown };
         progression: { version: number; data: unknown };
       };
     };
     expect(modules.plan.data.exercises).toHaveLength(39);
     expect(modules.plan.data.program.startDate).toBe('2026-11-16');
     expect(modules.training.data).toEqual({ workouts: [], sets: [] });
-    expect(modules.health.data).toEqual({ painEntries: [] });
-    expect(modules.progression).toEqual({ version: 1, data: { settings: null } });
+    expect(modules.health).toEqual({ version: 2, data: { painEntries: [], settings: null } });
+    expect(modules.progression).toEqual({ version: 2, data: { settings: null } });
   });
 });
 
@@ -163,7 +163,7 @@ describe('spec 011: progression en el respaldo', () => {
     await putManualDeload(a.db, '2026-11-16');
     const text = await exportText(a.services);
     expect((JSON.parse(text) as BackupFile).modules.progression).toEqual({
-      version: 1,
+      version: 2,
       data: { settings: { id: 'singleton', manualDeloadFrom: '2026-11-16' } },
     });
 
@@ -223,6 +223,104 @@ describe('spec 011: progression en el respaldo', () => {
     expect(after.filename).toBe(before.filename);
     expect(after.filename).toMatch(/^gym-series-v1-/);
     expect(await after.blob.text()).toBe(await before.blob.text());
+  });
+});
+
+// Spec 014 §4.5 (RN-PRG-24, RN-HLT-21, P-2): the settings in the backup.
+describe('spec 014: los ajustes en el respaldo', () => {
+  interface Part {
+    version: number;
+    data: Record<string, unknown>;
+  }
+  interface BackupFile {
+    modules: Record<'plan' | 'training' | 'health' | 'progression', Part>;
+  }
+  const parse = (text: string) => JSON.parse(text) as BackupFile;
+
+  /** Machine at 10 kg, assistance at 2.5 kg, threshold 1 and a manual deload. */
+  async function deviceWithSettings() {
+    const device = await deviceWithSpecData();
+    const { progression, health } = device.services;
+    await putManualDeload(device.db, '2026-11-16');
+    await progression.moveStep('machine', 'up');
+    await progression.moveStep('assistance', 'down');
+    expect((await health.setPainThreshold(1)).ok).toBe(true);
+    return device;
+  }
+
+  it('AC-33: los incrementos y el umbral llegan iguales; la fecha del último respaldo no viaja', async () => {
+    const a = await deviceWithSettings();
+    await a.db
+      .table('dataMeta')
+      .put({ id: 'singleton', lastExportAt: '2026-11-18T19:00:00-06:00' });
+    const text = await exportText(a.services);
+    const b = await freshDevice();
+
+    await restore(b.services, text);
+
+    const steps = await b.services.progression.getSteps();
+    expect(steps).toEqual(await a.services.progression.getSteps());
+    expect(steps).toMatchObject({ incrementsKg: { machine: 10 }, assistanceStepKg: 2.5 });
+    expect(await b.services.health.getPainThreshold()).toBe(1);
+    expect(await dump(b.db)).toStrictEqual(await dump(a.db));
+    expect(contentOf(await exportText(b.services))).toStrictEqual(contentOf(text));
+    expect(text).not.toContain('lastExportAt');
+    expect(await b.db.table('dataMeta').count()).toBe(0);
+  });
+
+  it('AC-34: un respaldo de v0.7.0 entra sin error y deja los ajustes por defecto', async () => {
+    const a = await deviceWithSpecData();
+    await putManualDeload(a.db, '2026-11-16');
+    const file = parse(await exportText(a.services));
+    // The format of v0.7.0: both modules in version 1, and health only with its entries.
+    const { painEntries } = file.modules.health.data;
+    file.modules.health = { version: 1, data: { painEntries } };
+    file.modules.progression = {
+      version: 1,
+      data: { settings: { id: 'singleton', manualDeloadFrom: '2026-11-16' } },
+    };
+    const b = await deviceWithSettings();
+
+    await restore(b.services, JSON.stringify(file));
+
+    expect(await b.services.progression.getSteps()).toEqual({
+      incrementsKg: { barbell: 2.5, dumbbell: 2, machine: 5, cable: 2.5, bodyweight: 2.5 },
+      assistanceStepKg: 5,
+    });
+    expect(await b.services.health.getPainThreshold()).toBe(3);
+    expect(await dump(b.db)).toStrictEqual(await dump(a.db));
+  });
+
+  it.each<[string, 'health' | 'progression', (file: BackupFile) => void]>([
+    [
+      'un umbral de 5',
+      'health',
+      (file) => (file.modules.health.data.settings = { id: 'singleton', painThreshold: 5 }),
+    ],
+    [
+      'un paso de 3 kg',
+      'progression',
+      (file) => {
+        const settings = file.modules.progression.data.settings as {
+          steps: { assistanceStepKg: number };
+        };
+        settings.steps.assistanceStepKg = 3;
+      },
+    ],
+  ])('AC-35: con %s se rechaza y no cambia nada', async (_, module, break_) => {
+    const a = await deviceWithSettings();
+    const file = parse(await exportText(a.services));
+    break_(file);
+    const b = await freshDevice();
+    const before = await dump(b.db);
+
+    const result = await b.services.data.previewImport(new File([JSON.stringify(file)], 'x.json'));
+
+    expect(!result.ok && result.error).toMatchObject({
+      code: 'data/invalid-module-data',
+      details: { module, cause: `${module}/invalid-backup` },
+    });
+    expect(await dump(b.db)).toStrictEqual(before);
   });
 });
 

@@ -6,6 +6,7 @@ import { createHealthService, type HealthApi as HealthServiceApi } from './appli
 import type { HealthBackup } from './domain/types';
 import { createHealthDataPort } from './infrastructure/data-port';
 import { createDexiePainRepository } from './infrastructure/dexie-repository';
+import { createSettingsRepository } from './infrastructure/settings-repository';
 
 // The service plus the backup port (RN-HLT-21, spec 007), which lives in infrastructure.
 export interface HealthApi extends HealthServiceApi {
@@ -17,15 +18,16 @@ export interface HealthApi extends HealthServiceApi {
 export function createHealth(deps: { db: Dexie; clock: Clock; ids: IdGenerator }): HealthApi {
   const service = createHealthService({
     repository: createDexiePainRepository(deps.db),
+    settings: createSettingsRepository(deps.db),
     clock: deps.clock,
     ids: deps.ids,
   });
   return { ...service, dataPort: createHealthDataPort(deps.db) };
 }
 
-export { healthStores } from './infrastructure/schema';
+export { healthSettingsStores, healthStores } from './infrastructure/schema';
 export { formatRedFlags } from './ui/labels';
-export { usePainForWorkouts, usePainSummary, useRecentPain } from './ui/hooks';
+export { usePainForWorkouts, usePainSummary, usePainThreshold, useRecentPain } from './ui/hooks';
 export { PainNotice } from './ui/PainNotice';
 export { PainSelector } from './ui/PainSelector';
 export { RedFlagsChecklist } from './ui/RedFlagsChecklist';
@@ -40,5 +42,6 @@ export type {
   PainAssessment,
   PainEntry,
   PainStatus,
+  PainThreshold,
   RedFlag,
 } from './domain/types';

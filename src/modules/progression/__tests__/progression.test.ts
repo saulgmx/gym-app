@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   daysBetween,
@@ -12,7 +12,8 @@ import {
 } from '@/shared/kernel';
 import { createProgression, progressionStores, type ProgressionDeps } from '..';
 import { toPrefill } from '../application/service';
-import type { ProgressionSettings, Suggestion } from '../domain/types';
+import { DEFAULT_STEPS } from '../domain/steps';
+import type { ProgressionSettings, ProgressionSteps, Suggestion } from '../domain/types';
 
 // Tests may not import other modules (ADR-0008): their types come from what the API takes.
 type Exercise = Awaited<ReturnType<ProgressionDeps['plan']['getExercises']>>[number];
@@ -1109,6 +1110,123 @@ describe('endManualDeload (RN-PRG-22, caso (p))', () => {
       progression.endManualDeload(date(WED)),
     ]);
     expect(results.map((r) => r.ok).sort()).toEqual([false, true]);
+  });
+});
+
+const withStep = (increments: Partial<ProgressionSteps['incrementsKg']>): ProgressionSteps => ({
+  ...DEFAULT_STEPS,
+  incrementsKg: { ...DEFAULT_STEPS.incrementsKg, ...increments },
+});
+
+describe('getSteps y moveStep (RN-PRG-28)', () => {
+  it('AC-1: sin fila, o con una fila sin steps, los pasos por defecto', async () => {
+    const { progression, putManual } = setup();
+    expect(await progression.getSteps()).toEqual(DEFAULT_STEPS);
+    await putManual('2027-02-01');
+    expect(await progression.getSteps()).toEqual(DEFAULT_STEPS);
+  });
+
+  it('AC-2: el primer moveStep guarda los seis pasos y devuelve los nuevos', async () => {
+    const { progression, rows } = setup();
+    const moved = await progression.moveStep('machine', 'up');
+    expect(moved).toEqual(withStep({ machine: 10 }));
+    expect(await rows()).toEqual([{ id: 'singleton', steps: withStep({ machine: 10 }) }]);
+    expect(await progression.getSteps()).toEqual(moved);
+  });
+
+  it('mueve la asistencia, también hacia abajo', async () => {
+    const { progression } = setup();
+    expect(await progression.moveStep('assistance', 'down')).toEqual({
+      ...DEFAULT_STEPS,
+      assistanceStepKg: 2.5,
+    });
+  });
+
+  it('(i) en un extremo no cambia ni escribe', async () => {
+    const { progression, putRow, rows, db } = setup();
+    const steps = withStep({ barbell: 1, machine: 10 });
+    await putRow({ id: 'singleton', steps });
+    const written = vi.fn();
+    db.table('progressionSettings').hook('updating', written);
+    db.table('progressionSettings').hook('creating', written);
+
+    expect(await progression.moveStep('barbell', 'down')).toEqual(steps);
+    expect(await progression.moveStep('machine', 'up')).toEqual(steps);
+
+    expect(written).not.toHaveBeenCalled();
+    expect(await rows()).toEqual([{ id: 'singleton', steps }]);
+  });
+
+  it('(j) dos toques rápidos: 2 → 2.5 → 5, sin perder uno', async () => {
+    const { progression } = setup();
+    await Promise.all([
+      progression.moveStep('dumbbell', 'up'),
+      progression.moveStep('dumbbell', 'up'),
+    ]);
+    expect((await progression.getSteps()).incrementsKg.dumbbell).toBe(5);
+  });
+
+  it('(k) moveStep conserva el deload manual', async () => {
+    const { progression, putManual, rows } = setup();
+    await putManual('2027-02-01');
+    await progression.moveStep('cable', 'up');
+    expect(await rows()).toEqual([
+      { id: 'singleton', manualDeloadFrom: '2027-02-01', steps: withStep({ cable: 5 }) },
+    ]);
+  });
+
+  it('(k) activar y terminar el deload conservan los pasos', async () => {
+    const { progression, putRow, rows } = setup();
+    const steps = withStep({ machine: 10 });
+    await putRow({ id: 'singleton', steps });
+    expect((await progression.startManualDeload(date(WED))).ok).toBe(true);
+    expect(await rows()).toEqual([{ id: 'singleton', manualDeloadFrom: WED, steps }]);
+    expect((await progression.endManualDeload(date(WED))).ok).toBe(true);
+    expect(await rows()).toEqual([{ id: 'singleton', steps }]);
+  });
+
+  it('un fallo de la base rechaza en las dos', async () => {
+    const { progression, db } = setup();
+    db.close();
+    await expect(progression.getSteps()).rejects.toThrow(/closed/i);
+    await expect(progression.moveStep('barbell', 'up')).rejects.toThrow(/closed/i);
+  });
+});
+
+describe('getSuggestions con los pasos guardados (RN-PRG-28)', () => {
+  const pressTop = session(
+    'w-press',
+    PRESS.id,
+    [
+      [100, 12, 2],
+      [100, 12, 2],
+    ],
+    { range: [8, 12] },
+  );
+
+  it('AC-4: Máquina en 10 → Prensa de 100 a 110 kg, también en el prellenado', async () => {
+    const { progression, putRow } = setup({ history: { [PRESS.id]: [pressTop] } });
+    expect((await get(progression, PRESS.id)).targetWeightKg).toBe(105);
+    await putRow({ id: 'singleton', steps: withStep({ machine: 10 }) });
+    expect(await get(progression, PRESS.id)).toMatchObject({
+      kind: 'increase',
+      targetWeightKg: 110,
+      headline: 'Sube a 110 kg.',
+    });
+    expect((await progression.suggestionProvider.getPrefill(PRESS.id, 2))?.weightKg).toBe(110);
+  });
+
+  it('una sola lectura de progressionSettings por llamada, con el deload manual y los pasos', async () => {
+    const { progression, putRow, db } = setup({ history: { [PRESS.id]: [pressTop] } });
+    await putRow({
+      id: 'singleton',
+      manualDeloadFrom: date('2027-02-01'),
+      steps: withStep({ machine: 10 }),
+    });
+    const read = vi.fn((row: unknown) => row);
+    db.table('progressionSettings').hook('reading', read);
+    await progression.getSuggestions(asked(BENCH.id, PRESS.id));
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });
 

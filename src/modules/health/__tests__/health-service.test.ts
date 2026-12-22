@@ -9,7 +9,7 @@ import {
   type Instant,
   type LocalDate,
 } from '@/shared/kernel';
-import { createHealth, healthStores } from '..';
+import { createHealth, healthSettingsStores, healthStores } from '..';
 import type { PainEntry } from '../domain/types';
 
 // RN-HLT-09, 14, 16, 17, 18 (contract v1.6, decision 8): the health service over IndexedDB in
@@ -22,7 +22,7 @@ const opened: Dexie[] = [];
 
 function openDb(name: string = crypto.randomUUID()): Dexie {
   const db = new Dexie(name);
-  db.version(1).stores(healthStores);
+  db.version(1).stores({ ...healthStores, ...healthSettingsStores });
   opened.push(db);
   return db;
 }
@@ -536,6 +536,126 @@ describe('getRecentPain (RN-HLT-22)', () => {
     const { db, health } = setup();
     db.close();
     await expect(health.getRecentPain(5)).rejects.toMatchObject({ name: 'DatabaseClosedError' });
+  });
+});
+
+const settingsRows = (db: Dexie) => db.table('healthSettings').toArray();
+
+describe('getPainThreshold y setPainThreshold (RN-HLT-23)', () => {
+  it('AC-10: sin guardar nada, 3', async () => {
+    const { db, health } = setup();
+    expect(await health.getPainThreshold()).toBe(3);
+    expect(await settingsRows(db)).toEqual([]);
+  });
+
+  it('(m) 1, 2 y 3 se guardan, siempre en la misma fila', async () => {
+    const { db, health } = setup();
+    for (const value of [1, 2, 3]) {
+      expect(await health.setPainThreshold(value)).toEqual({ ok: true, value: undefined });
+      expect(await health.getPainThreshold()).toBe(value);
+      expect(await settingsRows(db)).toEqual([{ id: 'singleton', painThreshold: value }]);
+    }
+  });
+
+  it.each([0, 4, 2.5, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    '(m) %s → health/invalid-threshold, sin escribir',
+    async (value) => {
+      const { db, health } = setup();
+      okValue(await health.setPainThreshold(2));
+
+      const result = await health.setPainThreshold(value);
+
+      expect(result).toMatchObject({ ok: false, error: { code: 'health/invalid-threshold' } });
+      expect(!result.ok && result.error.message).toMatch(/RN-HLT-23/);
+      expect(await settingsRows(db)).toEqual([{ id: 'singleton', painThreshold: 2 }]);
+    },
+  );
+
+  it('un valor inválido se rechaza sin tocar la base', async () => {
+    const { db, health } = setup();
+    db.close();
+    expect((await health.setPainThreshold(4)).ok).toBe(false);
+  });
+
+  it('RN-HLT-16: si la base falla, las dos rechazan', async () => {
+    const { db, health } = setup();
+    db.close();
+    const closed = { name: 'DatabaseClosedError' };
+    await expect(health.getPainThreshold()).rejects.toMatchObject(closed);
+    await expect(health.setPainThreshold(2)).rejects.toMatchObject(closed);
+  });
+});
+
+describe('getPainSummary con el umbral guardado (RN-HLT-17, caso (n))', () => {
+  async function withPain(...levels: number[]) {
+    const ctx = setup();
+    for (const [i, level] of levels.entries()) {
+      const day = `2026-11-${String(16 + i)}`;
+      ctx.time.set(`${day}T19:00:00-06:00`);
+      okValue(
+        await ctx.health.recordPain(id(`w${String(i)}`), { level, redFlags: [], date: date(day) }),
+      );
+    }
+    return ctx;
+  }
+
+  it('dolor [2, 2]: con 1 hay alerta y aviso; con 3 (AC-13), nada', async () => {
+    const { health } = await withPain(2, 2);
+
+    okValue(await health.setPainThreshold(1));
+    const strict = await health.getPainSummary();
+    expect(strict).toMatchObject({
+      threshold: 1,
+      overThresholdTwice: true,
+      persistentAlert: { reason: 'over_threshold_2x' },
+      notice: { cause: 'over_threshold_2x' },
+    });
+    expect(strict.notice?.message).toMatch(/^Espalda baja por encima de 1\/10 en las 2 últimas/);
+
+    okValue(await health.setPainThreshold(3));
+    expect(await health.getPainSummary()).toMatchObject({
+      threshold: 3,
+      overThresholdTwice: false,
+      persistentAlert: null,
+      notice: null,
+    });
+  });
+
+  it('superar es estrictamente mayor: [2, 2] con umbral 2 no avisa', async () => {
+    const { health } = await withPain(2, 2);
+    okValue(await health.setPainThreshold(2));
+    expect(await health.getPainSummary()).toMatchObject({ threshold: 2, notice: null });
+  });
+
+  it('sin entradas, el resumen vacío lleva el umbral guardado', async () => {
+    const { health } = setup();
+    okValue(await health.setPainThreshold(2));
+    expect(await health.getPainSummary()).toMatchObject({ latest: null, threshold: 2 });
+  });
+
+  it.each([1, 2, 3])(
+    'AC-14, AC-15: con umbral %s, las bandas y el bloqueo no cambian',
+    async (threshold) => {
+      const { health } = await withPain(2);
+      okValue(await health.setPainThreshold(threshold));
+      expect((await health.getPainSummary()).latestAssessment).toEqual({
+        status: 'normal',
+        message: 'Molestia leve, dentro de lo normal. Sigue con el plan.',
+        blocksProgression: false,
+      });
+      expect(health.assessPain(6, []).blocksProgression).toBe(false);
+      expect(health.assessPain(7, []).blocksProgression).toBe(true);
+      expect(health.assessPain(0, ['numbness']).blocksProgression).toBe(true);
+    },
+  );
+
+  it('RN-HLT-16: si falla la lectura del umbral, rechaza; no supone 3', async () => {
+    const { db, health } = await withPain(2, 2);
+    okValue(await health.setPainThreshold(1));
+    db.table('healthSettings').hook('reading', () => {
+      throw new Error('settings failure');
+    });
+    await expect(health.getPainSummary()).rejects.toThrow(/settings failure/);
   });
 });
 

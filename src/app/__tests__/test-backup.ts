@@ -59,6 +59,7 @@ const TABLES = [
   'sets',
   'painEntries',
   'progressionSettings',
+  'healthSettings',
 ] as const;
 
 /** Every table of the backup, rows sorted by id: two dumps compare deeply (AC-26). */
