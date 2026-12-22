@@ -149,13 +149,14 @@ Prioridad: **P0** imprescindible · **P1** importante · **P2** deseable.
 Entrada: las últimas sesiones del ejercicio y el rango de repeticiones objetivo `[min, max]`.
 
 1. **Subir peso** si en la última sesión se completaron todas las series objetivo con `reps >= max` y `RIR >= 1`.
-   - Incremento: `+2.5%` redondeado al incremento mínimo del equipo (barra 2.5 kg, mancuerna 2 kg, máquina 5 kg), nunca menos que un paso.
+   - Incremento: `+2.5%` redondeado al incremento mínimo del equipo (barra 2.5 kg, mancuerna 2 kg, máquina 5 kg), nunca menos que un paso. Las mancuernas van de 1 en 1 kg hasta 10 kg y de 2 en 2 a partir de ahí, al subir y al bajar (RN-PRG-18).
    - Mensaje: "Sube a X kg. La última vez hiciste N × M con Y kg, el tope del rango."
 2. **Mantener peso** si no se llegó al tope en todas las series: "Mantén X kg hasta llegar a N × M".
 3. **Bajar peso** un 5% si `reps < min` en 2 sesiones seguidas con el mismo peso, o un 10% si el dolor lumbar superó el umbral en una sesión que incluyó ese ejercicio; siempre al menos un paso del equipo (redondeo en RN-PRG-11).
 4. **Sin historial:** primera sesión con RIR 3-4 y sin sugerencia numérica.
 5. **Dominadas y fondos** (peso corporal, con asistencia negativa o lastre): mismas reglas, pero el peso se mueve por pasos fijos en lugar de porcentajes: 5 kg de asistencia y 2.5 kg de lastre (RN-PRG-14). Al llegar al tope en todas las series se quita asistencia o se añade lastre, y se vuelve al inicio del rango.
 6. **Ejercicios sin peso** (dead bug en repeticiones; plancha y pallof isométrico en segundos): +1 repetición o +5 s por serie hasta el tope del rango, y mantener en el tope (RN-PRG-12).
+7. **Un cambio a la vez:** si toca subir el peso pero hoy hay más series que las hechas la última vez, se mantiene el peso: "Mantén X kg. Hoy pasas de N a M series: primero más series, después más peso." Nunca impide bajar (RN-PRG-08).
 
 ### 6.2 Dolor lumbar
 

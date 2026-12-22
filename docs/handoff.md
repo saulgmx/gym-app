@@ -1,6 +1,6 @@
 # Handoff: siguiente tarea
 
-**Fecha:** 14-dic-2026 · Este archivo solo lleva lo que necesita la siguiente tarea; lo demás está en su documento (`docs/README.md`, "El handoff"). Índice de specs y su estado: [`specs/README.md`](specs/README.md).
+**Fecha:** 21-dic-2026 · Este archivo solo lleva lo que necesita la siguiente tarea; lo demás está en su documento (`docs/README.md`, "El handoff"). Índice de specs y su estado: [`specs/README.md`](specs/README.md).
 
 ## Estado
 
@@ -13,7 +13,11 @@
 
 ## Siguiente tarea
 
-**Spec 013 (peso corporal, RF-34):** tabla `bodyMetrics` (base v5), registro y gráfica con meta semanal, respaldo. Empieza por el diseño y la spec (`docs/templates/`); reutiliza `shared/ui/Chart` desde una página cargada aparte (dependency-cruiser `chart-only-in-lazy-pages`). Antes, el 4-ene-2027 reinicia el programa: a fin de diciembre se cambia `startDate` a `2027-01-04` con un respaldo.
+**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026. [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md), [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md) y los contratos, aprobados el mismo día, van en el PR de docs (rama `docs/010b-plan`). Al fusionarlo, sigue T1 (punto de control A). Publicarla antes del 4-ene-2027.
+
+**Respaldo de fin de mes:** el 4-ene-2027 reinicia el programa. En el mismo archivo se cambian `startDate` a `2027-01-04` y el remo (010b §7). Pregunta abierta para el dueño del producto, que solo afecta a este paso: ¿hay sesiones del remo hechas en máquina ya registradas, y de qué fecha? Aparte, va a revisar el plan de entrenamiento en otro chat; si cambia ejercicios, van en este mismo respaldo.
+
+**Después, spec 013 (peso corporal, RF-34):** tabla `bodyMetrics` (base v5), registro y gráfica con meta semanal, respaldo. Empieza por el diseño y la spec (`docs/templates/`); reutiliza `shared/ui/Chart` desde una página cargada aparte (dependency-cruiser `chart-only-in-lazy-pages`).
 
 ## Avisos
 
@@ -26,4 +30,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos con la spec 013 (peso corporal). Lee primero docs/README.md y docs/handoff.md. Empecemos por el diseño. Guíame paso a paso."
+"Seguimos con la spec 010b (docs/specs/010b-un-cambio-a-la-vez/). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md y docs/handoff.md, y después su plan.md y tasks.md. Continúa en la primera tarea sin hacer."
