@@ -13,7 +13,9 @@
 
 ## Siguiente tarea
 
-**Spec 013 (peso corporal, RF-34):** tabla `bodyMetrics` (base v5), registro y gráfica con meta semanal, respaldo. Empieza por el diseño y la spec (`docs/templates/`); reutiliza `shared/ui/Chart` desde una página cargada aparte (dependency-cruiser `chart-only-in-lazy-pages`).
+**Spec 014 (ajustes; RF-50, 51, 42 y 43):** incrementos por equipo y paso de asistencia, umbral de dolor configurable, recordatorio de respaldo y borrar datos. Empieza por el diseño y la spec (`docs/templates/`). Hoy los incrementos, el paso de asistencia y el umbral son constantes del dominio. Ojo: RF-50 dice mancuernas de 2 en 2, pero desde la 010b suben de 1 en 1 hasta 10 kg (RN-PRG-18); la spec tiene que conciliarlo.
+
+**Aplazada, spec 013 (peso corporal, RF-34):** el peso ya se registra en Salud (iPhone); el motivo, en las notas de `specs/README.md`.
 
 **Reinicio del 4-ene-2027 (tuyo):** la app empieza de cero, sin respaldo corregido; la T14 de la 010b no se hace. La versión con el plan nuevo (spec 010c, `v0.7.0`) ya está en producción:
 
@@ -32,4 +34,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos con la spec 013 (peso corporal). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md y docs/handoff.md. Empecemos por el diseño. Guíame paso a paso."
+"Vamos con la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md y docs/handoff.md. Empecemos por el diseño. Guíame paso a paso."
