@@ -33,12 +33,14 @@ export interface PainEntry {
   redFlags: RedFlag[];
 }
 
-// What the alert rules read from an entry; lists of these go latest first (RN-HLT-14).
-/** A backup of the module's table (RN-HLT-21, spec 007). */
+/** A backup of the module's tables (RN-HLT-21, specs 007 and 014). */
 export interface HealthBackup {
   painEntries: PainEntry[];
+  /** The row of healthSettings, or null with an empty table. */
+  settings: HealthSettings | null;
 }
 
+// What the alert rules read from an entry; lists of these go latest first (RN-HLT-14).
 export type PainReading = Pick<PainEntry, 'level' | 'redFlags'>;
 
 export interface PersistentAlert {

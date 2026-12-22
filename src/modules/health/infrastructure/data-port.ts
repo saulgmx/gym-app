@@ -19,7 +19,10 @@ export function createHealthDataPort(db: Dexie): DataPort<HealthBackup> {
 
     // (e) toArray reads by primary key: by id; its own read transaction, nested in data's.
     exportData: () =>
-      db.transaction('r', painEntries, async () => ({ painEntries: await painEntries.toArray() })),
+      db.transaction('r', painEntries, async () => ({
+        painEntries: await painEntries.toArray(),
+        settings: null,
+      })),
 
     // (e) only version 1 exists. Shape first, then the module's rules.
     validate(raw, fromVersion) {
@@ -40,8 +43,9 @@ export function createHealthDataPort(db: Dexie): DataPort<HealthBackup> {
           details: { rule: 'schema', issues },
         });
       }
-      const rules = checkHealthBackup(parsed.data);
-      return rules.ok ? ok(parsed.data) : rules;
+      const data: HealthBackup = { ...parsed.data, settings: null };
+      const rules = checkHealthBackup(data);
+      return rules.ok ? ok(data) : rules;
     },
 
     describe: describeHealthBackup,
