@@ -324,6 +324,6 @@ describe('plan decorado con el deload manual (RN-PRG-23)', () => {
     const first = started.value.items[0]?.exerciseId;
     if (!first) throw new Error('no item');
 
-    expect((await app.progression.getSuggestion(first))?.kind).toBe('deload');
+    expect((await app.progression.getSuggestion(first, null))?.kind).toBe('deload');
   });
 });

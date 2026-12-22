@@ -123,8 +123,9 @@ function ExerciseScreen({
   const exercise = item && view.exercises[item.exerciseId];
   if (!item || !exercise) throw new Error(`No exercise ${String(index)} in workout ${workout.id}`);
   const { exerciseId } = item;
-  // The chosen exercise's suggestion (RN-TRN-13): it follows a change to an alternative.
-  const suggestion = useSuggestion(progression, exerciseId);
+  // The chosen exercise's suggestion (RN-TRN-13): it follows a change to an alternative. With the
+  // item's plannedSets, the same ones training asked the prefill with (RN-PRG-08).
+  const suggestion = useSuggestion(progression, exerciseId, item.plannedSets);
   const path = (i: number) => `/sesion/${workout.id}/${String(i)}`;
   // Spec 005 AC-1 to AC-6: the Cierre only once there is something to save (extras count).
   const closeTo = workoutProgress(view).setsDone > 0 ? `/sesion/${workout.id}/cierre` : null;

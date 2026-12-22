@@ -199,8 +199,8 @@ describe('prellenado al empezar la sesión (RF-12, RN-PRG-16)', () => {
     });
     const provider = env.services.progression.suggestionProvider;
     const real = provider.getPrefill.bind(provider);
-    vi.spyOn(provider, 'getPrefill').mockImplementation((id) =>
-      id === BENCH ? Promise.reject(new Error('storage')) : real(id),
+    vi.spyOn(provider, 'getPrefill').mockImplementation((id, plannedSets) =>
+      id === BENCH ? Promise.reject(new Error('storage')) : real(id, plannedSets),
     );
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -247,7 +247,7 @@ describe('siempre al día (spec 010 §4.2)', () => {
     ];
     const env = await setup();
     await closeDay(env, LAST, { [BENCH]: holdLog });
-    expect((await env.services.progression.getSuggestion(BENCH))?.targetWeightKg).toBe(70);
+    expect((await env.services.progression.getSuggestion(BENCH, null))?.targetWeightKg).toBe(70);
 
     const preview = await env.services.data.previewImport(new File([text], 'gym-respaldo.json'));
     if (!preview.ok) throw new Error(preview.error.code);
@@ -545,5 +545,163 @@ describe('banner de sugerencia en la sesión (spec 010 §6.1, T16)', () => {
     expect(banner()).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Press de banca con barra');
     expect(error).toHaveBeenCalled();
+  });
+});
+
+// Spec 010b: one change at a time. Prefill and banner are checked together, because they ask for
+// the suggestion on their own. Full body B is on Wednesday 18 (week 1: row 2 sets, Press de hombro
+// 1), Monday 23 and Friday 27 (week 2: 3 and 2), Wednesday 2-dec and Friday 11-dec (weeks 3 and 4);
+// Torso A is on Monday 14-dec (week 5, the first of block 2: row 2).
+describe('un cambio a la vez (spec 010b, RN-PRG-08)', () => {
+  const ROW = '01a1e960-d614-76df-870e-8f81deb86789' as ID; // Remo con mancuernas
+  const MACHINE = '01a1e960-d614-7846-83c2-5c38e0cacb1d' as ID; // Remo en máquina
+  const SHOULDER = '01a1e960-d618-77eb-9659-2fe6af478a0d' as ID; // Press de hombro
+
+  const WEEK_1 = '2026-11-18';
+  const MONDAY = '2026-11-23';
+  const FRIDAY = '2026-11-27';
+
+  const times = (n: number, set: Logged): Logged[] => Array.from({ length: n }, () => set);
+  const MORE = 'Hoy pasas de 2 a 3 series: primero más series, después más peso.';
+  const topOf = (sets: number, kg: number) =>
+    `La última vez hiciste ${String(sets)} × 12 con ${String(kg)} kg, el tope del rango.`;
+
+  /** Starts the session of `on` and opens it on `exerciseId`. */
+  async function open(env: Env, on: string, exerciseId: ID) {
+    const today = await start(env, on);
+    const index = today.items.findIndex((i) => i.exerciseId === exerciseId) + 1;
+    await renderRoute(`/sesion/${today.id}/${String(index)}`, env.services);
+    await screen.findByRole('heading', { level: 1 });
+    return { today, user: userEvent.setup() };
+  }
+
+  /** Prefill and banner of `exerciseId`, waiting for the banner to say `headline`. */
+  async function expectBoth(
+    env: Env,
+    today: Workout,
+    exerciseId: ID,
+    weights: (number | null)[],
+    texts: [headline: string, detail: string],
+  ) {
+    await screen.findByText(texts[0]);
+    expect(await bannerTexts()).toEqual(texts);
+    expect(await prefilled(env, exerciseId, today)).toEqual(weights);
+  }
+
+  it('AC-1: de 2 a 3 series mantiene 14 kg, en las 3 series y en el banner', async () => {
+    const env = await setup();
+    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) });
+    const { today } = await open(env, MONDAY, ROW);
+    await expectBoth(env, today, ROW, [14, 14, 14], ['Mantén 14 kg.', MORE]);
+    expect(banner()).toHaveAttribute('data-kind', 'hold');
+  });
+
+  it('AC-2 y AC-3: con las 3 series hechas y 3 hoy, sube a 16 kg', async () => {
+    const env = await setup();
+    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) });
+    await closeDay(env, MONDAY, { [ROW]: times(3, [14, 12, 2]) });
+    const { today } = await open(env, FRIDAY, ROW);
+    await expectBoth(env, today, ROW, [16, 16, 16], ['Sube a 16 kg.', topOf(3, 14)]);
+  });
+
+  it('AC-4: la primera semana de un bloque, con menos series, también sube', async () => {
+    const env = await setup();
+    await closeDay(env, '2026-12-11', { [ROW]: times(3, [14, 12, 2]) });
+    const { today } = await open(env, '2026-12-14', ROW);
+    await expectBoth(env, today, ROW, [16, 16], ['Sube a 16 kg.', topOf(3, 14)]);
+  });
+
+  it('AC-5: con dolor 5 la última vez baja a 12 kg, aunque hoy haya más series', async () => {
+    const env = await setup();
+    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) }, { level: 5 });
+    const { today } = await open(env, MONDAY, ROW);
+    await expectBoth(
+      env,
+      today,
+      ROW,
+      [12, 12, 12],
+      ['Baja a 12 kg.', 'La última vez que hiciste este ejercicio la molestia lumbar fue de 5/10.'],
+    );
+  });
+
+  it('las series son las planificadas de hoy: ni el máximo del plan ni una extra de hoy cuentan', async () => {
+    const env = await setup();
+    // Full body A twice in week 1: Press de banca 2 sets both days, 3 at most.
+    await closeDay(env, '2026-11-16', { [BENCH]: times(2, [60, 10, 2]) });
+    const { today } = await open(env, '2026-11-20', BENCH);
+    await expectBoth(
+      env,
+      today,
+      BENCH,
+      [62.5, 62.5],
+      ['Sube a 62.5 kg.', 'La última vez hiciste 2 × 10 con 60 kg, el tope del rango.'],
+    );
+
+    const extra = await env.services.training.addExtraSet(today.id, BENCH);
+    if (!extra.ok) throw new Error(extra.error.code);
+    await settle();
+
+    expect((await bannerTexts())[0]).toBe('Sube a 62.5 kg.');
+  });
+
+  it('AC-14: 1 planificada y 1 extra, hoy 2 → sube a 9 kg', async () => {
+    const env = await setup();
+    await closeDay(
+      env,
+      WEEK_1,
+      { [SHOULDER]: [[8, 12, 2]] },
+      { extras: { [SHOULDER]: [[8, 12, 2]] } },
+    );
+    const { today } = await open(env, MONDAY, SHOULDER);
+    await expectBoth(env, today, SHOULDER, [9, 9], ['Sube a 9 kg.', topOf(2, 8)]);
+  });
+
+  it('AC-9: el remo en máquina sin historial queda sin peso y es "Primera vez"', async () => {
+    const env = await setup();
+    await closeDay(env, WEEK_1, { [ROW]: times(2, [14, 12, 2]) });
+    const { today, user } = await open(env, MONDAY, ROW);
+
+    await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Cambiar a Remo en máquina con apoyo de pecho' }),
+    );
+
+    await expectBoth(
+      env,
+      today,
+      MACHINE,
+      [null, null, null],
+      ['Primera vez', 'Elige un peso que te deje 3-4 repeticiones en reserva.'],
+    );
+  });
+
+  it('AC-10: cada remo sube según su propio historial', async () => {
+    const env = await setup();
+    await closeDay(env, MONDAY, { [MACHINE]: times(3, [40, 12, 2]) }, { choose: [[ROW, MACHINE]] });
+    await closeDay(env, FRIDAY, { [ROW]: times(3, [14, 12, 2]) });
+    const { today, user } = await open(env, '2026-12-02', ROW);
+    await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Cambiar a Remo en máquina con apoyo de pecho' }),
+    );
+    await expectBoth(env, today, MACHINE, [45, 45, 45], ['Sube a 45 kg.', topOf(3, 40)]);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Cambiar a Remo con mancuernas y apoyo de pecho' }),
+    );
+    await expectBoth(env, today, ROW, [16, 16, 16], ['Sube a 16 kg.', topOf(3, 14)]);
+  });
+
+  it('AC-11: al cambiar, RN-PRG-08 usa el historial de la alternativa: mantiene 40 kg', async () => {
+    const env = await setup();
+    await closeDay(env, WEEK_1, { [MACHINE]: times(2, [40, 12, 2]) }, { choose: [[ROW, MACHINE]] });
+    const { today, user } = await open(env, MONDAY, ROW);
+    await user.click(screen.getByRole('button', { name: 'Ver detalles' }));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Cambiar a Remo en máquina con apoyo de pecho' }),
+    );
+    await expectBoth(env, today, MACHINE, [40, 40, 40], ['Mantén 40 kg.', MORE]);
   });
 });

@@ -40,11 +40,20 @@ export interface ProgressionDeps {
   health: Pick<HealthApi, 'getPainSummary' | 'getPainForWorkouts'>;
 }
 
+/**
+ * `plannedSets`: the sets planned for today (RN-PRG-08), or null in a read without a session.
+ * Required, so the prefill and the banner cannot differ by a forgotten argument (spec 010b).
+ */
+export interface SuggestionRequest {
+  exerciseId: ID;
+  plannedSets: number | null;
+}
+
 export interface ProgressionApi {
   /** null if the exercise is not in the catalog. */
-  getSuggestion(exerciseId: ID): Promise<Suggestion | null>;
-  /** Without the ids that are not in the catalog. */
-  getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>>;
+  getSuggestion(exerciseId: ID, plannedSets: number | null): Promise<Suggestion | null>;
+  /** Without the ids that are not in the catalog; with a repeated id, its first request counts. */
+  getSuggestions(requests: readonly SuggestionRequest[]): Promise<Map<ID, Suggestion>>;
   /** Implements training's port (RN-PRG-16). */
   suggestionProvider: SuggestionProvider;
   /** RN-PRG-20, 21. */
@@ -137,8 +146,16 @@ export function createProgression(
   }
 
   // Contract §4, "Lecturas en lote" and "Detalle de las lecturas".
-  async function getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>> {
-    const ids = [...new Set(exerciseIds)];
+  async function getSuggestions(
+    requests: readonly SuggestionRequest[],
+  ): Promise<Map<ID, Suggestion>> {
+    const plannedSets = new Map<ID, number | null>();
+    for (const request of requests) {
+      if (!plannedSets.has(request.exerciseId)) {
+        plannedSets.set(request.exerciseId, request.plannedSets); // §6.4 (r)
+      }
+    }
+    const ids = [...plannedSets.keys()];
     if (ids.length === 0) return new Map();
     const [exercises, summary, deload] = await Promise.all([
       plan.getExercises(ids),
@@ -174,6 +191,7 @@ export function createProgression(
           },
           steps: DEFAULT_STEPS,
           deload, // RN-PRG-02
+          plannedSetsToday: plannedSets.get(exercise.id) ?? null, // RN-PRG-08
           now,
         });
         return [exercise.id, suggestion];
@@ -326,16 +344,19 @@ export function createProgression(
     };
   }
 
-  async function getSuggestion(exerciseId: ID): Promise<Suggestion | null> {
-    return (await getSuggestions([exerciseId])).get(exerciseId) ?? null;
+  async function getSuggestion(
+    exerciseId: ID,
+    plannedSets: number | null,
+  ): Promise<Suggestion | null> {
+    return (await getSuggestions([{ exerciseId, plannedSets }])).get(exerciseId) ?? null;
   }
 
   return {
     getSuggestion,
     getSuggestions,
     suggestionProvider: {
-      async getPrefill(exerciseId) {
-        const suggestion = await getSuggestion(exerciseId);
+      async getPrefill(exerciseId, plannedSets) {
+        const suggestion = await getSuggestion(exerciseId, plannedSets);
         return suggestion ? toPrefill(suggestion) : null;
       },
     },

@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ID, LocalDate } from '@/shared/kernel';
-import type { Progress, ProgressionApi } from '../application/service';
+import type { Progress, ProgressionApi, SuggestionRequest } from '../application/service';
 import type { DeloadStatus, Suggestion } from '../domain/types';
 
 // Reactive suggestion queries (docs/modules/progression.md §4, plan of spec 010 §6.2). They live in
@@ -12,32 +12,39 @@ import type { DeloadStatus, Suggestion } from '../domain/types';
 // Unlike RN-TRN-19 they never throw: a suggestion that fails must not block "Hoy" or the session
 // (spec 010 §6.4), so the error is logged and the hook gives null or an empty Map.
 
+// The sets are part of the key: when a deload starts or ends they change with the same exercises,
+// and the suggestion has to be read again (contract §6.4 (s)).
+const keyOf = ({ exerciseId, plannedSets }: SuggestionRequest) =>
+  `${exerciseId}:${String(plannedSets)}`;
+
 export function useSuggestion(
   progression: ProgressionApi,
   exerciseId: ID,
+  plannedSets: number | null,
 ): Suggestion | null | undefined {
+  const key = keyOf({ exerciseId, plannedSets });
   const keyed = useLiveQuery(async () => {
     try {
-      return { key: exerciseId, value: await progression.getSuggestion(exerciseId) };
+      return { key, value: await progression.getSuggestion(exerciseId, plannedSets) };
     } catch (error) {
       console.error(error);
-      return { key: exerciseId, value: null };
+      return { key, value: null };
     }
-  }, [progression, exerciseId]);
-  return keyed?.key === exerciseId ? keyed.value : undefined;
+  }, [progression, key]);
+  return keyed?.key === key ? keyed.value : undefined;
 }
 
-// The key is the ids joined, so a new array with the same ids does not query again (as
-// usePainForWorkouts). A UUIDv7 never contains '|'. With [] it answers without querying.
+// The key is the requests joined, so a new array with the same content does not query again (as
+// usePainForWorkouts). A UUIDv7 never contains '|' nor ':'. With [] it answers without querying.
 export function useSuggestions(
   progression: ProgressionApi,
-  exerciseIds: ID[],
+  requests: readonly SuggestionRequest[],
 ): Map<ID, Suggestion> | undefined {
-  const key = exerciseIds.join('|');
+  const key = requests.map(keyOf).join('|');
   const keyed = useLiveQuery(async () => {
-    if (exerciseIds.length === 0) return { key, value: new Map<ID, Suggestion>() };
+    if (requests.length === 0) return { key, value: new Map<ID, Suggestion>() };
     try {
-      return { key, value: await progression.getSuggestions(exerciseIds) };
+      return { key, value: await progression.getSuggestions(requests) };
     } catch (error) {
       console.error(error);
       return { key, value: new Map<ID, Suggestion>() };

@@ -54,6 +54,8 @@ export function input(
     painLevel?: number | null;
     latest?: SuggestInput['pain']['latest'];
     deload?: boolean;
+    /** RN-PRG-08; null = a read without a session. */
+    plannedSetsToday?: number | null;
   } = {},
 ): SuggestInput {
   return {
@@ -72,6 +74,7 @@ export function input(
     },
     steps: DEFAULT_STEPS,
     deload: options.deload ?? false,
+    plannedSetsToday: options.plannedSetsToday ?? null,
     now: NOW,
   };
 }

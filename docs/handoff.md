@@ -9,11 +9,11 @@
 - **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
 - **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
 - **ADR-0014 aceptado** (14-dic-2026): 0 de 7 tareas `Q` escaladas. Reglas en `docs/README.md`, "Ejecución delegada".
-- **Presupuesto:** "Initial JS" 187.01 kB de 200 kB; el trozo de "Progreso" mide 27.87 kB, con límite de 33 kB.
+- **Presupuesto:** "Initial JS" 187.44 kB de 200 kB; el trozo de "Progreso" mide 27.9 kB, con límite de 33 kB.
 
 ## Siguiente tarea
 
-**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026, con su [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md) y [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md). Punto de control A hecho (T1 a T5, PR #137). Al fusionarlo, sigue el B desde T6: RN-PRG-08 y las series de hoy hasta el prellenado, el banner y "Hoy subes". Publicarla antes del 4-ene-2027.
+**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026, con su [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md) y [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md). Puntos de control A (T1 a T5, PR #137) y B (T6 a T11, PR #138) hechos. Al fusionar el B, sigue el C: T12 (tuya: probar en desarrollo, en el iPhone), T13 (publicar `v0.6.0`, antes del 4-ene-2027) y T14 (respaldo corregido).
 
 **Respaldo de fin de mes:** el 4-ene-2027 reinicia el programa. En el mismo archivo se cambian `startDate` a `2027-01-04` y el remo (010b §7). Pregunta abierta para el dueño del producto, que solo afecta a este paso: ¿hay sesiones del remo hechas en máquina ya registradas, y de qué fecha? Aparte, va a revisar el plan de entrenamiento en otro chat; si cambia ejercicios, van en este mismo respaldo.
 

@@ -138,6 +138,33 @@ describe('"Hoy subes" (AC-21, AC-22, AC-24)', () => {
   });
 });
 
+// Spec 010b: Full body B on Wednesday 18 (week 1) and Monday 23 (week 2). The row goes from 2 to 3
+// sets and Press de hombro from 1 to 2.
+describe('"Hoy subes" con más series que la última vez (RN-PRG-08)', () => {
+  const ROW = '01a1e960-d614-76df-870e-8f81deb86789' as ID; // Remo con mancuernas
+  const SHOULDER = '01a1e960-d618-77eb-9659-2fe6af478a0d' as ID; // Press de hombro
+
+  it('spec 010b AC-7: el remo pasa de 2 a 3 series y no aparece; el que hizo una extra, sí', async () => {
+    const env = await atNight('2026-11-23');
+    await closeDay(
+      env,
+      '2026-11-18',
+      {
+        [ROW]: [
+          [14, 12, 2],
+          [14, 12, 2],
+        ],
+        [SHOULDER]: [[8, 12, 2]],
+      },
+      { extras: { [SHOULDER]: [[8, 12, 2]] } },
+    );
+
+    await openToday(env);
+
+    expect(await rows()).toEqual(['Press de hombro con mancuernas, 9 kg']);
+  });
+});
+
 describe('"Hoy subes" se oculta (AC-23)', () => {
   it('AC-23: con una sesión en curso', async () => {
     const env = await atNight(TODAY);

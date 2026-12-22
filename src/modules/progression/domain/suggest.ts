@@ -2,8 +2,8 @@ import { suggestionText, type DecreaseReason, type RepUnit, type TextInput } fro
 import { ladderDown, ladderUp, weightDown, weightUp } from './steps';
 import type { SessionInput, SessionSet, Suggestion, SuggestInput, SuggestionKind } from './types';
 
-// RN-PRG-00 to 07 and 10 to 18, in order of precedence: the first rule that applies wins
-// (contract §6, edge cases in §6.1). Pure: the time and the steps come in as parameters (P-5).
+// RN-PRG-00 to 08 and 10 to 18, in order of precedence (08 goes before 06): the first rule that
+// applies wins (contract §6, edge cases in §6.1 and §6.4). Pure: the time and the steps come in as parameters (P-5).
 
 const ALERT_LEVEL = 7; // RN-PRG-01: pain 7-10 is the alert band (RN-HLT-02)
 
@@ -28,18 +28,19 @@ interface Evaluated {
 
 const repsOf = (set: SessionSet): number => set.reps ?? 0;
 
+/** Tolerated data (contract §6.1): a null weight, or a negative one outside the ladder, is 0. */
+function weightOf(set: SessionSet, ladder: boolean): number {
+  const kg = set.weightKg ?? 0;
+  return ladder ? kg : Math.max(0, kg);
+}
+
 function evaluate(session: SessionInput, ladder: boolean): Evaluated | null {
   const counted = session.sets.filter((set) => !set.isExtra);
   if (counted.length === 0) return null; // §7 (c): not a valid session
-  // Tolerated data (contract §6.1): a null weight, or a negative one outside the ladder, counts as 0.
-  const weights = counted.map((set) => {
-    const kg = set.weightKg ?? 0;
-    return ladder ? kg : Math.max(0, kg);
-  });
   return {
     session,
     counted,
-    weightKg: Math.min(...weights),
+    weightKg: Math.min(...counted.map((set) => weightOf(set, ladder))),
     lowestReps: Math.min(...counted.map(repsOf)),
   };
 }
@@ -146,7 +147,27 @@ function outcome(input: SuggestInput): Outcome {
   const { counted, session } = last;
   const complete = counted.length >= session.plannedSets && last.lowestReps >= max;
   if (complete && counted.every((set) => (set.rir ?? 0) >= 1)) {
+    // RN-PRG-08: more sets today than done the last time, extras included → the weight waits.
+    const doneSets = session.sets.length;
+    const setsToday = input.plannedSetsToday ?? 0;
+    if (setsToday > doneSets) {
+      return {
+        kind: 'hold',
+        ruleId: 'RN-PRG-08',
+        text: {
+          type: 'hold_more_sets',
+          weightKg: w,
+          fromSets: doneSets,
+          toSets: setsToday,
+          zones,
+        },
+        targetWeightKg: w,
+        targetReps: [min, max],
+      };
+    }
     const target = zones ? ladderUp(w, steps) : weightUp(w, exercise.equipment, steps);
+    // RN-PRG-13: the sets at the top with the session's weight; every counted one is (§6.4 (p), (q)).
+    const atTop = session.sets.filter((set) => repsOf(set) >= max && weightOf(set, zones) >= w);
     return {
       kind: 'increase',
       ruleId: 'RN-PRG-06',
@@ -154,8 +175,8 @@ function outcome(input: SuggestInput): Outcome {
         type: 'increase',
         fromKg: w,
         toKg: target,
-        sets: session.plannedSets,
-        reps: last.lowestReps,
+        sets: atTop.length,
+        reps: Math.min(...atTop.map(repsOf)),
         zones,
       },
       targetWeightKg: target,
