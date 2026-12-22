@@ -31,7 +31,7 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 | T6 | Pruebas del umbral con un esqueleto: `getPainThreshold`, `setPainThreshold` (caso (m)), `getPainSummary` con el umbral guardado (caso (n)) y rechazo si falla su lectura; bandas y bloqueo iguales con 1, 2 y 3; `usePainThreshold` | `health/application`, `ui` | Pruebas en rojo | RN-HLT-17, 19, 23; AC-10, 13 a 15 | C | ☑ |
 | T7 | Implementar el umbral; `PAIN_THRESHOLD` queda como valor por defecto. En `compose.test.ts`, primero en rojo, el recorrido completo con el umbral en 1: bajada de carga, aviso y descarga recomendada | `health`, `app` | T6 y `compose.test.ts` en verde; mutantes a mano detectados (umbral fijo, acepta 4, acepta 2.5) | Ídem; AC-11, 12 | C | ☑ |
 | T8 | Pruebas de los `DataPort` v2 de `progression` (caso (l)) y `health` (caso (o)), y en `backup-roundtrip.test.ts` la ida y vuelta con ajustes cambiados y un respaldo con el formato de `v0.7.0` | `progression`, `health`, `app` | Pruebas en rojo | RN-PRG-24, RN-HLT-21; AC-33 a 35 | C | ☑ |
-| T9 | Implementar los `DataPort` v2, que también leen la v1 | `progression`, `health` | T8 en verde; mutantes a mano detectados (v1 rechazada, v1 con `steps` aceptada, umbral 5 aceptado) | Ídem | C | ☐ |
+| T9 | Implementar los `DataPort` v2, que también leen la v1 | `progression`, `health` | T8 en verde; mutantes a mano detectados (v1 rechazada, v1 con `steps` aceptada, umbral 5 aceptado) | Ídem | C | ☑ |
 
 **Punto de control B:** PR "settings: steps and pain threshold storage". No cambia nada visible. Desde aquí, un respaldo hecho en desarrollo no se puede restaurar en producción hasta publicar.
 
@@ -89,3 +89,4 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 - **T3 (22-dic-2026):** con la tabla dentro de `healthStores` (mutante), la base de prueba también sube a la v5 con la tabla creada: Dexie 4 compara con la base real, no con el código. Lo que detecta el mutante es la prueba que compara las tablas publicadas con el esquema literal de `v0.7.0`.
 - **T4 y T5 (22-dic-2026):** elegir el valor vecino es una función pura (`movedSteps`), así que Stryker también la cubre: 100%, sin sobrevivientes. En un extremo devuelve el mismo objeto, y por eso `moveStep` sabe que no tiene que escribir.
 - **T6 y T7 (22-dic-2026):** el código `health/invalid-threshold` usa el mensaje de error genérico (spec §6): la hoja solo ofrece 1, 2 y 3, así que no puede llegar desde la interfaz.
+- **T8 y T9 (22-dic-2026):** la migración desde la versión 1 no transforma nada en `progression` (sin `steps` valen los de por defecto) y en `health` añade `settings: null`. El puerto de `health` busca `healthSettings` en cada llamada, porque las pruebas de migración lo crean sobre bases sin esa tabla.

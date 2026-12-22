@@ -1,37 +1,48 @@
 import type { Dexie } from 'dexie';
 import { err, ok, type DataPort, type ID } from '@/shared/kernel';
 import { checkHealthBackup, describeHealthBackup } from '../domain/backup';
-import type { HealthBackup, PainEntry } from '../domain/types';
-import { healthBackupSchema } from './backup-schema';
+import type { HealthBackup, HealthSettings, PainEntry } from '../domain/types';
+import { healthBackupSchema, healthBackupV1Schema } from './backup-schema';
 
-// Health backup port (RN-HLT-21, contract v1.14 decision 16). Rows travel as stored.
+// Health backup port (RN-HLT-21, contract decisions 16 and 21). Rows travel as stored.
 
-const VERSION = 1;
+const VERSION = 2;
+
+/** Version 1 (up to v0.7.0) has no settings: it restores the default threshold (RN-HLT-21). */
+const parse = (raw: unknown, fromVersion: number) => {
+  if (fromVersion !== 1) return healthBackupSchema.safeParse(raw);
+  const parsed = healthBackupV1Schema.safeParse(raw);
+  return parsed.success
+    ? { success: true as const, data: { ...parsed.data, settings: null } }
+    : parsed;
+};
 
 export function createHealthDataPort(db: Dexie): DataPort<HealthBackup> {
   const painEntries = db.table<PainEntry, ID>('painEntries');
+  // Looked up on each call: the migration tests use health over versions without this table.
+  const settingsTable = () => db.table<HealthSettings, 'singleton'>('healthSettings');
 
   return {
     name: 'health',
     version: VERSION,
     order: 30,
-    tables: [painEntries.name],
+    tables: [painEntries.name, 'healthSettings'],
 
     // (e) toArray reads by primary key: by id; its own read transaction, nested in data's.
     exportData: () =>
-      db.transaction('r', painEntries, async () => ({
+      db.transaction('r', [painEntries, settingsTable()], async () => ({
         painEntries: await painEntries.toArray(),
-        settings: null,
+        settings: (await settingsTable().get('singleton')) ?? null,
       })),
 
-    // (e) only version 1 exists. Shape first, then the module's rules.
+    // Shape first, then the module's rules.
     validate(raw, fromVersion) {
-      if (fromVersion !== VERSION) {
+      if (fromVersion !== 1 && fromVersion !== VERSION) {
         throw new Error(
           `Health backup version ${String(fromVersion)} has no migration (RN-HLT-21)`,
         );
       }
-      const parsed = healthBackupSchema.safeParse(raw);
+      const parsed = parse(raw, fromVersion);
       if (!parsed.success) {
         const issues = parsed.error.issues.map((i) => ({
           path: i.path.map(String).join('.'),
@@ -43,9 +54,8 @@ export function createHealthDataPort(db: Dexie): DataPort<HealthBackup> {
           details: { rule: 'schema', issues },
         });
       }
-      const data: HealthBackup = { ...parsed.data, settings: null };
-      const rules = checkHealthBackup(data);
-      return rules.ok ? ok(data) : rules;
+      const rules = checkHealthBackup(parsed.data);
+      return rules.ok ? ok(parsed.data) : rules;
     },
 
     describe: describeHealthBackup,
@@ -53,9 +63,11 @@ export function createHealthDataPort(db: Dexie): DataPort<HealthBackup> {
     current: () => Promise.resolve({}),
 
     importData: (data) =>
-      db.transaction('rw', painEntries, async () => {
+      db.transaction('rw', [painEntries, settingsTable()], async () => {
         await painEntries.clear();
         await painEntries.bulkAdd(data.painEntries);
+        await settingsTable().clear();
+        if (data.settings) await settingsTable().add(data.settings);
       }),
   };
 }
