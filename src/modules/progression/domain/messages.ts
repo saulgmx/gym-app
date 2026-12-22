@@ -27,6 +27,7 @@ export type TextInput =
   | { type: 'increase'; fromKg: number; toKg: number; sets: number; reps: number; zones: boolean }
   | { type: 'hold'; weightKg: number; sets: number; maxReps: number; zones: boolean }
   | { type: 'hold_missing_rir'; weightKg: number; zones: boolean }
+  | { type: 'hold_more_sets'; weightKg: number; fromSets: number; toSets: number; zones: boolean }
   | { type: 'decrease'; fromKg: number; toKg: number; reason: DecreaseReason; zones: boolean }
   | { type: 'hold_floor'; weightKg: number; reason: DecreaseReason; zones: boolean }
   | { type: 'add_rep'; unit: RepUnit; target: number; last: number; sets: number }
@@ -124,6 +125,11 @@ function parts(input: TextInput): [headline: string, detail: string | null] {
       ];
     case 'hold_missing_rir':
       return [`${keep(input.weightKg, input.zones, 'Mantén')}.`, MISSING_RIR];
+    case 'hold_more_sets':
+      return [
+        `${keep(input.weightKg, input.zones, 'Mantén')}.`,
+        `Hoy pasas de ${String(input.fromSets)} a ${String(input.toSets)} series: primero más series, después más peso.`,
+      ];
     case 'decrease':
       return [
         decreaseAction(input.fromKg, input.toKg, input.zones),

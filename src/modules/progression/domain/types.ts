@@ -71,6 +71,8 @@ export interface SuggestInput {
   steps: ProgressionSteps;
   /** Active deload (RN-PRG-02, 20): the API computes it since spec 011. */
   deload: boolean;
+  /** Sets planned for today (RN-PRG-08); null = a read without a session. */
+  plannedSetsToday: number | null;
   now: Instant;
 }
 

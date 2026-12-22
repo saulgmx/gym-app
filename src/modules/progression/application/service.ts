@@ -174,6 +174,7 @@ export function createProgression(
           },
           steps: DEFAULT_STEPS,
           deload, // RN-PRG-02
+          plannedSetsToday: null, // RN-PRG-08: spec 010b T11
           now,
         });
         return [exercise.id, suggestion];
