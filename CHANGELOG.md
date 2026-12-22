@@ -6,6 +6,24 @@ Cada feature cita su spec en `docs/specs/NNN-<feature>/`.
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-21
+
+Cierra los cambios de la app de la spec 010b.
+
+### Añadido
+
+- **Remo en máquina con apoyo de pecho** (spec 010b): alternativa al remo con mancuernas en Full body B, Torso A, Pull y Upper, con su propio historial y su propia sugerencia. Llega con las instalaciones nuevas; una app ya instalada conserva su catálogo hasta restaurar un respaldo corregido.
+
+### Cambiado
+
+- **Un cambio a la vez** (spec 010b): si hoy tocan más series que las que hiciste la última vez, la app mantiene el peso y lo explica en la sesión; el peso sube cuando las series ya no aumentan. "Hoy subes" sigue la misma regla.
+- **Pasos de mancuerna** (spec 010b): las mancuernas suben y bajan de 1 en 1 kg hasta 10 kg, y de 2 en 2 a partir de ahí.
+- **Mensaje de subida** (spec 010b): "La última vez hiciste N × M" cuenta también las series extra que llegaron al tope.
+
+### Corregido
+
+- **Remo con apoyo de pecho** (spec 010b): estaba registrado como máquina y sugería saltos de 5 kg; ahora es con mancuernas. En una app ya instalada se corrige con el mismo respaldo.
+
 ## [0.5.0] - 2026-12-14
 
 Cierra la spec 012.
@@ -62,7 +80,8 @@ Primer release: el MVP. Agrupa las specs 000 a 008.
 - **Respaldo** (spec 007): exportar e importar todos los datos en JSON, validado con Zod.
 - **Exportar las series a CSV** (spec 008).
 
-[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.5.0...HEAD
+[Sin publicar]: https://github.com/saulgmx/gym-app/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.6.0
 [0.5.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.5.0
 [0.4.0]: https://github.com/saulgmx/gym-app/releases/tag/v0.4.0
 [0.3.1]: https://github.com/saulgmx/gym-app/releases/tag/v0.3.1
