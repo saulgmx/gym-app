@@ -20,6 +20,7 @@ import type {
   PainAssessment,
   PainEntry,
   PainNoticeInfo,
+  PainThreshold,
   PersistentAlert,
   RedFlag,
 } from '../domain/types';
@@ -54,6 +55,9 @@ export interface HealthApi {
   // RN-HLT-22 (spec 012): the `limit` most recent entries, latest first (RN-HLT-14).
   getRecentPain(limit: number): Promise<PainEntry[]>;
   painGate: PainGate;
+  // RN-HLT-23 (spec 014): 3 if none was saved.
+  getPainThreshold(): Promise<PainThreshold>;
+  setPainThreshold(value: number): Promise<Result<void, HealthError>>;
 }
 
 export function createHealthService(deps: {
@@ -113,5 +117,8 @@ export function createHealthService(deps: {
     // RN-HLT-18: painGate is the same function.
     hasPainEntry,
     painGate: { hasPainEntry },
+
+    getPainThreshold: () => Promise.resolve(PAIN_THRESHOLD),
+    setPainThreshold: () => Promise.resolve(ok(undefined)),
   };
 }

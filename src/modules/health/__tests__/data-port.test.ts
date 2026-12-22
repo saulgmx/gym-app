@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fixedClock, sequentialIds, type ID, type Instant, type LocalDate } from '@/shared/kernel';
-import { createHealth, healthStores } from '..';
+import { createHealth, healthSettingsStores, healthStores } from '..';
 import type { HealthBackup, PainEntry } from '../domain/types';
 
 // RN-HLT-21 (contract v1.14, decision 16): the health backup port, through the public API with
@@ -33,7 +33,7 @@ const opened: Dexie[] = [];
 
 function openDb(): Dexie {
   const db = new Dexie(crypto.randomUUID());
-  db.version(1).stores(healthStores);
+  db.version(1).stores({ ...healthStores, ...healthSettingsStores });
   opened.push(db);
   return db;
 }

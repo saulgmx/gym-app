@@ -25,7 +25,7 @@ export function createHealth(deps: { db: Dexie; clock: Clock; ids: IdGenerator }
 
 export { healthSettingsStores, healthStores } from './infrastructure/schema';
 export { formatRedFlags } from './ui/labels';
-export { usePainForWorkouts, usePainSummary, useRecentPain } from './ui/hooks';
+export { usePainForWorkouts, usePainSummary, usePainThreshold, useRecentPain } from './ui/hooks';
 export { PainNotice } from './ui/PainNotice';
 export { PainSelector } from './ui/PainSelector';
 export { RedFlagsChecklist } from './ui/RedFlagsChecklist';
@@ -40,5 +40,6 @@ export type {
   PainAssessment,
   PainEntry,
   PainStatus,
+  PainThreshold,
   RedFlag,
 } from './domain/types';

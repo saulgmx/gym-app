@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ID } from '@/shared/kernel';
 import type { HealthApi, PainSummary } from '../application/service';
-import type { PainEntry } from '../domain/types';
+import type { PainEntry, PainThreshold } from '../domain/types';
 
 // Reactive health queries (docs/modules/health.md §4, RN-HLT-19). They live in `ui` because
 // useLiveQuery needs Dexie (architecture §5.2) and take the API as a parameter.
@@ -37,3 +37,7 @@ export function useRecentPain(health: HealthApi, limit: number): PainEntry[] | u
   );
   return keyed?.key === limit ? keyed.value : undefined;
 }
+
+// Spec 014 (contract §4): the threshold of Ajustes.
+export const usePainThreshold: (health: HealthApi) => PainThreshold | null | undefined = () =>
+  undefined;
