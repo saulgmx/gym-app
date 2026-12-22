@@ -150,7 +150,7 @@ const setNotFound = (setId: ID) => fail('training/set-not-found', `Set ${setId} 
 const setsOf = ({ sets }: WorkoutState, exerciseId: ID) =>
   sets.filter((s) => s.exerciseId === exerciseId).sort((a, b) => a.setNumber - b.setNumber);
 
-function itemOf({ workout }: WorkoutState, exerciseId: ID): WorkoutItem {
+export function itemOf({ workout }: WorkoutState, exerciseId: ID): WorkoutItem {
   const item = workout.items.find((i) => i.exerciseId === exerciseId);
   if (!item) throw new Error(`Exercise ${exerciseId} is not in workout ${workout.id}`);
   return item;

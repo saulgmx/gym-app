@@ -199,8 +199,8 @@ describe('prellenado al empezar la sesión (RF-12, RN-PRG-16)', () => {
     });
     const provider = env.services.progression.suggestionProvider;
     const real = provider.getPrefill.bind(provider);
-    vi.spyOn(provider, 'getPrefill').mockImplementation((id) =>
-      id === BENCH ? Promise.reject(new Error('storage')) : real(id),
+    vi.spyOn(provider, 'getPrefill').mockImplementation((id, plannedSets) =>
+      id === BENCH ? Promise.reject(new Error('storage')) : real(id, plannedSets),
     );
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

@@ -347,7 +347,7 @@ describe('getSuggestions: lecturas en lote (contrato §4)', () => {
     const failing = setup({ fail: { getExercises: boom, getPainSummary: boom } }).progression;
     await expect(failing.getSuggestions([BENCH.id])).rejects.toBe(boom);
     await expect(failing.getSuggestion(BENCH.id)).rejects.toBe(boom);
-    await expect(failing.suggestionProvider.getPrefill(BENCH.id)).rejects.toBe(boom);
+    await expect(failing.suggestionProvider.getPrefill(BENCH.id, 3)).rejects.toBe(boom);
     // The healthy instance still answers.
     await expect(progression.getSuggestion(BENCH.id)).resolves.not.toBeNull();
   });
@@ -554,7 +554,7 @@ describe('getSuggestion: dolor', () => {
 describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
   it('increase → peso objetivo, el mensaje y tone up, sin reps', async () => {
     const { progression } = setup({ history: { bench: [benchTop()] } });
-    const prefill = await progression.suggestionProvider.getPrefill(BENCH.id);
+    const prefill = await progression.suggestionProvider.getPrefill(BENCH.id, 3);
     expect(prefill).toEqual({
       weightKg: 62.5,
       message: 'Sube a 62.5 kg. La última vez hiciste 3 × 10 con 60 kg, el tope del rango.',
@@ -574,7 +574,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
         ],
       },
     });
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: 60,
       tone: 'hold',
     });
@@ -582,7 +582,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
 
   it('decrease → tone down', async () => {
     const { progression } = setup({ history: { bench: [benchTop('w2')] }, pains: [pain('w2', 5)] });
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: 52.5,
       tone: 'down',
     });
@@ -592,7 +592,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
     const { progression } = setup({
       history: { 'dead-bug': [session('w', DEAD_BUG.id, [[null, 8, 2]], { range: [8, 10] })] },
     });
-    expect(await progression.suggestionProvider.getPrefill(DEAD_BUG.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(DEAD_BUG.id, 3)).toMatchObject({
       weightKg: null,
       tone: 'up',
     });
@@ -600,7 +600,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
 
   it('first_time → sin peso y tone neutral', async () => {
     const { progression } = setup();
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: null,
       tone: 'neutral',
     });
@@ -611,7 +611,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
       history: { bench: [benchTop()] },
       latest: pain('other', 8),
     });
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: null,
       tone: 'blocked',
     });
@@ -619,7 +619,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
 
   it('ID desconocido → null', async () => {
     const { progression } = setup();
-    expect(await progression.suggestionProvider.getPrefill(id('unknown'))).toBeNull();
+    expect(await progression.suggestionProvider.getPrefill(id('unknown'), 3)).toBeNull();
   });
 
   it('deload → tone neutral, con su peso', () => {
@@ -1094,7 +1094,7 @@ describe('getSuggestions con deload (RN-PRG-02, caso (r))', () => {
     });
     await putManual('2027-02-01');
     expect((await get(progression, BENCH.id)).kind).toBe('deload');
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toEqual({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toEqual({
       weightKg: 60,
       message: 'Semana de descarga: mantén 60 kg, haz la mitad de las series con RIR 4.',
       tone: 'neutral',

@@ -58,8 +58,10 @@ export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: un
     },
   };
   const suggestions: SuggestionProvider = {
-    getPrefill: (exerciseId) =>
-      progression ? progression.suggestionProvider.getPrefill(exerciseId) : Promise.resolve(null),
+    getPrefill: (exerciseId, plannedSets) =>
+      progression
+        ? progression.suggestionProvider.getPrefill(exerciseId, plannedSets)
+        : Promise.resolve(null),
   };
   const training = createTraining({
     db,
