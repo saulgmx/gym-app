@@ -69,7 +69,7 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 | # | Tarea | Módulo / capa | Verificación | Cubre | Resp. | Estado |
 |---|---|---|---|---|---|---|
 | T25 | `tests/e2e/settings.spec.ts`: cambiar un paso y verlo en la sesión; respaldar, borrar y restaurar; en `a11y.spec.ts`, las hojas, el diálogo y el aviso (axe, 320 px); en `pwa.spec.ts`, cambiar ajustes, respaldar y borrar sin conexión | `tests/e2e` | Chromium y WebKit en verde; un mutante E2E detectado tras reconstruir | AC-2, 4, 26, 31, 36, 37 | C | ☐ |
-| T26 | **Texto del umbral con tu traumatólogo:** enseñarle el texto de la hoja y contarle qué cambia con 1, 2 o 3 | — | Su respuesta anotada aquí; si pide cambios, se corrigen spec, prueba y texto antes de T29 | Spec, decisión 3 | U | ☐ |
+| T26 | **Texto del umbral con tu traumatólogo:** enseñarle el texto de la hoja y contarle qué cambia con 1, 2 o 3 | — | Su respuesta anotada aquí; si pide cambios, se corrigen spec, prueba y texto antes de T29 | Spec, decisión 3 | U | ☑ |
 | T27 | Verificación en el iPhone, **solo en desarrollo**: las hojas, VoiceOver en − y +, compartir y cancelar el respaldo, borrar, restaurar y modo avión | — | Lista revisada y anotada aquí | AC-36, 37 (manual) | U | ☐ |
 | T28 | Cierre: `CHANGELOG.md` `[Sin publicar]` (con el cambio de RN-PRG-27 y que `v0.7.0` no lee los respaldos nuevos); la 014 "Hecha" en `specs/README.md` con sus PR; `design-ajustes.md` "implementado"; `handoff.md` | docs | Revisión | — | C | ☐ |
 | T29 | Release `v0.8.0` en su propio PR (`release.md`) | docs, `package.json` | T26 y T27 hechas; producción sirve la versión nueva | — | C | ☐ |
@@ -90,3 +90,5 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 - **T4 y T5 (22-dic-2026):** elegir el valor vecino es una función pura (`movedSteps`), así que Stryker también la cubre: 100%, sin sobrevivientes. En un extremo devuelve el mismo objeto, y por eso `moveStep` sabe que no tiene que escribir.
 - **T6 y T7 (22-dic-2026):** el código `health/invalid-threshold` usa el mensaje de error genérico (spec §6): la hoja solo ofrece 1, 2 y 3, así que no puede llegar desde la interfaz.
 - **T8 y T9 (22-dic-2026):** la migración desde la versión 1 no transforma nada en `progression` (sin `steps` valen los de por defecto) y en `health` añade `settings: null`. El puerto de `health` busca `healthSettings` en cada llamada, porque las pruebas de migración lo crean sobre bases sin esa tabla.
+- **T26 (22-dic-2026):** el traumatólogo aprobó el texto del umbral, sin pedir cambios. Ya no frena la publicación; para T29 falta T27.
+- **Punto de control B:** "Initial JS" 188.33 kB de 200; "Progreso", 27.9 kB de 33. 2629 pruebas y los 194 E2E en verde en local (Chromium y WebKit).
