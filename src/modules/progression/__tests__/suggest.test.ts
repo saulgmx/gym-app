@@ -739,3 +739,198 @@ describe('RN-PRG-07: mantener', () => {
     });
   });
 });
+
+describe('RN-PRG-08: un cambio a la vez (spec 010b, contrato §6.4)', () => {
+  const RANGE = { range: [8, 12] as [number, number] };
+  /** AC-1: 2 × 12 con 14 kg y RIR 2. */
+  const row = (n: number, id = 'w1') => session(id, times(n, [14, 12, 2]), RANGE);
+  const why = (from: number, to: number) =>
+    `Hoy pasas de ${String(from)} a ${String(to)} series: primero más series, después más peso.`;
+
+  it('(a) y AC-1: 2 × 12 con 14 kg y hoy 3 series → hold en 14', () => {
+    expect(suggest(input(DB_PRESS, [row(2)], { plannedSetsToday: 3 }))).toEqual({
+      exerciseId: DB_PRESS.id,
+      kind: 'hold',
+      targetWeightKg: 14,
+      targetReps: [8, 12],
+      targetRir: null,
+      message: `Mantén 14 kg. ${why(2, 3)}`,
+      headline: 'Mantén 14 kg.',
+      detail: why(2, 3),
+      reason: { basedOnWorkoutId: 'w1' as ID, ruleId: 'RN-PRG-08' },
+      computedAt: NOW,
+    });
+  });
+
+  it('(b), AC-2, AC-3 y AC-4: con las mismas series o menos, sube a 16', () => {
+    for (const plannedSetsToday of [3, 2]) {
+      expect(pick(suggest(input(DB_PRESS, [row(3)], { plannedSetsToday })))).toEqual({
+        kind: 'increase',
+        targetWeightKg: 16,
+        message: 'Sube a 16 kg. La última vez hiciste 3 × 12 con 14 kg, el tope del rango.',
+        ruleId: 'RN-PRG-06',
+      });
+    }
+  });
+
+  it('(c), AC-14 y RN-PRG-13: la extra cuenta: 1 + 1 extra y hoy 2 → sube a 9; hoy 3 → hold', () => {
+    const last = session('w1', [[8, 12, 2]], { ...RANGE, extras: [[8, 12, 2]] });
+    expect(pick(suggest(input(DB_PRESS, [last], { plannedSetsToday: 2 })))).toEqual({
+      kind: 'increase',
+      targetWeightKg: 9,
+      message: 'Sube a 9 kg. La última vez hiciste 2 × 12 con 8 kg, el tope del rango.',
+      ruleId: 'RN-PRG-06',
+    });
+    expect(pick(suggest(input(DB_PRESS, [last], { plannedSetsToday: 3 })))).toEqual({
+      kind: 'hold',
+      targetWeightKg: 8,
+      message: `Mantén 8 kg. ${why(2, 3)}`,
+      ruleId: 'RN-PRG-08',
+    });
+  });
+
+  it('(c) y (q): una extra floja cuenta como hecha para RN-PRG-08', () => {
+    const last = session('w1', [[14, 12, 2]], { ...RANGE, extras: [[6, 4, 0]] });
+    expect(suggest(input(DB_PRESS, [last], { plannedSetsToday: 2 })).kind).toBe('increase');
+    expect(suggest(input(DB_PRESS, [last], { plannedSetsToday: 3 })).detail).toBe(why(2, 3));
+  });
+
+  it('se compara con las hechas, no con las planificadas de la última vez', () => {
+    const last = session('w1', times(3, [14, 12, 2]), { ...RANGE, planned: 2 });
+    expect(suggest(input(DB_PRESS, [last], { plannedSetsToday: 3 })).kind).toBe('increase');
+  });
+
+  it('(d): sin las series de hoy no aplica', () => {
+    expect(suggest(input(DB_PRESS, [row(2)], { plannedSetsToday: null })).kind).toBe('increase');
+  });
+
+  it('(e): si no tocaba subir, queda el hold de RN-PRG-07 con su texto', () => {
+    const message = (set: [number, number, number | null]) => {
+      const last = session('w1', times(2, set), RANGE);
+      const s = suggest(input(DB_PRESS, [last], { plannedSetsToday: 3 }));
+      expect(s.reason.ruleId).toBe('RN-PRG-07');
+      return s.message;
+    };
+    expect(message([14, 10, 2])).toBe('Mantén 14 kg hasta llegar a 2 × 12.');
+    expect(message([14, 12, 0])).toBe('Mantén 14 kg hasta llegar a 2 × 12.');
+    expect(message([14, 12, null])).toBe('Mantén 14 kg. Anota el RIR para saber si puedes subir.');
+  });
+
+  it('(f), AC-5 y AC-6: las reglas 00 a 05 van antes', () => {
+    const more = { plannedSetsToday: 3 };
+    const pain = suggest(input(DB_PRESS, [row(2)], { ...more, painLevel: 5 }));
+    expect(pick(pain)).toEqual({
+      kind: 'decrease',
+      targetWeightKg: 12,
+      message: `Baja a 12 kg. ${PAIN_5}`,
+      ruleId: 'RN-PRG-04',
+    });
+    for (const latest of [
+      { level: 7, redFlags: [] },
+      { level: 0, redFlags: ['numbness'] },
+    ]) {
+      const alarm = suggest(input(DB_PRESS, [row(2)], { ...more, latest }));
+      expect(pick(alarm)).toEqual({
+        kind: 'blocked',
+        targetWeightKg: null,
+        message: ALARM,
+        ruleId: 'RN-PRG-01',
+      });
+    }
+    const rule = (...args: Parameters<typeof input>) => suggest(input(...args)).reason.ruleId;
+    expect(rule(DEADLIFT, [row(2)], more)).toBe('RN-PRG-00');
+    expect(rule(DB_PRESS, [row(2)], { ...more, deload: true })).toBe('RN-PRG-02');
+    expect(rule(DB_PRESS, [], more)).toBe('RN-PRG-03');
+    const low = (id: string) => session(id, times(2, [14, 5, 2]), RANGE);
+    expect(rule(DB_PRESS, [low('w2'), low('w1')], more)).toBe('RN-PRG-05');
+  });
+
+  it('(g): en reps y tiempo no aplica', () => {
+    const reps = session('w1', times(2, [null, 8, null]), { range: [8, 10] });
+    const secs = session('w1', times(2, [null, 40, null]), { range: [30, 45] });
+    expect(suggest(input(DEAD_BUG, [reps], { plannedSetsToday: 3 })).kind).toBe('add_rep');
+    expect(suggest(input(PLANK, [secs], { plannedSetsToday: 3 })).kind).toBe('add_rep');
+  });
+
+  it('(h): con history[0] solo de extras, se compara con la sesión que se evalúa', () => {
+    const onlyExtras = session('w2', [], {
+      ...RANGE,
+      planned: 3,
+      extras: times(3, [14, 12, 2]),
+    });
+    const s = suggest(input(DB_PRESS, [onlyExtras, row(2)], { plannedSetsToday: 3 }));
+    expect(s.detail).toBe(why(2, 3));
+    expect(s.reason).toEqual({ basedOnWorkoutId: 'w2' as ID, ruleId: 'RN-PRG-08' });
+  });
+
+  it('(i) y AC-8: en la escalera nombra la zona', () => {
+    const hold = (weightKg: number) =>
+      suggest(
+        input(PULL_UP, [session('w1', times(2, [weightKg, 10, 2]))], { plannedSetsToday: 3 }),
+      );
+    expect(hold(-10).message).toBe(`Mantén 10 kg de asistencia. ${why(2, 3)}`);
+    expect(hold(-10).targetWeightKg).toBe(-10);
+    expect(hold(0).message).toBe(`Sigue sin asistencia. ${why(2, 3)}`);
+    expect(hold(5).message).toBe(`Mantén 5 kg de lastre. ${why(2, 3)}`);
+  });
+});
+
+describe('RN-PRG-13: las series del mensaje de subida (spec 010b §7 (p) y (q))', () => {
+  const RANGE = { range: [8, 12] as [number, number] };
+  const detail = (...args: Parameters<typeof session>) =>
+    suggest(input(DB_PRESS, [session(...args)])).detail;
+
+  it('(p): suma las extras al tope con al menos el peso de la sesión', () => {
+    expect(
+      detail('w1', [[14, 12, 2]], {
+        ...RANGE,
+        extras: [
+          [14, 12, 0],
+          [16, 12, null],
+        ],
+      }),
+    ).toBe('La última vez hiciste 3 × 12 con 14 kg, el tope del rango.');
+  });
+
+  it('(p): más contadas que planificadas cuentan todas', () => {
+    expect(detail('w1', times(3, [14, 12, 2]), { ...RANGE, planned: 2 })).toBe(
+      'La última vez hiciste 3 × 12 con 14 kg, el tope del rango.',
+    );
+  });
+
+  it('(p): M es la menor rep de esas mismas series, extra incluidas', () => {
+    expect(detail('w1', [[14, 14, 2]], { ...RANGE, extras: [[14, 13, 2]] })).toBe(
+      'La última vez hiciste 2 × 13 con 14 kg, el tope del rango.',
+    );
+  });
+
+  it('(q): fuera las extras con menos peso, sin peso o por debajo del tope', () => {
+    expect(
+      detail('w1', [[14, 13, 2]], {
+        ...RANGE,
+        extras: [
+          [8, 12, 2],
+          [null, 12, 2],
+          [14, 11, 2],
+          [14, null, 2],
+        ],
+      }),
+    ).toBe('La última vez hiciste 1 × 13 con 14 kg, el tope del rango.');
+  });
+
+  it('(q): en la escalera, una extra con más asistencia tampoco cuenta', () => {
+    const s = suggest(
+      input(PULL_UP, [
+        session('w1', [[-5, 10, 2]], {
+          extras: [
+            [-10, 10, 2],
+            [-5, 10, 2],
+          ],
+        }),
+      ]),
+    );
+    expect(s.detail).toBe(
+      'La última vez hiciste 2 × 10 con 5 kg de asistencia, el tope del rango.',
+    );
+  });
+});

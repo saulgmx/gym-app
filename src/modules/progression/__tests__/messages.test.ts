@@ -66,6 +66,14 @@ describe('peso (RN-PRG-13, 17)', () => {
     );
   });
 
+  it('RN-PRG-08: hold porque hoy hay más series (spec 010b AC-1)', () => {
+    expectText(
+      { type: 'hold_more_sets', weightKg: 14, fromSets: 2, toSets: 3, zones: false },
+      'Mantén 14 kg.',
+      'Hoy pasas de 2 a 3 series: primero más series, después más peso.',
+    );
+  });
+
   it('RN-PRG-05: decrease por rendimiento', () => {
     expectText(
       {
@@ -198,6 +206,15 @@ describe('asistencia y lastre por zona (RN-PRG-14, 17)', () => {
     );
     expect(rir(0).message).toBe('Sigue sin asistencia. Anota el RIR para saber si puedes subir.');
     expect(rir(5).message).toBe('Mantén 5 kg de lastre. Anota el RIR para saber si puedes subir.');
+  });
+
+  it('RN-PRG-08: mantener por más series en cada zona (spec 010b AC-8, §7 (i))', () => {
+    const more = (weightKg: number) =>
+      suggestionText({ type: 'hold_more_sets', weightKg, fromSets: 2, toSets: 3, zones: true });
+    const why = 'Hoy pasas de 2 a 3 series: primero más series, después más peso.';
+    expect(more(-10).message).toBe(`Mantén 10 kg de asistencia. ${why}`);
+    expect(more(0).message).toBe(`Sigue sin asistencia. ${why}`);
+    expect(more(5).message).toBe(`Mantén 5 kg de lastre. ${why}`);
   });
 
   it('bajar: a lastre, a 0, a asistencia desde 0 o lastre, y más asistencia', () => {
