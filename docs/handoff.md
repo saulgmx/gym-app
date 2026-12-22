@@ -1,6 +1,6 @@
 # Handoff: siguiente tarea
 
-**Fecha:** 21-dic-2026 · Este archivo solo lleva lo que necesita la siguiente tarea; lo demás está en su documento (`docs/README.md`, "El handoff"). Índice de specs y su estado: [`specs/README.md`](specs/README.md).
+**Fecha:** 22-dic-2026 · Este archivo solo lleva lo que necesita la siguiente tarea; lo demás está en su documento (`docs/README.md`, "El handoff"). Índice de specs y su estado: [`specs/README.md`](specs/README.md).
 
 ## Estado
 
@@ -13,7 +13,10 @@
 
 ## Siguiente tarea
 
-**Spec 014 (ajustes; RF-50, 51, 42 y 43):** incrementos por equipo y paso de asistencia, umbral de dolor configurable, recordatorio de respaldo y borrar datos. Empieza por el diseño y la spec (`docs/templates/`). Hoy los incrementos, el paso de asistencia y el umbral son constantes del dominio. Ojo: RF-50 dice mancuernas de 2 en 2, pero desde la 010b suben de 1 en 1 hasta 10 kg (RN-PRG-18); la spec tiene que conciliarlo.
+**Spec 014 (ajustes; RF-50, 51, 42 y 43), punto de control A:** T1 y T2 de [`specs/014-ajustes/tasks.md`](specs/014-ajustes/tasks.md), la regla para pesos fuera de la rejilla (RN-PRG-27). Diseño, spec, plan, contratos y tareas están aprobados (22-dic-2026); no hay código todavía.
+
+- Primero las pruebas (T1), con los casos de `modules/progression.md` §6.4 y §6.5. Algunas pruebas actuales de `steps.test.ts` fijan el resultado anterior (21 → 24, 21 → 18, 11 → 14) y cambian en ese commit en rojo, que se queda local.
+- **T26 (tuya, puede empezar ya):** enseñar el texto del umbral de dolor al traumatólogo. Sin su respuesta no se publica `v0.8.0`.
 
 **Aplazada, spec 013 (peso corporal, RF-34):** el peso ya se registra en Salud (iPhone); el motivo, en las notas de `specs/README.md`.
 
@@ -34,4 +37,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos con la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md y docs/handoff.md. Empecemos por el diseño. Guíame paso a paso."
+"Vamos con el punto de control A de la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/014-ajustes/. Empecemos por T1. Guíame paso a paso."
