@@ -17,7 +17,7 @@
 | T2 | `plan-seed.json`: nombre y equipo del remo actual, ejercicio nuevo (ID del plan §4) y 4 alternativas | `app/seed` | T1 en verde; `training-safety.test.ts` en verde (P-1) | AC-12 | C | ☑ |
 | T3 | Prueba de AC-13: respaldo con el catálogo anterior y una sesión de remo cerrada, corregido como en la spec §7 y restaurado: sesiones intactas, remo como mancuernas, `startDate` 2027-01-04 y cambio a máquina en una sesión | `app` | En verde; se pone roja si la corrección omite el ejercicio nuevo o cambia el ID | AC-13 | C | ☑ |
 | T4 | Pruebas de RN-PRG-18: casos (j) a (o) y la tabla de la spec §5; en `suggest.test.ts`, AC-15 y AC-16 y las bajadas con mancuernas | `progression/domain` | Pruebas en rojo | RN-PRG-18; AC-15, 16 | C | ☑ |
-| T5 | Implementar RN-PRG-18 en `steps.ts` y usarla en `suggest.ts` | `progression/domain` | T4 en verde; Stryker | Ídem | C | ☐ |
+| T5 | Implementar RN-PRG-18 en `steps.ts` y usarla en `suggest.ts` | `progression/domain` | T4 en verde; Stryker | Ídem | C | ☑ |
 
 **Punto de control A:** PR "progression: dumbbell steps and chest-supported row". Visible: las mancuernas ligeras suben de 1 en 1.
 
@@ -44,4 +44,5 @@
 
 ## Notas
 
-- …
+- **T3 (21-dic-2026):** la prueba parte del catálogo de `v0.5.0`, y tras la corrección el plan es igual al de una instalación nueva, salvo `startDate`. Dos correcciones mal hechas (sin el ejercicio nuevo; con otro ID para el remo actual) se rechazan en la vista previa con `data/invalid-module-data`.
+- **T4 y T5 (21-dic-2026):** `weightUp` y `weightDown` eligen el paso por equipo; `gridUp` y `gridDown` no cambian. En rojo, 8 pruebas, todas de mancuernas. Stryker: 734 mutantes detectados y ningún sobreviviente.

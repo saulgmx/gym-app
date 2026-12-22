@@ -1,6 +1,7 @@
 import type { Equipment, ProgressionSteps } from './types';
 
-// Weight grid (RN-PRG-10, 11) and assistance/load ladder (RN-PRG-14), plan of spec 010 §7.
+// Weight grid (RN-PRG-10, 11), dumbbell steps (RN-PRG-18) and assistance/load ladder (RN-PRG-14):
+// plan of spec 010 §7 and of spec 010b §7.
 // Every computation runs in integer hundredths of a kilo (RN-TRN-04 keeps weights on multiples of
 // 0.25) and percentages are integer fractions, so no rounding depends on floating point.
 
@@ -8,6 +9,12 @@ export const DEFAULT_STEPS: ProgressionSteps = {
   incrementsKg: { barbell: 2.5, dumbbell: 2, machine: 5, cable: 2.5, bodyweight: 2.5 },
   assistanceStepKg: 5,
 };
+
+// RN-PRG-18: the dumbbells available are 1, 2, … 10, 12, 14, … kg. Constants until spec 014 makes the
+// steps configurable; from 10 kg up, incrementsKg.dumbbell applies.
+const LIGHT_DUMBBELL_STEP_KG = 1;
+const LIGHT_DUMBBELL_MAX_KG = 10;
+const HEAVY_DUMBBELL_MIN_KG = 12;
 
 export type DecreaseCause = 'performance' | 'pain';
 
@@ -57,6 +64,11 @@ export function weightUp(
   equipment: Equipment,
   { incrementsKg }: ProgressionSteps,
 ): number {
+  if (equipment === 'dumbbell' && weightKg < LIGHT_DUMBBELL_MAX_KG) {
+    // The next one available, also from a weight that is not (9.5 → 10).
+    const step = toHundredths(LIGHT_DUMBBELL_STEP_KG);
+    return toKg(floorMultiple(toHundredths(weightKg), 1, step) + step);
+  }
   return gridUp(weightKg, incrementsKg[equipment]);
 }
 
@@ -67,7 +79,8 @@ export function weightDown(
   { incrementsKg }: ProgressionSteps,
   cause: DecreaseCause,
 ): number {
-  return gridDown(weightKg, incrementsKg[equipment], cause);
+  const light = equipment === 'dumbbell' && weightKg < HEAVY_DUMBBELL_MIN_KG;
+  return gridDown(weightKg, light ? LIGHT_DUMBBELL_STEP_KG : incrementsKg[equipment], cause);
 }
 
 /**
