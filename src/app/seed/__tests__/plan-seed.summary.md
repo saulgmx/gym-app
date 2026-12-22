@@ -30,7 +30,8 @@ Hipertrofia en 3 bloques · 15 semanas · 4 bloques
 | Fondos en paralelas | chest | bodyweight | weight | low | no | no | 120-180 s |
 | Dominadas | back | bodyweight | weight | low | sí | no | 120-180 s |
 | Jalón al pecho | back | cable | weight | low | sí | no | 120-180 s |
-| Remo con apoyo de pecho | back | machine | weight | low | sí | no | 120-180 s |
+| Remo con mancuernas y apoyo de pecho | back | dumbbell | weight | low | sí | no | 120-180 s |
+| Remo en máquina con apoyo de pecho | back | machine | weight | low | sí | no | 120-180 s |
 | Remo en polea baja | back | cable | weight | medium | no | no | 120-180 s |
 | Pull-over en polea | back | cable | weight | low | no | no | 60-90 s |
 | Face pull | shoulders | cable | weight | low | no | no | 60-90 s |
@@ -137,7 +138,7 @@ Hipertrofia en 3 bloques · 15 semanas · 4 bloques
 
 1. Hack squat (o Prensa de piernas) — 3 × 8-12 · Con prensa: pies bajos. Faja solo si la carga es pesada
 2. Press inclinado con mancuernas — 3 × 8-12 · Banco con respaldo
-3. Remo con apoyo de pecho — 3 × 8-12 · Sin estrés lumbar
+3. Remo con mancuernas y apoyo de pecho (o Remo en máquina con apoyo de pecho) — 3 × 8-12 · Sin estrés lumbar
 4. Patada de glúteo en polea (o Máquina de glúteo) — 3 × 10-15 · Sin arquear la lumbar
 5. Press de hombro con mancuernas — 2 × 8-12 · Sentado, con respaldo
 6. Fondos en paralelas — 2-3 × 6-10 · O asistidos. Torso ligeramente inclinado, codos a ~90°, sin balancear piernas
@@ -146,7 +147,7 @@ Hipertrofia en 3 bloques · 15 semanas · 4 bloques
 ### Torso A · Bloque 2 · Torso/Pierna
 
 1. Press de banca con barra — 3 × 6-10 · Compuesto principal
-2. Remo con apoyo de pecho — 3 × 6-10
+2. Remo con mancuernas y apoyo de pecho (o Remo en máquina con apoyo de pecho) — 3 × 6-10
 3. Press de hombro con mancuernas — 3 × 8-12 · Sentado, con respaldo
 4. Dominadas (o Jalón al pecho) — 3 × 6-10 · O asistidas si aún no llegas. Sin balanceo, costillas abajo, bajada controlada
 5. Curl con barra Z — 2 × 8-12
@@ -194,7 +195,7 @@ Hipertrofia en 3 bloques · 15 semanas · 4 bloques
 ### Pull · Bloque 3 · PPL + Upper/Lower
 
 1. Dominadas (o Jalón al pecho) — 3-4 × 6-10 · O asistidas. Sin balanceo, bajada controlada
-2. Remo con apoyo de pecho — 3-4 × 8-12
+2. Remo con mancuernas y apoyo de pecho (o Remo en máquina con apoyo de pecho) — 3-4 × 8-12
 3. Remo en polea baja — 3 × 10-12 · Agarre neutro. Espalda neutra
 4. Pull-over en polea (o Face pull) — 3 × 12-15 · Dorsal y hombro posterior
 5. Curl con barra Z — 3 × 8-12
@@ -212,7 +213,7 @@ Hipertrofia en 3 bloques · 15 semanas · 4 bloques
 ### Upper · Bloque 3 · PPL + Upper/Lower
 
 1. Press inclinado con mancuernas (o Press inclinado en máquina) — 3 × 6-10
-2. Remo con apoyo de pecho — 3 × 8-10 · Agarre distinto al martes
+2. Remo con mancuernas y apoyo de pecho (o Remo en máquina con apoyo de pecho) — 3 × 8-10 · Agarre distinto al martes
 3. Press de hombro en máquina — 2-3 × 8-12
 4. Dominadas (o Jalón al pecho) — 3 × 6-10 · Agarre neutro
 5. Curl en banco inclinado — 2-3 × 10-12

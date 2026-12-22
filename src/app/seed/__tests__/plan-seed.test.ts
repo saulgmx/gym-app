@@ -193,11 +193,11 @@ describe('seed real del plan', () => {
       expect(seeded).toEqual({ ok: true, value: undefined });
     });
 
-    it('15 semanas sin huecos ni solapes en 4 bloques, 11 plantillas y 36 ejercicios', () => {
+    it('15 semanas sin huecos ni solapes en 4 bloques, 11 plantillas y 37 ejercicios', () => {
       expect(seed.program.totalWeeks).toBe(15);
       expect(seed.blocks).toHaveLength(4);
       expect(seed.templates).toHaveLength(11);
-      expect(seed.exercises).toHaveLength(36);
+      expect(seed.exercises).toHaveLength(37);
       const weeks = seed.blocks.flatMap((b) =>
         Array.from({ length: b.endWeek - b.startWeek + 1 }, (_, i) => b.startWeek + i),
       );
@@ -214,6 +214,54 @@ describe('seed real del plan', () => {
 
     it('el resumen legible coincide con el escrito a mano desde docs/plan.md', () => {
       expect(summarize(seed)).toBe(expectedSummary);
+    });
+  });
+
+  describe('spec 010b AC-12: remo con apoyo de pecho', () => {
+    // The dumbbell row keeps the ID of the first seed, and with it the recorded history.
+    const DUMBBELL_ROW = '01a1e960-d614-76df-870e-8f81deb86789';
+    const MACHINE_ROW = '01a1e960-d614-7846-83c2-5c38e0cacb1d';
+
+    it('las 4 plantillas llevan mancuernas como principal y máquina como alternativa', () => {
+      const rows = seed.templates.flatMap((t) =>
+        t.items
+          .filter((i) => [i.exerciseId, ...(i.alternatives ?? [])].includes(DUMBBELL_ROW))
+          .map((i) => [t.name, i.exerciseId, i.alternatives]),
+      );
+      expect(rows).toEqual(
+        ['Full body B', 'Torso A', 'Pull', 'Upper'].map((name) => [
+          name,
+          DUMBBELL_ROW,
+          [MACHINE_ROW],
+        ]),
+      );
+    });
+
+    it('solo se distinguen en el nombre y el equipo', () => {
+      const byId = (id: string) => seed.exercises.find((e) => e.id === id);
+      const shared = {
+        muscleGroup: 'back',
+        metric: 'weight',
+        lumbarRisk: 'low',
+        isPrimary: true,
+        restSeconds: [120, 180],
+      };
+      expect(byId(DUMBBELL_ROW)).toEqual({
+        ...shared,
+        id: DUMBBELL_ROW,
+        name: 'Remo con mancuernas y apoyo de pecho',
+        equipment: 'dumbbell',
+      });
+      expect(byId(MACHINE_ROW)).toEqual({
+        ...shared,
+        id: MACHINE_ROW,
+        name: 'Remo en máquina con apoyo de pecho',
+        equipment: 'machine',
+      });
+    });
+
+    it('10 ejercicios isPrimary (contrato de progression, decisión 17)', () => {
+      expect(seed.exercises.filter((e) => e.isPrimary)).toHaveLength(10);
     });
   });
 

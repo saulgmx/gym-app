@@ -10,7 +10,7 @@ import { deviceWithSpecData, dump, exportText, freshDevice, putManualDeload } fr
 
 // Spec 007 T13 (RN-DAT-08, QS-04, CA-6): the backup with the real ports that compose registers,
 // between two databases in memory, with the spec §4 data written through the API and the real
-// seed (36 exercises). data cannot import modules, so this round trip lives in app.
+// seed (37 exercises). data cannot import modules, so this round trip lives in app.
 
 const date = (s: string) => s as LocalDate;
 
@@ -50,7 +50,7 @@ describe('spec 007 T13: compose registra los puertos', () => {
         progression: { version: number; data: unknown };
       };
     };
-    expect(modules.plan.data.exercises).toHaveLength(36);
+    expect(modules.plan.data.exercises).toHaveLength(37);
     expect(modules.plan.data.program.startDate).toBe('2026-11-16');
     expect(modules.training.data).toEqual({ workouts: [], sets: [] });
     expect(modules.health.data).toEqual({ painEntries: [] });
