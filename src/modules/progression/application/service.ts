@@ -12,7 +12,7 @@ import {
   type Result,
 } from '@/shared/kernel';
 import { deloadStatus, isStalled } from '../domain/deload';
-import { DEFAULT_STEPS } from '../domain/steps';
+import { DEFAULT_STEPS, movedSteps } from '../domain/steps';
 import { suggest } from '../domain/suggest';
 import type {
   DeloadStatus,
@@ -30,7 +30,7 @@ import type { SettingsStore } from './ports';
 
 // Use cases of `progression` (docs/modules/progression.md §4, plans of spec 010 §6.2 and spec 011
 // §6.3). Suggestions and the deload state are computed when read (spec 010 decision 12); only the
-// manual deload is stored. Errors are not caught here: training catches the prefill's
+// manual deload and the steps of Ajustes (spec 014) are stored. Errors are not caught here: training catches the prefill's
 // (RN-TRN-16) and the hooks catch theirs (spec 010 §6.4).
 
 export interface ProgressionDeps {
@@ -145,10 +145,16 @@ export function createProgression(
 
   const manualFrom = async () => (await settings.get())?.manualDeloadFrom ?? null;
 
-  /** (r) The active part of the deload (RN-PRG-20): the plan's week or a current manual one. */
-  async function isDeloadActive(today: LocalDate): Promise<boolean> {
+  /**
+   * What a suggestion takes from the plan's position and the stored row, read once: the active
+   * part of the deload (RN-PRG-20, case (r)) and the steps (RN-PRG-28).
+   */
+  async function readSettings(today: LocalDate) {
     const [position, row] = await Promise.all([plan.getPosition(today), settings.get()]);
-    return manualOnly(today, position.isDeloadWeek, row).active;
+    return {
+      deload: manualOnly(today, position.isDeloadWeek, row).active,
+      steps: row?.steps ?? DEFAULT_STEPS,
+    };
   }
 
   // Contract §4, "Lecturas en lote" and "Detalle de las lecturas".
@@ -163,10 +169,10 @@ export function createProgression(
     }
     const ids = [...plannedSets.keys()];
     if (ids.length === 0) return new Map();
-    const [exercises, summary, deload] = await Promise.all([
+    const [exercises, summary, { deload, steps }] = await Promise.all([
       plan.getExercises(ids),
       health.getPainSummary(),
-      isDeloadActive(clock.today()),
+      readSettings(clock.today()),
     ]);
     const histories = await Promise.all(
       exercises.map((e) => training.getExerciseHistory(e.id, { limit: HISTORY_LIMIT })),
@@ -195,7 +201,7 @@ export function createProgression(
             latest,
             threshold: summary.threshold,
           },
-          steps: DEFAULT_STEPS,
+          steps, // RN-PRG-28
           deload, // RN-PRG-02
           plannedSetsToday: plannedSets.get(exercise.id) ?? null, // RN-PRG-08
           now,
@@ -297,6 +303,18 @@ export function createProgression(
     return ok(await getDeloadStatus(today));
   }
 
+  const getSteps = async () => (await settings.get())?.steps ?? DEFAULT_STEPS;
+
+  // RN-PRG-28: the neighbour is chosen inside the transaction, from the stored value, so two quick
+  // taps move twice (j) and the manual deload stays (k).
+  const moveStep = (step: StepName, direction: 'up' | 'down') =>
+    settings.update((row) => {
+      const current = row?.steps ?? DEFAULT_STEPS;
+      const steps = movedSteps(current, step, direction);
+      const write = steps === current ? null : { ...row, id: 'singleton' as const, steps };
+      return { write, result: steps };
+    });
+
   // Contract §4, "Progreso" (plan of spec 012 §6.2). Every read in one Promise.all chain, so a
   // rejection rejects getProgress with that error and nothing half done (case (aa)).
   async function getProgress(today: LocalDate): Promise<Progress> {
@@ -372,8 +390,8 @@ export function createProgression(
     },
     startManualDeload,
     endManualDeload,
-    getSteps: () => Promise.resolve(DEFAULT_STEPS),
-    moveStep: () => Promise.resolve(DEFAULT_STEPS),
+    getSteps,
+    moveStep,
     getProgress,
   };
 }

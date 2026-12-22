@@ -1,4 +1,4 @@
-import type { Equipment, ProgressionSteps, StepName } from './types';
+import { STEP_OPTIONS, type Equipment, type ProgressionSteps, type StepName } from './types';
 
 // Weight grid (RN-PRG-10, 11, 27), dumbbell steps (RN-PRG-18) and assistance/load ladder (RN-PRG-14):
 // plans of specs 010, 010b and 014, §7.
@@ -16,12 +16,19 @@ const LIGHT_DUMBBELL_STEP_KG = 1;
 const LIGHT_DUMBBELL_MAX_KG = 10;
 const HEAVY_DUMBBELL_MIN_KG = 12;
 
-/** RN-PRG-28: `steps` with one of them moved to the next value of STEP_OPTIONS. */
-export const movedSteps: (
+/** RN-PRG-28: `steps` with one of them moved to its neighbour in STEP_OPTIONS. */
+export function movedSteps(
   steps: ProgressionSteps,
   name: StepName,
   direction: 'up' | 'down',
-) => ProgressionSteps = (steps) => steps;
+): ProgressionSteps {
+  const current = name === 'assistance' ? steps.assistanceStepKg : steps.incrementsKg[name];
+  const next = STEP_OPTIONS[STEP_OPTIONS.indexOf(current) + (direction === 'up' ? 1 : -1)];
+  if (next === undefined) return steps; // at an end: the same object, so nothing is written
+  return name === 'assistance'
+    ? { ...steps, assistanceStepKg: next }
+    : { ...steps, incrementsKg: { ...steps.incrementsKg, [name]: next } };
+}
 
 export type DecreaseCause = 'performance' | 'pain';
 

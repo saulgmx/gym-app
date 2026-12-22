@@ -86,6 +86,15 @@ export function useProgress(progression: ProgressionApi, today: LocalDate): Prog
   return keyed?.key === today ? keyed.value : undefined;
 }
 
-// Spec 014 (contract §4): the steps of Ajustes.
-export const useSteps: (progression: ProgressionApi) => ProgressionSteps | null | undefined = () =>
-  undefined;
+// Spec 014 (contract §4): the steps of Ajustes. No key: there are no parameters to go stale. An
+// error gives null, so Ajustes hides this part and keeps the backup (plan §6.6).
+export function useSteps(progression: ProgressionApi): ProgressionSteps | null | undefined {
+  return useLiveQuery(async () => {
+    try {
+      return await progression.getSteps();
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }, [progression]);
+}
