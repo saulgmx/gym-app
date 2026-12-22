@@ -84,8 +84,13 @@ function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | nul
     active === null &&
     completed !== undefined &&
     !completed.some((w) => w.plannedFor === date || w.date === date);
-  const riseIds = pendingWorkout ? today.plannedItems.map((item) => item.exercise.id) : [];
-  const suggestions = useSuggestions(progression, riseIds);
+  const riseRequests = pendingWorkout
+    ? today.plannedItems.map(({ exercise, plannedSets }) => ({
+        exerciseId: exercise.id,
+        plannedSets, // RN-PRG-08; with the deload already applied (RN-PRG-23)
+      }))
+    : [];
+  const suggestions = useSuggestions(progression, riseRequests);
   // Spec 011 (plan §6.5): "Hoy" waits for the deload state too, since the notice goes above the
   // card; an error gives null and shows nothing of the deload (AC-29).
   const deload = useDeloadStatus(progression, date);
