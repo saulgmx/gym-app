@@ -247,16 +247,17 @@ describe('startWorkout', () => {
   });
 
   it('RN-TRN-02: el prellenado sale del SuggestionProvider por ejercicio principal', async () => {
-    const getPrefill = vi.fn((exerciseId: ID) =>
+    const getPrefill = vi.fn<SuggestionProvider['getPrefill']>((exerciseId) =>
       Promise.resolve(
         exerciseId === 'prensa' ? { weightKg: 60, message: '', tone: 'up' as const } : null,
       ),
     );
     const { store } = await started({ suggestions: { getPrefill } });
-    expect(getPrefill.mock.calls.map(([e]) => e).sort()).toEqual([
-      'dead-bug',
-      'dominadas',
-      'prensa',
+    // With each item's plannedSets (spec 010b), not its maxSets: [2, 3], [1, 3] and [1, 2].
+    expect(getPrefill.mock.calls).toEqual([
+      ['prensa', 2],
+      ['dominadas', 1],
+      ['dead-bug', 1],
     ]);
     const prensa = [...store.sets.values()].filter((s) => s.exerciseId === 'prensa');
     expect(prensa.map((s) => s.weightKg)).toEqual([60, 60]);
@@ -371,7 +372,7 @@ describe('operaciones sobre las series', () => {
 
 describe('chooseExercise', () => {
   it('RN-TRN-13: cambia y prellena con la sugerencia del ejercicio nuevo (AC-23)', async () => {
-    const getPrefill = vi.fn((exerciseId: ID) =>
+    const getPrefill = vi.fn<SuggestionProvider['getPrefill']>((exerciseId) =>
       Promise.resolve(
         exerciseId === 'jalon' ? { weightKg: 45, message: '', tone: 'up' as const } : null,
       ),
@@ -386,6 +387,40 @@ describe('chooseExercise', () => {
     expect(store.workouts.get(workout.id)).toEqual(updated);
     const jalon = [...store.sets.values()].filter((s) => s.exerciseId === 'jalon');
     expect(jalon.map((s) => s.weightKg)).toEqual([45]);
+  });
+
+  it('RN-TRN-13: pide la sugerencia con los plannedSets del ítem que cambia (spec 010b)', async () => {
+    const getPrefill = vi.fn<SuggestionProvider['getPrefill']>(() => Promise.resolve(null));
+    const { service, store, workout } = await started({ suggestions: { getPrefill } });
+    // A count of its own, so neither another item's nor maxSets passes for it.
+    const items = workout.items.map((i) => ({ ...i, plannedSets: i.order + 3 }));
+    store.workouts.set(workout.id, { ...workout, items });
+    // An extra set added today does not count.
+    expectOk(await service.addExtraSet(workout.id, id('dominadas')));
+    getPrefill.mockClear();
+
+    expectOk(await service.chooseExercise(workout.id, id('dominadas'), id('jalon')));
+
+    expect(getPrefill.mock.calls).toEqual([['jalon', 5]]);
+  });
+
+  it('RN-TRN-13 (t): con un workout que no existe no pide la sugerencia', async () => {
+    const getPrefill = vi.fn<SuggestionProvider['getPrefill']>(() => Promise.resolve(null));
+    const { service } = setup({ suggestions: { getPrefill } });
+    expect(
+      await service.chooseExercise(id('no-existe'), id('dominadas'), id('jalon')),
+    ).toMatchObject({ ok: false, error: { code: 'training/workout-not-found' } });
+    expect(getPrefill).not.toHaveBeenCalled();
+  });
+
+  it('RN-TRN-13 (u): con un ejercicio que no es de ningún ítem lanza, sin pedir la sugerencia', async () => {
+    const getPrefill = vi.fn<SuggestionProvider['getPrefill']>(() => Promise.resolve(null));
+    const { service, workout } = await started({ suggestions: { getPrefill } });
+    getPrefill.mockClear();
+    await expect(
+      service.chooseExercise(workout.id, id('no-existe'), id('jalon')),
+    ).rejects.toThrow();
+    expect(getPrefill).not.toHaveBeenCalled();
   });
 
   it('RN-TRN-16: si el proveedor rechaza, el peso queda vacío', async () => {
