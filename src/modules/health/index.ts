@@ -23,7 +23,7 @@ export function createHealth(deps: { db: Dexie; clock: Clock; ids: IdGenerator }
   return { ...service, dataPort: createHealthDataPort(deps.db) };
 }
 
-export { healthStores } from './infrastructure/schema';
+export { healthSettingsStores, healthStores } from './infrastructure/schema';
 export { formatRedFlags } from './ui/labels';
 export { usePainForWorkouts, usePainSummary, useRecentPain } from './ui/hooks';
 export { PainNotice } from './ui/PainNotice';
