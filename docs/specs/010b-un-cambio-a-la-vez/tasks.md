@@ -25,12 +25,12 @@
 
 | # | Tarea | Módulo / capa | Verificación | Cubre | Resp. | Estado |
 |---|---|---|---|---|---|---|
-| T6 | Pruebas de RN-PRG-08 y 13: casos (a) a (i), (p) y (q), textos exactos de la spec §4 y la propiedad de RN-PRG-00 con cualquier `plannedSetsToday` | `progression/domain` | Pruebas en rojo | RN-PRG-00, 08, 13; AC-1 a 6, 8, 14 | C | ☐ |
-| T7 | Implementar: `plannedSetsToday` en `SuggestInput`, texto `hold_more_sets` y `N × M` del mensaje de subida. El servicio pasa `null` hasta T11 | `progression/domain` | T6 en verde; Stryker; cobertura del dominio > 80% | Ídem | C | ☐ |
-| T8 | Pruebas del puerto: `startWorkout` y `chooseExercise` envían el `plannedSets` de cada ítem; casos (t) y (u) | `training/application` | Pruebas en rojo | RN-TRN-02, 13 | C | ☐ |
-| T9 | Implementar `getPrefill(exerciseId, plannedSets)` en el puerto y el servicio | `training/application` | T8 en verde; mutantes a mano (`plannedSets` de otro ítem, `maxSets` en su lugar) | Ídem | C | ☐ |
-| T10 | Pruebas de extremo a extremo de los módulos: API con `SuggestionRequest` y caso (r); hooks y caso (s); prellenado y banner de AC-1 a 5, 9, 10, 11 y 14; "Hoy subes" de AC-7 | `progression`, `app` | Pruebas en rojo | AC-1 a 5, 7, 9 a 11, 14 | C | ☐ |
-| T11 | Implementar la API y los hooks; `compose`, `SessionPage` y `TodayPage` pasan `plannedSets` | `progression`, `app` | T10 en verde; mutantes a mano (`compose` pasa `null`, clave del hook sin las series, banner con otras series que el prellenado); `npm run size` | Ídem | C | ☐ |
+| T6 | Pruebas de RN-PRG-08 y 13: casos (a) a (i), (p) y (q), textos exactos de la spec §4 y la propiedad de RN-PRG-00 con cualquier `plannedSetsToday` | `progression/domain` | Pruebas en rojo | RN-PRG-00, 08, 13; AC-1 a 6, 8, 14 | C | ☑ |
+| T7 | Implementar: `plannedSetsToday` en `SuggestInput`, texto `hold_more_sets` y `N × M` del mensaje de subida. El servicio pasa `null` hasta T11 | `progression/domain` | T6 en verde; Stryker; cobertura del dominio > 80% | Ídem | C | ☑ |
+| T8 | Pruebas del puerto: `startWorkout` y `chooseExercise` envían el `plannedSets` de cada ítem; casos (t) y (u) | `training/application` | Pruebas en rojo | RN-TRN-02, 13 | C | ☑ |
+| T9 | Implementar `getPrefill(exerciseId, plannedSets)` en el puerto y el servicio | `training/application` | T8 en verde; mutantes a mano (`plannedSets` de otro ítem, `maxSets` en su lugar) | Ídem | C | ☑ |
+| T10 | Pruebas de extremo a extremo de los módulos: API con `SuggestionRequest` y caso (r); hooks y caso (s); prellenado y banner de AC-1 a 5, 9, 10, 11 y 14; "Hoy subes" de AC-7 | `progression`, `app` | Pruebas en rojo | AC-1 a 5, 7, 9 a 11, 14 | C | ☑ |
+| T11 | Implementar la API y los hooks; `compose`, `SessionPage` y `TodayPage` pasan `plannedSets` | `progression`, `app` | T10 en verde; mutantes a mano (`compose` pasa `null`, clave del hook sin las series, banner con otras series que el prellenado); `npm run size` | Ídem | C | ☑ |
 
 **Punto de control B:** PR "progression: one change at a time". Visible: el banner nuevo.
 
@@ -46,3 +46,6 @@
 
 - **T3 (21-dic-2026):** la prueba parte del catálogo de `v0.5.0`, y tras la corrección el plan es igual al de una instalación nueva, salvo `startDate`. Dos correcciones mal hechas (sin el ejercicio nuevo; con otro ID para el remo actual) se rechazan en la vista previa con `data/invalid-module-data`.
 - **T4 y T5 (21-dic-2026):** `weightUp` y `weightDown` eligen el paso por equipo; `gridUp` y `gridDown` no cambian. En rojo, 8 pruebas, todas de mancuernas. Stryker: 734 mutantes detectados y ningún sobreviviente.
+- **T6 y T7 (21-dic-2026):** en rojo, 12 pruebas. Stryker encontró un sobreviviente equivalente (`!== null` antes de comparar), que desapareció al simplificar la condición; `suggest.ts` queda con 295 mutantes detectados y ninguno vivo. Cobertura del dominio: 100% de líneas.
+- **T8 y T9 (21-dic-2026):** mueren los 4 mutantes a mano (`plannedSets` de otro ítem, `order` o `maxSets` en su lugar, series que hay hoy). `compose` reenvía `plannedSets` ya en T9, porque sin eso `tsc` falla; hasta T11 `progression` lo ignoraba.
+- **T10 y T11 (21-dic-2026):** AC-6 y AC-8 se prueban en el dominio. "Las extra de hoy no cuentan" (plan §6.3) se prueba con el Press de banca en la semana 1, porque el Press de hombro no admite más de 2 series. Mueren los 7 mutantes a mano, también con `maxSets` o las series de hoy en el banner. "Initial JS": 187.44 kB.
