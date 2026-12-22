@@ -4,8 +4,8 @@
 
 ## Estado
 
-- **Versión:** `v0.5.0`, publicada el 14-dic-2026 con el PR #132. El tag apunta a `4f69f67`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
-- **Producción** (https://gym.saulgmx.com) sirve `v0.5.0` (comprobado: el bundle trae `/progreso` y el trozo de "Progreso" trae el arreglo de las filas de dolor). **Desarrollo:** https://gym-dev-saulgmx.vercel.app, igual que producción.
+- **Versión:** `v0.6.0`, publicada el 21-dic-2026 con el PR #139. El tag apunta a `23ad4e4`. `CHANGELOG.md` tiene `[Sin publicar]` vacía.
+- **Producción** (https://gym.saulgmx.com) sirve `v0.6.0` (comprobado: el bundle trae el texto de RN-PRG-08). **Desarrollo:** https://gym-dev-saulgmx.vercel.app, igual que producción.
 - **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
 - **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
 - **ADR-0014 aceptado** (14-dic-2026): 0 de 7 tareas `Q` escaladas. Reglas en `docs/README.md`, "Ejecución delegada".
@@ -13,7 +13,7 @@
 
 ## Siguiente tarea
 
-**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026, con su [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md) y [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md). Puntos de control A (T1 a T5, PR #137) y B (T6 a T11, PR #138) hechos. T12 comprobada en el iPhone. En curso, T13: publicar `v0.6.0` (PR de release, tag y `production`; `release.md`). Después, T14: el respaldo corregido, antes del 4-ene-2027.
+**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026, con su [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md) y [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md). Puntos de control A (T1 a T5, PR #137) y B (T6 a T11, PR #138) hechos. T12 comprobada en el iPhone y T13 publicada (`v0.6.0`, PR #139). Sigue T14: el respaldo corregido, con `v0.6.0` ya instalada y antes del 4-ene-2027; al terminarla, la 010b pasa a "Hecha" en `specs/README.md`.
 
 **Respaldo de fin de mes:** el 4-ene-2027 reinicia el programa. En el mismo archivo se cambian `startDate` a `2027-01-04` y el remo (010b §7). Pregunta abierta para el dueño del producto, que solo afecta a este paso: ¿hay sesiones del remo hechas en máquina ya registradas, y de qué fecha? Aparte, va a revisar el plan de entrenamiento en otro chat; si cambia ejercicios, van en este mismo respaldo.
 

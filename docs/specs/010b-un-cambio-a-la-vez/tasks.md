@@ -39,7 +39,7 @@
 | # | Tarea | Módulo / capa | Verificación | Cubre | Resp. | Estado |
 |---|---|---|---|---|---|---|
 | T12 | Probar en desarrollo, en el iPhone: el banner y el prellenado de un ejercicio que sube de series, y el cambio de remo a máquina en una instalación nueva | — | A mano | AC-1, 9 | U | ☑ |
-| T13 | Publicar `v0.6.0` (`release.md`), antes del 4-ene-2027; `CHANGELOG.md`, `specs/README.md` y `handoff.md` | docs | Producción sirve la versión nueva | — | C y U | ☐ |
+| T13 | Publicar `v0.6.0` (`release.md`), antes del 4-ene-2027; `CHANGELOG.md`, `specs/README.md` y `handoff.md` | docs | Producción sirve la versión nueva | — | C y U | ☑ |
 | T14 | Respaldo del iPhone (spec §7), con `v0.6.0` ya instalada: U lo descarga y guarda una copia intacta; C escribe el script fuera del repo; U restaura. Antes, U confirma si hay sesiones de remo hechas en máquina, y se incluyen los cambios que salgan de la revisión del plan | — | La vista previa cuadra con el original; "Historial" conserva todas las sesiones; el remo se puede cambiar a máquina | AC-13 | C y U | ☐ |
 
 ## Notas
@@ -50,3 +50,4 @@
 - **T8 y T9 (21-dic-2026):** mueren los 4 mutantes a mano (`plannedSets` de otro ítem, `order` o `maxSets` en su lugar, series que hay hoy). `compose` reenvía `plannedSets` ya en T9, porque sin eso `tsc` falla; hasta T11 `progression` lo ignoraba.
 - **T10 y T11 (21-dic-2026):** AC-6 y AC-8 se prueban en el dominio. "Las extra de hoy no cuentan" (plan §6.3) se prueba con el Press de banca en la semana 1, porque el Press de hombro no admite más de 2 series. Mueren los 7 mutantes a mano, también con `maxSets` o las series de hoy en el banner. "Initial JS": 187.44 kB.
 - **T12 (21-dic-2026):** en el iPhone, en desarrollo, con un respaldo de prueba restaurado solo ahí (una sesión de Torso A del lunes 14-dic, semana 5, abierta el lunes 21, semana 6). Todo cuadró: press de banca, remo y dominadas mantienen el peso al pasar de 2 a 3 series; el press de hombro, con una extra la vez anterior, sube de 8 a 9 kg y es el único de "Hoy subes"; el remo en máquina queda sin peso, con "Primera vez". Sin instalación nueva: el respaldo lleva el catálogo nuevo.
+- **T13 (21-dic-2026):** `v0.6.0` publicada con el PR #139; el tag y `production` apuntan a `23ad4e4`, y el bundle de gym.saulgmx.com trae el texto de RN-PRG-08.
