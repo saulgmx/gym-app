@@ -108,6 +108,7 @@ export type PlanErrorCode =
 
 interface PlanApi {
   ensureSeeded(seed: unknown): Promise<Result<void>>;                // RN-PLN-13 a 15: valida y carga si está vacío
+  seedSnapshot(seed: unknown): Result<PlanSnapshot, PlanError>;          // spec 014: lo que ensureSeeded escribiría hoy, sin escribir (RN-PLN-13, 15, 20)
   getPosition(date: LocalDate): Promise<ProgramPosition>;
   getTodayPlan(date: LocalDate): Promise<TodayPlan>;
   getWeekPlan(weekStart: LocalDate): Promise<TodayPlan[]>;            // para WeekStrip
@@ -275,3 +276,4 @@ RF-01, RF-02, RF-03, RF-04, RF-05, RF-17 (`cue`), RF-32 (bloque de una semana, s
 26. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.22); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
 27. **Plan de la spec 011 (14-dic-2026):** RN-PLN-30, `applyDeload`: el 50% de series y el RIR 4 del deload manual se calculan en `plan`, con el mismo código de la semana 15, para que la regla viva en un solo sitio; `plan` sigue sin depender de nadie y `compose` decide cuándo aplicarla. `listExercises` entra en `PlanApi`: `progression` la usa para los ejercicios `isPrimary` (RN-PRG-21).
 28. **Plan de la spec 012 (14-dic-2026):** RN-PLN-31, `lightWeeks`: qué semanas del programa son ligeras (factor de volumen < 1 o bloque de descarga). La usa `progression` para marcar las semanas ligeras de "Progreso"; vive aquí porque `plan` es el que sabe qué significan `weekFactors` e `isDeload`.
+29. **Plan de la spec 014 (22-dic-2026):** `seedSnapshot(seed)` sale de `ensureSeeded`: valida el seed y le pone `startDate`, sin tocar la base. `ensureSeeded` la usa y no cambia. `compose` la conecta como `initialData` del puerto de `plan`, para que borrar todo (RN-DAT-07) vuelva a cargar el seed dentro de su transacción sin que `data` conozca `plan`.

@@ -28,6 +28,7 @@ function addDays(d: LocalDate, n: number): LocalDate;      // n puede ser negati
 function startOfIsoWeek(d: LocalDate): LocalDate;           // lunes
 function weekdayOf(d: LocalDate): Weekday;
 function compareInstants(a: Instant, b: Instant): number;  // < 0, 0 o > 0 (como Array.sort); nunca comparar Instant como string
+function localDateOf(i: Instant): LocalDate;                 // el día escrito en el Instant, con su propio offset (spec 014)
 
 // Números (resultados sin ruido de coma flotante: 0.1 + 0.2 con paso 0.1 → 0.3)
 function roundToStep(value: number, step: number): number;  // al múltiplo más cercano; la mitad sube (61.25, 2.5 → 62.5)
@@ -40,7 +41,10 @@ interface ImportFacts {            // cifras de la vista previa; cada campo lo a
   completedWorkouts?: number; doneSets?: number; painEntries?: number;
   dateRange?: { from: LocalDate; to: LocalDate } | null; hasActiveWorkout?: boolean; programStartDate?: LocalDate;
 }
-interface LocalFacts { completedWorkouts?: number; hasActiveWorkout?: boolean }
+interface LocalFacts {
+  completedWorkouts?: number; hasActiveWorkout?: boolean;
+  firstCompletedDate?: LocalDate | null; lastFinishedAt?: Instant | null;   // solo training (RN-DAT-06, spec 014)
+}
 interface DataDescription {
   facts: ImportFacts;
   provides: Record<string, readonly ID[]>;   // IDs que ofrece por tipo ('exercise', 'workout')
@@ -54,6 +58,7 @@ interface DataPort<T = unknown> {
   current(): Promise<LocalFacts>;                            // solo lecturas Dexie (corre dentro de la transacción)
   importData(data: T): Promise<void>;                        // vacía sus tablas y escribe (dentro de la transacción)
   seriesRows?(): Promise<SeriesRow[]>;                       // solo training, en el orden de RN-DAT-14 (spec 008 plan §3)
+  initialData?(): T;                                         // contenido de una instalación nueva (RN-DAT-07, spec 014)
   missingData?: T;                                           // un archivo sin el módulo se restaura con esto (RN-DAT-02; spec 011)
 }
 interface SeriesRow {              // una serie hecha de un workout completed, como la muestra el CSV (RN-DAT-14, RN-TRN-31)
@@ -62,7 +67,6 @@ interface SeriesRow {              // una serie hecha de un workout completed, c
   weightKg: number | null; reps: number | null; rir: number | null;   // negativo = asistencia; segundos si metric = 'time'
   isExtra: boolean; completedAt: Instant | null;                       // null solo en datos rotos tolerados (RN-DAT-12)
 }
-// `wipe` entra con RF-43 (borrar todo).
 
 // Esquemas primitivos para validar entradas externas (kernel/schemas.ts, zod/mini con jitless; spec 007 plan §6.6)
 const idSchema;          // UUIDv7 en minúsculas → ID

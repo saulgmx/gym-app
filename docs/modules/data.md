@@ -4,11 +4,15 @@
 
 ## 1. Responsabilidad
 
-Exportar e importar todos los datos (JSON) y exportar las series a CSV (RF-40, spec 008). Más adelante: recordar respaldos (RF-42) y borrar todo (RF-43). No conoce los módulos: trabaja con los `DataPort` que `app/compose.ts` le registra.
+Exportar e importar todos los datos (JSON) y exportar las series a CSV (RF-40, spec 008). Recuerda cuándo se hizo el último respaldo (RF-42) y borra todo (RF-43), desde la spec 014. No conoce los módulos: trabaja con los `DataPort` que `app/compose.ts` le registra.
 
 ## 2. Datos propios
 
-Ninguno en la spec 007. La tabla `dataMeta` (`id: 'singleton'`, `lastExportAt`, `lastImportAt`) entra con el recordatorio de respaldo (RF-42), con su versión de base.
+| Tabla | Clave | Contenido |
+|---|---|---|
+| `dataMeta` | `id` (`'singleton'`) | `lastExportAt: Instant`, el `exportedAt` del último respaldo entregado (RN-DAT-06) |
+
+Llega con la spec 014 (base v5; `dataStores`). No tiene `DataPort`: no viaja en el respaldo, restaurar no la toca y borrar todo la vacía.
 
 ## 3. Contrato `DataPort`
 
@@ -26,11 +30,12 @@ export interface DataPort<T = unknown> {
   current(): Promise<LocalFacts>;       // estado local; solo lecturas Dexie, también dentro de la transacción
   importData(data: T): Promise<void>;   // vacía sus tablas y escribe las del archivo; dentro de la transacción
   seriesRows?(): Promise<SeriesRow[]>;  // solo training (RN-TRN-31): filas del CSV, ya en el orden de RN-DAT-14
+  initialData?(): T;                    // contenido de una instalación nueva (RN-DAT-07, spec 014)
   missingData?: T;                      // contenido de un archivo que no trae el módulo (RN-DAT-02 paso 4); solo progression (spec 011)
 }
 ```
 
-`ImportFacts`, `LocalFacts`, `DataDescription` y `SeriesRow` están en [`shared.md`](shared.md) §2. `wipe` entra con RF-43. Ningún puerto ve los datos de otro: las referencias entre módulos (RN-DAT-11) se cruzan en `data` con `describe`.
+`ImportFacts`, `LocalFacts`, `DataDescription` y `SeriesRow` están en [`shared.md`](shared.md) §2. Ningún puerto ve los datos de otro: las referencias entre módulos (RN-DAT-11) se cruzan en `data` con `describe`.
 
 En la spec 007 hay tres puertos: `plan`, `training` y `health`. La spec 011 añade el de `progression` (`progressionSettings`, RN-PRG-24), con `missingData`, para que los respaldos anteriores, que no lo traen, se sigan restaurando. El de `app` (`uiPreferences`) entra cuando tenga datos.
 
@@ -66,6 +71,8 @@ En la spec 007 hay tres puertos: `plan`, `training` y `health`. La spec 011 aña
 ```ts
 export function createData(deps: { db: Dexie; clock: Clock }): DataApi;
 
+export const dataStores: Record<'dataMeta', string>;   // { dataMeta: 'id' }; desde la base v5 (spec 014)
+
 export type DataErrorCode =
   | 'data/file-too-large' | 'data/not-gym-app-file' | 'data/unsupported-version'
   | 'data/invalid-module-data' | 'data/workout-in-progress';
@@ -78,10 +85,25 @@ interface InvalidModuleDataDetails {
 
 interface DataApi {
   registerDataPort<T>(port: DataPort<T>): void;                     // lanza con un name u order repetido
-  exportAll(): Promise<{ filename: string; blob: Blob }>;           // RF-40, RN-DAT-01, 09
+  exportAll(): Promise<{ filename: string; blob: Blob; exportedAt: Instant }>;   // RF-40, RN-DAT-01, 09
   exportSeriesCsv(): Promise<{ filename: string; blob: Blob }>;     // RF-40, RN-DAT-14 (spec 008)
   previewImport(file: Blob): Promise<Result<PendingImport, DataError>>;   // RF-41, RN-DAT-02, 05, 11, 12, 13
+  recordExport(exportedAt: Instant): Promise<void>;                 // RN-DAT-06: la app la llama cuando el respaldo se entregó
+  getBackupStatus(today: LocalDate): Promise<BackupStatus>;         // RN-DAT-06
+  prepareWipe(): Promise<Result<WipeSummary, DataError>>;           // RN-DAT-07: cifras del diálogo; data/workout-in-progress
+  wipeAll(): Promise<Result<void, DataError>>;                      // RN-DAT-07; data/workout-in-progress
 }
+
+interface BackupStatus {
+  lastExportAt: Instant | null;
+  daysSince: number | null;              // días naturales desde lastExportAt, nunca < 0; null sin respaldo
+  reminder: 'overdue' | 'never' | null;  // RN-DAT-06
+  newerSessions: boolean;                // alguna completed terminó después de lastExportAt; false sin respaldo
+}
+interface WipeSummary { completedWorkouts: number; doneSets: number }
+
+// useLiveQuery, con `today` de clave. No lanza: registra el error y da null (spec 014 AC-23).
+export function useBackupStatus(data: DataApi, today: LocalDate): BackupStatus | null | undefined;
 
 interface PendingImport {
   preview: ImportPreview;
@@ -112,6 +134,8 @@ interface ImportPreview {                // RN-DAT-13
 | RN-DAT-03 | `commitImport` es todo o nada: una transacción; si un puerto falla, no cambia nada. | P-2 |
 | RN-DAT-04 | El orden de importación sigue `order` ascendente. | spec §8.9 |
 | RN-DAT-05 | Restaurar no se permite si en el dispositivo hay un workout `in_progress`: se comprueba al revisar y otra vez dentro de la transacción de `commitImport`. Exportar siempre se permite, también con una sesión en curso. | P-2, spec 007 |
+| RN-DAT-06 | **Recordatorio de respaldo:** `overdue` si pasaron más de 30 días naturales desde el último respaldo; `never` si no hay ninguno y pasaron más de 30 desde el `date` de la primera sesión `completed`. Cuenta un respaldo JSON compartido o descargado; no cuentan cancelar la hoja de compartir, el CSV ni restaurar. | RF-42, spec 014 |
+| RN-DAT-07 | **Borrar todo:** una transacción `rw` sobre las tablas de todos los puertos y `dataMeta`: comprueba RN-DAT-05, escribe en cada puerto su `initialData()` con `importData`, en orden de `order`, y vacía `dataMeta`. Todo o nada. El plan vuelve al seed de la versión instalada, con RN-PLN-13. | RF-43, P-2, spec 014 |
 | RN-DAT-08 | Exportar e importar es ida y vuelta exacta: `import(export(db))` produce una base equivalente, y exportarla otra vez da el mismo contenido salvo `exportedAt`: los dos archivos son el mismo valor JSON, aunque el orden de las claves de una fila puede cambiar (al importar, cada fila sale con las claves en el orden del esquema; decisión 5). | CA-6, QS-04 |
 | RN-DAT-09 | **Exportar** escribe todas las filas de cada tabla de cada puerto, tal como están guardadas, en un JSON con sangría de 2 espacios. `exportedAt` es `clock.now()`; el nombre es `gym-respaldo-<LocalDate de hoy>.json`. | RF-40, spec 007 |
 | RN-DAT-10 | **Restaurar reemplaza todo:** dentro de una transacción `rw` sobre las tablas de todos los puertos, cada puerto vacía sus tablas y escribe las del archivo, en orden de `order`. Las tablas quedan exactamente con el contenido del archivo. | RF-41, spec 007 |
@@ -143,11 +167,17 @@ interface ImportPreview {                // RN-DAT-13
 - **Dominio puro** (`domain/csv.ts`): `CSV_VERSION = 1`; `CSV_COLUMNS` con las claves de `SeriesRow` en el orden de RN-DAT-14 (una prueba de tipos exige que sean exactamente esas); `seriesCsv(rows)` = `'﻿'` + encabezados + una línea por fila, cada una con `\r\n`; `csvFilename(today)` = `gym-series-v${CSV_VERSION}-${today}.csv`.
 - **Campos:** `null` → vacío; número → `String(n)` (`62.5`, `100`, `-20`; `-0` da `0`); `boolean` → `true`/`false`; texto tal cual, o entre comillas con las comillas duplicadas si lleva `,`, `"`, CR o LF.
 
-RN-DAT-06 (recordatorio de respaldo, RF-42) y RN-DAT-07 (`wipeAll`, RF-43) salen del contrato hasta su spec; sus IDs no se reutilizan.
+**Detalle del recordatorio y de borrar todo** (plan de la spec 014 §7):
+
+- **Días:** `daysBetween(localDateOf(lastExportAt), today)`; el día 30 no avisa y el 31 sí. Un respaldo con fecha futura cuenta como 0 días.
+- **Primera sesión y última terminada:** salen de `LocalFacts` (`firstCompletedDate`, `lastFinishedAt`), que da el puerto de `training`.
+- **`recordExport`** reemplaza la fecha. Si falla, el respaldo ya está entregado: la app lo registra y el recordatorio sigue.
+- **`prepareWipe`:** `describe(await exportData()).facts` de cada puerto, sin campos nuevos; con un workout `in_progress`, `data/workout-in-progress`. Solo lee al tocar el botón.
+- **`wipeAll`:** los `initialData()` se calculan antes de abrir la transacción. Un puerto sin `initialData` lanza sin tocar nada (error de composición). Si un puerto falla, la promesa rechaza y no cambia nada.
 
 ## 7. Errores
 
-`data/file-too-large`, `data/not-gym-app-file` (no es JSON o el sobre no tiene la forma de §4), `data/unsupported-version`, `data/invalid-module-data` (`InvalidModuleDataDetails`: `module`, `cause` y los `details` del puerto, por ejemplo `plan/high-risk-exercise`), `data/workout-in-progress`. `data/wrong-confirmation` entra con RF-43.
+`data/file-too-large`, `data/not-gym-app-file` (no es JSON o el sobre no tiene la forma de §4), `data/unsupported-version`, `data/invalid-module-data` (`InvalidModuleDataDetails`: `module`, `cause` y los `details` del puerto, por ejemplo `plan/high-risk-exercise`), `data/workout-in-progress`.
 
 Un fallo de la base al leer o escribir no es un `Result`: la promesa rechaza y lo muestra el aviso genérico (ADR-0010), como RN-TRN-18 y RN-HLT-16.
 
@@ -162,7 +192,7 @@ Un fallo de la base al leer o escribir no es un `Result`: la promesa rechaza y l
 
 ## 9. Trazabilidad
 
-RF-40 (JSON y CSV), RF-41, RNF-09, RNF-10, CA-6, ADR-0013. Más adelante: RF-42, RF-43.
+RF-40 (JSON y CSV), RF-41, RF-42, RF-43 (spec 014), RNF-09, RNF-10, CA-6, ADR-0013.
 
 ## 10. Decisiones (19-nov-2026)
 
@@ -175,3 +205,4 @@ RF-40 (JSON y CSV), RF-41, RNF-09, RNF-10, CA-6, ADR-0013. Más adelante: RF-42,
 7. **Plan de la spec 008 (contrato v1.7, 20-nov-2026):** `training` da las filas tipadas (`SeriesRow` del kernel, por `DataPort.seriesRows?()`, que reemplaza el borrador `csv?()`; RN-TRN-31) y `data` escribe el archivo con funciones puras (`domain/csv.ts`) en `exportSeriesCsv()`. Las columnas, su orden y `CSV_VERSION` viven juntos en `data`, y un cambio de `SeriesRow` obliga a revisarlos. Se descartaron que `training` lo hiciera todo (formato y versión fuera de `data`) y que lo armara `app`.
 8. **Fin de la numeración (21-nov-2026):** el contrato deja de llevar número de versión (último: v1.7); el historial es git (`docs/README.md`, "Versiones y registro de cambios"; retro X-1).
 9. **Plan de la spec 011 (14-dic-2026):** `DataPort` gana `missingData?`, y RN-DAT-02 acepta que falte un módulo que lo declare: el puerto nuevo de `progression` (orden 35) no rompe los respaldos anteriores (spec 011 AC-25). Es opcional por puerto: `plan`, `training` y `health` no lo declaran, así que un archivo sin ellos sigue siendo `data/module-mismatch` y nunca borra el historial (P-2). Se descartaron aceptar cualquier módulo que falte y subir la versión del sobre con una migración del archivo.
+10. **Plan de la spec 014 (22-dic-2026):** vuelven RN-DAT-06 y RN-DAT-07, con `dataMeta` (base v5), `recordExport`, `getBackupStatus`, `prepareWipe`, `wipeAll` y `useBackupStatus`. Borrar no usa un `wipe` por módulo: escribe `initialData()` con el `importData` que ya existe y está probado. `exportAll` devuelve también `exportedAt`, y es la app la que avisa con `recordExport`, porque solo ella sabe si el archivo se entregó. Sale `data/wrong-confirmation`: se confirma con un botón. `LocalFacts` gana `firstCompletedDate` y `lastFinishedAt`.
