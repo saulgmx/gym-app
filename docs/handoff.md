@@ -15,7 +15,7 @@
 
 **Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026, con su [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md) y [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md). Puntos de control A (T1 a T5, PR #137) y B (T6 a T11, PR #138) hechos. T12 comprobada en el iPhone y T13 publicada (`v0.6.0`, PR #139). Sigue T14: el respaldo corregido, con `v0.6.0` ya instalada y antes del 4-ene-2027; al terminarla, la 010b pasa a "Hecha" en `specs/README.md`.
 
-**Respaldo de fin de mes:** el 4-ene-2027 reinicia el programa. En el mismo archivo se cambian `startDate` a `2027-01-04` y el remo (010b §7). Pregunta abierta para el dueño del producto, que solo afecta a este paso: ¿hay sesiones del remo hechas en máquina ya registradas, y de qué fecha? Aparte, va a revisar el plan de entrenamiento en otro chat; si cambia ejercicios, van en este mismo respaldo.
+**Respaldo de fin de mes:** el 4-ene-2027 reinicia el programa. En el mismo archivo se cambian `startDate` a `2027-01-04` y el remo (010b §7). Las sesiones de remo registradas (16 y 21-dic-2026) fueron con mancuernas, confirmado por el dueño del producto: no hay series que mover al remo en máquina. Si registra más antes de descargar el respaldo, se vuelve a preguntar. Aparte, va a revisar el plan de entrenamiento en otro chat; si cambia ejercicios, van en este mismo respaldo.
 
 **Después, spec 013 (peso corporal, RF-34):** tabla `bodyMetrics` (base v5), registro y gráfica con meta semanal, respaldo. Empieza por el diseño y la spec (`docs/templates/`); reutiliza `shared/ui/Chart` desde una página cargada aparte (dependency-cruiser `chart-only-in-lazy-pages`).
 
