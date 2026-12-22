@@ -51,7 +51,7 @@ describe('spec 007 T13: compose registra los puertos', () => {
         progression: { version: number; data: unknown };
       };
     };
-    expect(modules.plan.data.exercises).toHaveLength(37);
+    expect(modules.plan.data.exercises).toHaveLength(39);
     expect(modules.plan.data.program.startDate).toBe('2026-11-16');
     expect(modules.training.data).toEqual({ workouts: [], sets: [] });
     expect(modules.health.data).toEqual({ painEntries: [] });
@@ -232,6 +232,8 @@ describe('spec 011: progression en el respaldo', () => {
 describe('spec 010b AC-13: el respaldo del iPhone con el catálogo corregido', () => {
   const ROW = '01a1e960-d614-76df-870e-8f81deb86789' as ID;
   const MACHINE_ROW = '01a1e960-d614-7846-83c2-5c38e0cacb1d' as ID;
+  // Torso B's cable row has the machine row as its alternative too (spec 010c).
+  const CABLE_ROW = '01a1e960-d615-73ae-9056-2aaadf7aaac7' as ID;
   interface Plan {
     exercises: { id: string; name: string; equipment: string }[];
     program: { startDate?: string };
@@ -239,7 +241,9 @@ describe('spec 010b AC-13: el respaldo del iPhone con el catálogo corregido', (
   }
 
   const rowItems = (plan: Plan) =>
-    plan.templates.flatMap((t) => t.items).filter((i) => i.exerciseId === ROW);
+    plan.templates
+      .flatMap((t) => t.items)
+      .filter((i) => i.exerciseId === ROW || i.exerciseId === CABLE_ROW);
 
   /** The seed up to v0.5.0: a single row, as a machine, without alternatives. */
   function previousSeed(): Plan {
@@ -276,9 +280,10 @@ describe('spec 010b AC-13: el respaldo del iPhone con el catálogo corregido', (
     await services.ready;
     const env = { services, time };
     const db = lastTestDatabase();
-    // Wednesday of week 1: Full body B, 2 planned sets of the row.
+    // Wednesday of week 1: Full body B, 3 planned sets of the row.
     await closeDay(env, '2026-11-18', {
       [ROW]: [
+        [14, 12, 2],
         [14, 12, 2],
         [14, 12, 2],
       ],
@@ -310,6 +315,6 @@ describe('spec 010b AC-13: el respaldo del iPhone con el catálogo corregido', (
     const chosen = await services.training.chooseExercise(today.id, ROW, MACHINE_ROW);
     expect(chosen.ok).toBe(true);
     const sets = await setsOf(services, today.id, MACHINE_ROW);
-    expect(sets.map((s) => s.weightKg)).toEqual([null, null]); // no machine history yet
+    expect(sets.map((s) => s.weightKg)).toEqual([null, null, null]); // no machine history yet
   });
 });

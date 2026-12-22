@@ -33,7 +33,7 @@ vi.mock('@/shared/ui/Chart', () => ({
 const PRENSA = '01a1e960-d600-7682-9716-3d427c486ef8' as ID;
 const BANCA = '01a1e960-d60b-70b0-9bc5-86e186b54b58' as ID;
 const BANCA_MANCUERNAS = '01a1e960-d60c-7d09-a96d-43eca49308f7' as ID;
-const CURL_FEMORAL = '01a1e960-d604-7a1e-9518-47742058fcb6' as ID;
+const CURL_FEMORAL = '01a1e960-d604-7c35-a6e2-91b7f04d3c58' as ID;
 const DOMINADAS = '01a1e960-d612-7c22-8c83-fd934b7eb862' as ID;
 const DEAD_BUG = '01a1e960-d620-7615-bdee-02d866d61be3' as ID;
 

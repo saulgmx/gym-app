@@ -129,7 +129,7 @@ async function deviceWithSpecData() {
   });
   await close(env, m18.workout.id, '2026-11-18');
 
-  // L23, Full body B, week 2: the 19 planned and a 3rd of Fondos as an extra at 19:00 (AC-15).
+  // L23, Full body B, week 2: the 17 planned and a 3rd of Fondos as an extra at 19:00 (AC-15).
   const l23 = await session(env, '2026-11-23');
   const extra = await env.services.training.addExtraSet(
     l23.workout.id,
@@ -164,7 +164,7 @@ const L16 = [
   '2026-11-16,1,Full body A,Press de banca con barra,weight,2,40,10,3,false,2026-11-16T18:12:00-06:00',
   '2026-11-16,1,Full body A,Jalón al pecho,weight,1,40,10,3,false,2026-11-16T18:15:00-06:00',
   '2026-11-16,1,Full body A,Jalón al pecho,weight,2,40,10,3,false,2026-11-16T18:18:00-06:00',
-  '2026-11-16,1,Full body A,Curl femoral,weight,1,40,10,3,false,2026-11-16T18:21:00-06:00',
+  '2026-11-16,1,Full body A,Curl femoral sentado,weight,1,40,10,3,false,2026-11-16T18:21:00-06:00',
   '2026-11-16,1,Full body A,Elevaciones laterales,weight,1,40,10,3,false,2026-11-16T18:24:00-06:00',
   '2026-11-16,1,Full body A,Curl con barra Z,weight,1,40,10,3,false,2026-11-16T18:27:00-06:00',
   '2026-11-16,1,Full body A,Dead bug,reps,1,,12,1,false,2026-11-16T18:30:00-06:00',
@@ -182,21 +182,19 @@ const L23 = [
   '2026-11-23,2,Full body B,Hack squat,weight,3,40,10,3,false,2026-11-23T18:09:00-06:00',
   '2026-11-23,2,Full body B,Press inclinado con mancuernas,weight,1,40,10,3,false,2026-11-23T18:12:00-06:00',
   '2026-11-23,2,Full body B,Press inclinado con mancuernas,weight,2,40,10,3,false,2026-11-23T18:15:00-06:00',
-  '2026-11-23,2,Full body B,Press inclinado con mancuernas,weight,3,40,10,3,false,2026-11-23T18:18:00-06:00',
-  '2026-11-23,2,Full body B,Remo con mancuernas y apoyo de pecho,weight,1,40,10,3,false,2026-11-23T18:21:00-06:00',
-  '2026-11-23,2,Full body B,Remo con mancuernas y apoyo de pecho,weight,2,40,10,3,false,2026-11-23T18:24:00-06:00',
-  '2026-11-23,2,Full body B,Remo con mancuernas y apoyo de pecho,weight,3,40,10,3,false,2026-11-23T18:27:00-06:00',
+  '2026-11-23,2,Full body B,Remo con mancuernas y apoyo de pecho,weight,1,40,10,3,false,2026-11-23T18:18:00-06:00',
+  '2026-11-23,2,Full body B,Remo con mancuernas y apoyo de pecho,weight,2,40,10,3,false,2026-11-23T18:21:00-06:00',
+  '2026-11-23,2,Full body B,Remo con mancuernas y apoyo de pecho,weight,3,40,10,3,false,2026-11-23T18:24:00-06:00',
+  '2026-11-23,2,Full body B,Remo con mancuernas y apoyo de pecho,weight,4,40,10,3,false,2026-11-23T18:27:00-06:00',
   '2026-11-23,2,Full body B,Patada de glúteo en polea,weight,1,40,10,3,false,2026-11-23T18:30:00-06:00',
   '2026-11-23,2,Full body B,Patada de glúteo en polea,weight,2,40,10,3,false,2026-11-23T18:33:00-06:00',
-  '2026-11-23,2,Full body B,Patada de glúteo en polea,weight,3,40,10,3,false,2026-11-23T18:36:00-06:00',
-  '2026-11-23,2,Full body B,Press de hombro con mancuernas,weight,1,40,10,3,false,2026-11-23T18:39:00-06:00',
-  '2026-11-23,2,Full body B,Press de hombro con mancuernas,weight,2,40,10,3,false,2026-11-23T18:42:00-06:00',
-  '2026-11-23,2,Full body B,Fondos en paralelas,weight,1,40,10,3,false,2026-11-23T18:45:00-06:00',
-  '2026-11-23,2,Full body B,Fondos en paralelas,weight,2,40,10,3,false,2026-11-23T18:48:00-06:00',
+  '2026-11-23,2,Full body B,Curl femoral sentado,weight,1,40,10,3,false,2026-11-23T18:36:00-06:00',
+  '2026-11-23,2,Full body B,Curl femoral sentado,weight,2,40,10,3,false,2026-11-23T18:39:00-06:00',
+  '2026-11-23,2,Full body B,Fondos en paralelas,weight,1,40,10,3,false,2026-11-23T18:42:00-06:00',
+  '2026-11-23,2,Full body B,Fondos en paralelas,weight,2,40,10,3,false,2026-11-23T18:45:00-06:00',
   '2026-11-23,2,Full body B,Fondos en paralelas,weight,3,0,8,1,true,2026-11-23T19:00:00-06:00',
-  '2026-11-23,2,Full body B,Elevación de talones,weight,1,40,10,3,false,2026-11-23T18:51:00-06:00',
-  '2026-11-23,2,Full body B,Elevación de talones,weight,2,40,10,3,false,2026-11-23T18:54:00-06:00',
-  '2026-11-23,2,Full body B,Elevación de talones,weight,3,40,10,3,false,2026-11-23T18:57:00-06:00',
+  '2026-11-23,2,Full body B,Elevación de talones,weight,1,40,10,3,false,2026-11-23T18:48:00-06:00',
+  '2026-11-23,2,Full body B,Elevación de talones,weight,2,40,10,3,false,2026-11-23T18:51:00-06:00',
 ];
 
 describe('spec 008 T10: el CSV de series con los módulos reales', () => {

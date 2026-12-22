@@ -43,8 +43,18 @@
       "restSeconds": [60, 90]
     },
     {
+      "id": "01a1e960-d604-7c35-a6e2-91b7f04d3c58",
+      "name": "Curl femoral sentado",
+      "muscleGroup": "hamstrings",
+      "equipment": "machine",
+      "metric": "weight",
+      "lumbarRisk": "low",
+      "isPrimary": false,
+      "restSeconds": [60, 90]
+    },
+    {
       "id": "01a1e960-d604-7a1e-9518-47742058fcb6",
-      "name": "Curl femoral",
+      "name": "Curl femoral acostado",
       "muscleGroup": "hamstrings",
       "equipment": "machine",
       "metric": "weight",
@@ -177,6 +187,16 @@
       "name": "Fondos en paralelas",
       "muscleGroup": "chest",
       "equipment": "bodyweight",
+      "metric": "weight",
+      "lumbarRisk": "low",
+      "isPrimary": false,
+      "restSeconds": [120, 180]
+    },
+    {
+      "id": "01a1e960-d611-7e49-b1d7-3f8a62c05e94",
+      "name": "Press de pecho en máquina",
+      "muscleGroup": "chest",
+      "equipment": "machine",
       "metric": "weight",
       "lumbarRisk": "low",
       "isPrimary": false,
@@ -615,10 +635,11 @@
       "items": [
         {
           "exerciseId": "01a1e960-d600-7682-9716-3d427c486ef8",
+          "alternatives": ["01a1e960-d601-738b-b502-f97e041e36f6"],
           "order": 1,
           "sets": [3, 3],
           "reps": [8, 12],
-          "note": "Pelvis pegada al respaldo, sin despegar la lumbar"
+          "note": "Pelvis pegada al respaldo, sin despegar la lumbar. RIR 2 como mínimo"
         },
         {
           "exerciseId": "01a1e960-d60b-70b0-9bc5-86e186b54b58",
@@ -637,10 +658,12 @@
           "note": "O asistidas si aún no llegas. Sin balanceo, costillas abajo, bajada controlada"
         },
         {
-          "exerciseId": "01a1e960-d604-7a1e-9518-47742058fcb6",
+          "exerciseId": "01a1e960-d604-7c35-a6e2-91b7f04d3c58",
+          "alternatives": ["01a1e960-d604-7a1e-9518-47742058fcb6"],
           "order": 4,
           "sets": [2, 3],
-          "reps": [10, 12]
+          "reps": [10, 12],
+          "note": "Acostado: pelvis pegada al banco, sin arquear la lumbar"
         },
         {
           "exerciseId": "01a1e960-d61a-790f-b4da-0e213b605875",
@@ -675,12 +698,13 @@
           "order": 1,
           "sets": [3, 3],
           "reps": [8, 12],
-          "note": "Con prensa: pies bajos. Faja solo si la carga es pesada"
+          "note": "Con prensa: pies bajos. Faja solo si la carga es pesada. RIR 2 como mínimo"
         },
         {
           "exerciseId": "01a1e960-d60d-76e6-bce2-5f034b73392e",
+          "alternatives": ["01a1e960-d60e-70b6-99d8-569a3dbb008e"],
           "order": 2,
-          "sets": [3, 3],
+          "sets": [2, 2],
           "reps": [8, 12],
           "note": "Banco con respaldo"
         },
@@ -688,7 +712,7 @@
           "exerciseId": "01a1e960-d614-76df-870e-8f81deb86789",
           "alternatives": ["01a1e960-d614-7846-83c2-5c38e0cacb1d"],
           "order": 3,
-          "sets": [3, 3],
+          "sets": [4, 4],
           "reps": [8, 12],
           "note": "Sin estrés lumbar"
         },
@@ -696,19 +720,21 @@
           "exerciseId": "01a1e960-d605-7760-bb56-778a287d0d1d",
           "alternatives": ["01a1e960-d606-71b7-97db-4572900ca726"],
           "order": 4,
-          "sets": [3, 3],
+          "sets": [2, 2],
           "reps": [10, 15],
           "note": "Sin arquear la lumbar"
         },
         {
-          "exerciseId": "01a1e960-d618-77eb-9659-2fe6af478a0d",
+          "exerciseId": "01a1e960-d604-7c35-a6e2-91b7f04d3c58",
+          "alternatives": ["01a1e960-d604-7a1e-9518-47742058fcb6"],
           "order": 5,
           "sets": [2, 2],
-          "reps": [8, 12],
-          "note": "Sentado, con respaldo"
+          "reps": [10, 12],
+          "note": "Acostado: pelvis pegada al banco, sin arquear la lumbar"
         },
         {
           "exerciseId": "01a1e960-d611-74e1-a8c1-af4c5fd7437e",
+          "alternatives": ["01a1e960-d611-7e49-b1d7-3f8a62c05e94"],
           "order": 6,
           "sets": [2, 3],
           "reps": [6, 10],
@@ -716,9 +742,11 @@
         },
         {
           "exerciseId": "01a1e960-d609-7338-80a7-b25c373cd219",
+          "alternatives": ["01a1e960-d60a-7fb2-a98b-211ebabed8a7"],
           "order": 7,
-          "sets": [3, 3],
-          "reps": [10, 15]
+          "sets": [2, 2],
+          "reps": [10, 15],
+          "note": "En calf extension, con la espalda pegada al respaldo, o en prensa. No de pie con carga en los hombros"
         }
       ]
     },
@@ -729,6 +757,7 @@
       "items": [
         {
           "exerciseId": "01a1e960-d60b-70b0-9bc5-86e186b54b58",
+          "alternatives": ["01a1e960-d60c-7d09-a96d-43eca49308f7"],
           "order": 1,
           "sets": [3, 3],
           "reps": [6, 10],
@@ -743,8 +772,9 @@
         },
         {
           "exerciseId": "01a1e960-d618-77eb-9659-2fe6af478a0d",
+          "alternatives": ["01a1e960-d619-76f5-81c9-dc46233bcbee"],
           "order": 3,
-          "sets": [3, 3],
+          "sets": [2, 2],
           "reps": [8, 12],
           "note": "Sentado, con respaldo"
         },
@@ -764,6 +794,7 @@
         },
         {
           "exerciseId": "01a1e960-d611-74e1-a8c1-af4c5fd7437e",
+          "alternatives": ["01a1e960-d611-7e49-b1d7-3f8a62c05e94"],
           "order": 6,
           "sets": [2, 3],
           "reps": [6, 10],
@@ -778,19 +809,23 @@
       "items": [
         {
           "exerciseId": "01a1e960-d600-7682-9716-3d427c486ef8",
+          "alternatives": ["01a1e960-d601-738b-b502-f97e041e36f6"],
           "order": 1,
           "sets": [3, 4],
           "reps": [8, 12],
-          "note": "Faja solo si la carga es pesada"
+          "note": "Faja solo si la carga es pesada. RIR 2 como mínimo"
         },
         {
-          "exerciseId": "01a1e960-d604-7a1e-9518-47742058fcb6",
+          "exerciseId": "01a1e960-d604-7c35-a6e2-91b7f04d3c58",
+          "alternatives": ["01a1e960-d604-7a1e-9518-47742058fcb6"],
           "order": 2,
-          "sets": [3, 3],
-          "reps": [8, 12]
+          "sets": [4, 4],
+          "reps": [8, 12],
+          "note": "Acostado: pelvis pegada al banco, sin arquear la lumbar"
         },
         {
           "exerciseId": "01a1e960-d605-7760-bb56-778a287d0d1d",
+          "alternatives": ["01a1e960-d606-71b7-97db-4572900ca726"],
           "order": 3,
           "sets": [3, 3],
           "reps": [10, 15]
@@ -803,14 +838,16 @@
         },
         {
           "exerciseId": "01a1e960-d609-7338-80a7-b25c373cd219",
+          "alternatives": ["01a1e960-d60a-7fb2-a98b-211ebabed8a7"],
           "order": 5,
           "sets": [3, 3],
-          "reps": [10, 15]
+          "reps": [10, 15],
+          "note": "En calf extension, con la espalda pegada al respaldo, o en prensa. No de pie con carga en los hombros"
         },
         {
           "exerciseId": "01a1e960-d621-748b-8f0c-7a19b5fadecf",
           "order": 6,
-          "sets": [2, 2],
+          "sets": [3, 3],
           "reps": [30, 45]
         }
       ]
@@ -822,12 +859,14 @@
       "items": [
         {
           "exerciseId": "01a1e960-d60d-76e6-bce2-5f034b73392e",
+          "alternatives": ["01a1e960-d60e-70b6-99d8-569a3dbb008e"],
           "order": 1,
           "sets": [3, 3],
           "reps": [8, 12]
         },
         {
           "exerciseId": "01a1e960-d613-7525-bffb-e2bece94fd58",
+          "alternatives": ["01a1e960-d612-7c22-8c83-fd934b7eb862"],
           "order": 2,
           "sets": [3, 3],
           "reps": [8, 12],
@@ -835,8 +874,9 @@
         },
         {
           "exerciseId": "01a1e960-d615-73ae-9056-2aaadf7aaac7",
+          "alternatives": ["01a1e960-d614-7846-83c2-5c38e0cacb1d"],
           "order": 3,
-          "sets": [3, 3],
+          "sets": [2, 2],
           "reps": [10, 12],
           "note": "Espalda neutra, sin balanceo"
         },
@@ -862,6 +902,7 @@
         },
         {
           "exerciseId": "01a1e960-d61f-79df-95a8-a040b4a14991",
+          "alternatives": ["01a1e960-d61e-77c1-a19c-41e1a84faadc"],
           "order": 7,
           "sets": [2, 2],
           "reps": [10, 12]
@@ -875,23 +916,26 @@
       "items": [
         {
           "exerciseId": "01a1e960-d601-738b-b502-f97e041e36f6",
+          "alternatives": ["01a1e960-d600-7682-9716-3d427c486ef8"],
           "order": 1,
           "sets": [3, 3],
           "reps": [8, 12],
-          "note": "Faja solo si la carga es pesada"
+          "note": "Faja solo si la carga es pesada. RIR 2 como mínimo"
         },
         {
           "exerciseId": "01a1e960-d602-73ec-a18b-0c11eba5f2c9",
           "order": 2,
-          "sets": [3, 3],
+          "sets": [2, 2],
           "reps": [10, 12],
           "note": "Por pierna. Peso moderado"
         },
         {
-          "exerciseId": "01a1e960-d604-7a1e-9518-47742058fcb6",
+          "exerciseId": "01a1e960-d604-7c35-a6e2-91b7f04d3c58",
+          "alternatives": ["01a1e960-d604-7a1e-9518-47742058fcb6"],
           "order": 3,
           "sets": [3, 3],
-          "reps": [10, 12]
+          "reps": [10, 12],
+          "note": "Acostado: pelvis pegada al banco, sin arquear la lumbar"
         },
         {
           "exerciseId": "01a1e960-d606-71b7-97db-4572900ca726",
@@ -909,9 +953,11 @@
         },
         {
           "exerciseId": "01a1e960-d60a-7fb2-a98b-211ebabed8a7",
+          "alternatives": ["01a1e960-d609-7338-80a7-b25c373cd219"],
           "order": 6,
           "sets": [3, 3],
-          "reps": [12, 15]
+          "reps": [12, 15],
+          "note": "Con elevación de talones: en calf extension o en prensa, no de pie con carga en los hombros"
         },
         {
           "exerciseId": "01a1e960-d622-7c55-8100-f24d210e073f",
@@ -936,40 +982,35 @@
         },
         {
           "exerciseId": "01a1e960-d60d-76e6-bce2-5f034b73392e",
+          "alternatives": ["01a1e960-d60e-70b6-99d8-569a3dbb008e"],
           "order": 2,
           "sets": [3, 3],
           "reps": [8, 12]
         },
         {
           "exerciseId": "01a1e960-d611-74e1-a8c1-af4c5fd7437e",
+          "alternatives": ["01a1e960-d611-7e49-b1d7-3f8a62c05e94"],
           "order": 3,
           "sets": [3, 3],
           "reps": [6, 10],
           "note": "O asistidos. Torso ligeramente inclinado, codos a ~90°"
         },
         {
-          "exerciseId": "01a1e960-d618-77eb-9659-2fe6af478a0d",
-          "order": 4,
-          "sets": [3, 3],
-          "reps": [8, 12],
-          "note": "Sentado, con respaldo"
-        },
-        {
           "exerciseId": "01a1e960-d61a-790f-b4da-0e213b605875",
-          "order": 5,
+          "order": 4,
           "sets": [3, 3],
           "reps": [12, 15]
         },
         {
           "exerciseId": "01a1e960-d60f-7833-bfd8-868f285ad389",
           "alternatives": ["01a1e960-d610-7cc6-b5c9-7b8214111fa3"],
-          "order": 6,
+          "order": 5,
           "sets": [2, 3],
           "reps": [12, 15]
         },
         {
           "exerciseId": "01a1e960-d61e-77c1-a19c-41e1a84faadc",
-          "order": 7,
+          "order": 6,
           "sets": [3, 3],
           "reps": [10, 15]
         }
@@ -996,31 +1037,31 @@
           "reps": [8, 12]
         },
         {
-          "exerciseId": "01a1e960-d615-73ae-9056-2aaadf7aaac7",
-          "order": 3,
-          "sets": [3, 3],
-          "reps": [10, 12],
-          "note": "Agarre neutro. Espalda neutra"
-        },
-        {
           "exerciseId": "01a1e960-d616-7601-a8ce-b9124298c474",
           "alternatives": ["01a1e960-d617-72a9-98ef-1f12bdfbed26"],
-          "order": 4,
+          "order": 3,
           "sets": [3, 3],
           "reps": [12, 15],
-          "note": "Dorsal y hombro posterior"
+          "note": "Dorsal. Face pull al menos la mitad de las semanas, para el hombro posterior"
         },
         {
           "exerciseId": "01a1e960-d61b-79c5-ae00-0cab1b88c70f",
-          "order": 5,
+          "order": 4,
           "sets": [3, 3],
           "reps": [8, 12]
         },
         {
           "exerciseId": "01a1e960-d61c-7dc6-a310-f5b505c39c48",
-          "order": 6,
+          "order": 5,
           "sets": [2, 3],
           "reps": [10, 15]
+        },
+        {
+          "exerciseId": "01a1e960-d622-7c55-8100-f24d210e073f",
+          "order": 6,
+          "sets": [2, 2],
+          "reps": [10, 12],
+          "note": "Por lado. Antirrotación"
         }
       ]
     },
@@ -1031,42 +1072,47 @@
       "items": [
         {
           "exerciseId": "01a1e960-d600-7682-9716-3d427c486ef8",
+          "alternatives": ["01a1e960-d601-738b-b502-f97e041e36f6"],
           "order": 1,
           "sets": [3, 4],
           "reps": [8, 12],
-          "note": "Faja solo si la carga es pesada"
+          "note": "Faja solo si la carga es pesada. RIR 2 como mínimo"
         },
         {
-          "exerciseId": "01a1e960-d601-738b-b502-f97e041e36f6",
+          "exerciseId": "01a1e960-d604-7c35-a6e2-91b7f04d3c58",
+          "alternatives": ["01a1e960-d604-7a1e-9518-47742058fcb6"],
           "order": 2,
-          "sets": [3, 3],
+          "sets": [4, 4],
           "reps": [8, 12],
-          "note": "Faja solo si la carga es pesada"
-        },
-        {
-          "exerciseId": "01a1e960-d604-7a1e-9518-47742058fcb6",
-          "order": 3,
-          "sets": [3, 4],
-          "reps": [8, 12]
+          "note": "Acostado: pelvis pegada al banco, sin arquear la lumbar"
         },
         {
           "exerciseId": "01a1e960-d605-7760-bb56-778a287d0d1d",
           "alternatives": ["01a1e960-d606-71b7-97db-4572900ca726"],
-          "order": 4,
+          "order": 3,
           "sets": [3, 3],
           "reps": [10, 15]
         },
         {
           "exerciseId": "01a1e960-d603-752d-bb5b-bcc4f192ce9d",
-          "order": 5,
-          "sets": [2, 3],
+          "order": 4,
+          "sets": [3, 3],
           "reps": [12, 15]
         },
         {
           "exerciseId": "01a1e960-d609-7338-80a7-b25c373cd219",
-          "order": 6,
+          "alternatives": ["01a1e960-d60a-7fb2-a98b-211ebabed8a7"],
+          "order": 5,
           "sets": [3, 4],
-          "reps": [10, 15]
+          "reps": [10, 15],
+          "note": "En calf extension, con la espalda pegada al respaldo, o en prensa. No de pie con carga en los hombros"
+        },
+        {
+          "exerciseId": "01a1e960-d621-748b-8f0c-7a19b5fadecf",
+          "order": 6,
+          "sets": [2, 2],
+          "reps": [30, 45],
+          "note": "Core antiextensión"
         }
       ]
     },
@@ -1091,10 +1137,12 @@
           "note": "Agarre distinto al martes"
         },
         {
-          "exerciseId": "01a1e960-d619-76f5-81c9-dc46233bcbee",
+          "exerciseId": "01a1e960-d618-77eb-9659-2fe6af478a0d",
+          "alternatives": ["01a1e960-d619-76f5-81c9-dc46233bcbee"],
           "order": 3,
           "sets": [2, 3],
-          "reps": [8, 12]
+          "reps": [8, 12],
+          "note": "Sentado, con respaldo"
         },
         {
           "exerciseId": "01a1e960-d612-7c22-8c83-fd934b7eb862",
@@ -1105,13 +1153,14 @@
           "note": "Agarre neutro"
         },
         {
-          "exerciseId": "01a1e960-d61d-7c42-90e0-e49e661f8d45",
+          "exerciseId": "01a1e960-d61a-790f-b4da-0e213b605875",
           "order": 5,
-          "sets": [2, 3],
-          "reps": [10, 12]
+          "sets": [2, 2],
+          "reps": [12, 15]
         },
         {
           "exerciseId": "01a1e960-d61f-79df-95a8-a040b4a14991",
+          "alternatives": ["01a1e960-d61e-77c1-a19c-41e1a84faadc"],
           "order": 6,
           "sets": [2, 3],
           "reps": [10, 12]
@@ -1124,24 +1173,27 @@
       "name": "Lower",
       "items": [
         {
-          "exerciseId": "01a1e960-d600-7682-9716-3d427c486ef8",
+          "exerciseId": "01a1e960-d601-738b-b502-f97e041e36f6",
+          "alternatives": ["01a1e960-d600-7682-9716-3d427c486ef8"],
           "order": 1,
           "sets": [3, 3],
-          "reps": [10, 12],
-          "note": "Pies altos o separados"
+          "reps": [8, 12],
+          "note": "Con prensa: pies altos o separados. Faja solo si la carga es pesada. RIR 2 como mínimo"
         },
         {
           "exerciseId": "01a1e960-d602-73ec-a18b-0c11eba5f2c9",
           "order": 2,
-          "sets": [3, 3],
+          "sets": [2, 2],
           "reps": [10, 12],
           "note": "Por pierna"
         },
         {
-          "exerciseId": "01a1e960-d604-7a1e-9518-47742058fcb6",
+          "exerciseId": "01a1e960-d604-7c35-a6e2-91b7f04d3c58",
+          "alternatives": ["01a1e960-d604-7a1e-9518-47742058fcb6"],
           "order": 3,
           "sets": [3, 3],
-          "reps": [10, 12]
+          "reps": [10, 12],
+          "note": "Acostado: pelvis pegada al banco, sin arquear la lumbar"
         },
         {
           "exerciseId": "01a1e960-d606-71b7-97db-4572900ca726",
@@ -1159,15 +1211,17 @@
         },
         {
           "exerciseId": "01a1e960-d60a-7fb2-a98b-211ebabed8a7",
+          "alternatives": ["01a1e960-d609-7338-80a7-b25c373cd219"],
           "order": 6,
           "sets": [3, 3],
-          "reps": [12, 15]
+          "reps": [12, 15],
+          "note": "Con elevación de talones: en calf extension o en prensa, no de pie con carga en los hombros"
         },
         {
           "exerciseId": "01a1e960-d621-748b-8f0c-7a19b5fadecf",
           "alternatives": ["01a1e960-d623-72c4-bfb7-6be54ce4a13b"],
           "order": 7,
-          "sets": [3, 3],
+          "sets": [2, 2],
           "reps": [30, 45],
           "note": "Core antiextensión"
         }
