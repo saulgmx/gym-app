@@ -13,7 +13,7 @@
 
 ## Siguiente tarea
 
-**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026. [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md), [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md) y los contratos, aprobados el mismo día, van en el PR de docs (rama `docs/010b-plan`). Al fusionarlo, sigue T1 (punto de control A). Publicarla antes del 4-ene-2027.
+**Spec 010b (un cambio a la vez y pasos de mancuerna):** [`spec.md`](specs/010b-un-cambio-a-la-vez/spec.md) aprobada el 21-dic-2026, con su [`plan.md`](specs/010b-un-cambio-a-la-vez/plan.md) y [`tasks.md`](specs/010b-un-cambio-a-la-vez/tasks.md). Punto de control A hecho (T1 a T5, PR #137). Al fusionarlo, sigue el B desde T6: RN-PRG-08 y las series de hoy hasta el prellenado, el banner y "Hoy subes". Publicarla antes del 4-ene-2027.
 
 **Respaldo de fin de mes:** el 4-ene-2027 reinicia el programa. En el mismo archivo se cambian `startDate` a `2027-01-04` y el remo (010b §7). Pregunta abierta para el dueño del producto, que solo afecta a este paso: ¿hay sesiones del remo hechas en máquina ya registradas, y de qué fecha? Aparte, va a revisar el plan de entrenamiento en otro chat; si cambia ejercicios, van en este mismo respaldo.
 
