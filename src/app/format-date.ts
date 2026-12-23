@@ -53,6 +53,13 @@ export function formatShortDate(date: LocalDate): string {
   return `${formatShortDay(date)} ${month}`;
 }
 
+/** "20 nov 2026": the last backup in Ajustes (spec 014 §6). Without periods, as above. */
+export function formatMediumDate(date: LocalDate): string {
+  const instant = new Date(`${date}T00:00:00Z`);
+  const month = shortMonth.format(instant).replace('.', '');
+  return `${String(instant.getUTCDate())} ${month} ${String(instant.getUTCFullYear())}`;
+}
+
 /** "16-22 nov", or "30 nov-6 dic" when the week crosses a month (also a year, without it): the
  *  week of a history group (spec 006 §6.1). The month has no period, as in formatShortDateTitle. */
 export function formatWeekRange(weekStart: LocalDate): string {
@@ -76,6 +83,11 @@ const longDate = new Intl.DateTimeFormat('es', {
 });
 const dayAndLongMonth = (d: LocalDate) => dayAndMonth.format(new Date(`${d}T00:00:00Z`));
 const fullDate = (d: LocalDate) => longDate.format(new Date(`${d}T00:00:00Z`));
+
+/** "20 de noviembre", or "20 de noviembre de 2026" when its year is not today's (spec 014 §6). */
+export function formatDayLong(date: LocalDate, today: LocalDate): string {
+  return date.slice(0, 4) === today.slice(0, 4) ? dayAndLongMonth(date) : fullDate(date);
+}
 
 /** "lunes 16 de noviembre de 2026": the program's start in the preview (AC-14). */
 export function formatWeekdayDateLong(date: LocalDate): string {

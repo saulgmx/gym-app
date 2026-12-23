@@ -1,0 +1,60 @@
+/* "Entrenamiento" (design-ajustes §1): a card with two rows of 64 px or more. */
+.section {
+  margin-top: 1.25rem;
+}
+
+/* Only its own title: the sheets are inside the section too. */
+.section > h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.0625rem;
+}
+
+.card {
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  padding: 0 1rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 4rem;
+  border: none;
+  background: transparent;
+  padding: 0.5rem 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.label {
+  display: grid;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.value {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.chevron {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

@@ -3,7 +3,8 @@
   margin-top: 1.25rem;
 }
 
-.section h2 {
+/* Only its own title: the dialogs are inside the section too. */
+.section > h2 {
   margin: 0 0 0.5rem;
   font-size: 1.0625rem;
 }
@@ -11,6 +12,11 @@
 .text {
   margin: 0 0 0.75rem;
   color: var(--text-muted);
+}
+
+/* Spec 014: "Último respaldo". */
+.lastBackup {
+  margin: 0 0 0.75rem;
 }
 
 /* Spec 008 §6.1: a second group, set apart from the backup buttons. */
@@ -25,7 +31,8 @@
 }
 
 .primary,
-.secondary {
+.secondary,
+.danger {
   min-height: var(--touch-min);
   border: none;
   border-radius: var(--radius-button);
@@ -44,8 +51,16 @@
   color: var(--text);
 }
 
+/* "Borrar todos los datos" (design-ajustes §1): it opens a confirmation, so only outlined. */
+.danger {
+  border: 1px solid var(--warn);
+  background: transparent;
+  color: var(--warn);
+}
+
 .primary:disabled,
-.secondary:disabled {
+.secondary:disabled,
+.danger:disabled {
   opacity: 0.6;
 }
 
@@ -80,6 +95,12 @@
   margin: 0.75rem 0 1.25rem;
   color: var(--warn);
   font-weight: 600;
+}
+
+/* "Descargar respaldo antes" in the wipe dialog, the full width. */
+.downloadFirst {
+  display: grid;
+  margin-top: 0.75rem;
 }
 
 /* Cancel on the left, the action on the right, each half the width, as in ConfirmDialog. */

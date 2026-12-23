@@ -1,7 +1,8 @@
+import type { BackupStatus } from '@/modules/data';
 import { displayMinutes, type Exercise } from '@/modules/plan';
 import type { DeloadStatus, Suggestion } from '@/modules/progression';
-import type { LocalDate } from '@/shared/kernel';
-import { formatLongDate, formatWeekday } from '../../format-date';
+import { localDateOf, type LocalDate } from '@/shared/kernel';
+import { formatDayLong, formatLongDate, formatWeekday } from '../../format-date';
 
 // Texts of "Hoy" (spec 003 plan §6.7). Durations come in seconds and are rounded here with
 // plan's displayMinutes (RN-PLN-27), so a page cannot show an unrounded value. Every count
@@ -140,3 +141,14 @@ export const END_DELOAD_DIALOG: DeloadDialogText = {
   confirmLabel: END_LABEL,
   cancelLabel: 'Seguir con la descarga',
 };
+
+/** The backup reminder (spec 014 §6, RN-DAT-06), or null when none is due. */
+export function formatBackupNotice(
+  { reminder, lastExportAt }: BackupStatus,
+  today: LocalDate,
+): string | null {
+  if (reminder === null) return null;
+  return lastExportAt === null
+    ? 'Llevas más de 30 días entrenando y no has hecho un respaldo en este teléfono.'
+    : `Tu último respaldo es del ${formatDayLong(localDateOf(lastExportAt), today)}. Descarga uno nuevo para no perder tus datos.`;
+}
