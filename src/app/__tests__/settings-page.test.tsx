@@ -83,7 +83,7 @@ describe('SettingsPage', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Respaldo', 'Entrenamiento', 'Aviso']); // design-ajustes §1
+    expect(headings).toEqual(['Respaldo', 'Entrenamiento', 'Borrar datos', 'Aviso']); // design-ajustes §1
 
     const backup = screen.getByRole('region', { name: 'Respaldo' });
     expect(within(backup).getByText(BACKUP_TEXT)).toBeInTheDocument();
@@ -191,7 +191,9 @@ describe('Descargar respaldo', () => {
 
     expect(downloadButton()).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).toBeEmptyDOMElement();
+    expect(
+      within(screen.getByRole('region', { name: 'Respaldo' })).getByRole('status'),
+    ).toBeEmptyDOMElement();
   });
 
   it('decisión 16 (c): si exportar falla, el botón vuelve y sale el texto genérico en la sección', async () => {
@@ -284,7 +286,9 @@ describe('Exportar series (CSV) (spec 008)', () => {
 
     expect(csvButton()).toHaveTextContent('Exportar series (CSV)');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).toBeEmptyDOMElement();
+    expect(
+      within(screen.getByRole('region', { name: 'Respaldo' })).getByRole('status'),
+    ).toBeEmptyDOMElement();
   });
 
   it('AC-5: "Preparando CSV…" y los tres botones desactivados hasta que termina la entrega', async () => {
