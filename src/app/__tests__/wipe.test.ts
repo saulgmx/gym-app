@@ -94,9 +94,7 @@ describe('RN-DAT-07: borrar todo con los módulos reales', () => {
   it('AC-29: una sesión empezada con el diálogo abierto → no se borra nada', async () => {
     const { services, db } = await usedDevice();
     expect((await services.data.prepareWipe()).ok).toBe(true);
-    const started = await services.training.startWorkout(date('2026-12-22'), {
-      plannedFor: date('2026-12-23'),
-    });
+    const started = await services.training.startWorkout(date('2026-12-22'));
     if (!started.ok) throw new Error(started.error.code);
     const before = await dump(db);
 

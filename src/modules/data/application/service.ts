@@ -130,8 +130,34 @@ export function createDataService({
       });
     },
 
-    prepareWipe: () => Promise.reject(new Error('not implemented (spec 014 T14)')),
-    wipeAll: () => Promise.reject(new Error('not implemented (spec 014 T14)')),
+    // RN-DAT-07: the figures come from the same describe as the import preview (plan §6.5).
+    async prepareWipe() {
+      const list = registered();
+      return db.transaction('r', tablesOf(list), async () => {
+        if (isActive(await localFacts(list))) return workoutInProgress();
+        const facts = await Promise.all(
+          list.map(async (p) => p.describe(await p.exportData()).facts),
+        );
+        const { completedWorkouts = 0, doneSets = 0 } = mergeFacts(facts);
+        return ok({ completedWorkouts, doneSets });
+      });
+    },
+
+    // RN-DAT-07: a restore of what a fresh install holds, plus dataMeta, all or nothing. The
+    // initial data is worked out first, so a port that cannot give it fails with nothing open.
+    async wipeAll() {
+      const list = registered();
+      const initial = list.map((p) => {
+        if (!p.initialData) throw new Error(`DataPort ${p.name} has no initialData (RN-DAT-07)`);
+        return p.initialData();
+      });
+      return db.transaction('rw', [...tablesOf(list), meta.name], async () => {
+        if (isActive(await localFacts(list))) return workoutInProgress();
+        for (const [i, port] of list.entries()) await port.importData(initial[i]);
+        await meta.clear();
+        return ok(undefined);
+      });
+    },
 
     // RN-DAT-14: the rows of the only port with seriesRows; it reads its own data (no transaction).
     async exportSeriesCsv() {
