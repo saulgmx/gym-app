@@ -21,4 +21,5 @@ export type {
   ImportPreview,
   InvalidModuleDataDetails,
   UnsupportedVersionDetails,
+  WipeSummary,
 } from './domain/types';

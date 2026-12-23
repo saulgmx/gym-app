@@ -22,6 +22,7 @@ import type {
   Envelope,
   ImportPreview,
   InvalidModuleDataDetails,
+  WipeSummary,
 } from '../domain/types';
 
 // Step 2's shape check lives in infrastructure (Zod, ADR-0012); index wires it, as plan's SeedParser.
@@ -43,6 +44,9 @@ export interface DataApi {
   // RN-DAT-06: the app calls it once the backup was shared or downloaded, not when cancelled.
   recordExport(exportedAt: Instant): Promise<void>;
   getBackupStatus(today: LocalDate): Promise<BackupStatus>;
+  // RN-DAT-07: both fail with data/workout-in-progress.
+  prepareWipe(): Promise<Result<WipeSummary, DataError>>;
+  wipeAll(): Promise<Result<void, DataError>>;
 }
 
 /** RN-DAT-02: 10 MB exactly passes; one byte more does not. */
@@ -125,6 +129,9 @@ export function createDataService({
         return backupStatus(row?.lastExportAt ?? null, mergeFacts(local), today);
       });
     },
+
+    prepareWipe: () => Promise.reject(new Error('not implemented (spec 014 T14)')),
+    wipeAll: () => Promise.reject(new Error('not implemented (spec 014 T14)')),
 
     // RN-DAT-14: the rows of the only port with seriesRows; it reads its own data (no transaction).
     async exportSeriesCsv() {

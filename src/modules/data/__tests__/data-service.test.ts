@@ -16,7 +16,7 @@ import {
 import { createData, dataStores } from '..';
 import { csvFilename, seriesCsv } from '../domain/csv';
 
-// RN-DAT-01 to 06, 09, 10, 14 (contract v1.7, §6 "Detalle del servicio"): data's service over fake
+// RN-DAT-01 to 07, 09, 10, 14 (contract v1.7, §6 "Detalle del servicio"): data's service over fake
 // ports, each with its own table in IndexedDB in memory. The real ports are tested in their
 // modules; the round trip with them lives in app (T13).
 
@@ -779,5 +779,137 @@ describe('getBackupStatus y recordExport', () => {
     const boom = new Error('training read failed');
     ports.training.current = () => Promise.reject(boom);
     await expect(data.getBackupStatus(today)).rejects.toThrow('training read failed');
+  });
+});
+
+// RN-DAT-07 (spec 014 plan §7, cases (v) to (y)); with the real ports, app/__tests__/wipe.test.ts.
+describe('prepareWipe y wipeAll', () => {
+  const FRESH = { plan: [{ id: 'seed-ex' }], training: [], health: [] };
+  const exportedAt = '2026-11-01T12:00:00-06:00' as Instant;
+
+  /** A device with data and a backup date, whose ports know their fresh content. */
+  async function setupWipe() {
+    const base = setup();
+    for (const name of ['plan', 'training', 'health'] as const) {
+      base.ports[name].initialData = () => ({ rows: FRESH[name] });
+    }
+    await seedDevice(base.db);
+    await base.data.recordExport(exportedAt);
+    return base;
+  }
+  const everything = async (db: Dexie) => ({
+    ...(await dump(db)),
+    dataMeta: await db.table('dataMeta').toArray(),
+  });
+
+  it('prepareWipe: las cifras salen de describe, y no escribe', async () => {
+    const { db, data, ports } = await setupWipe();
+    ports.training.describe = ({ rows }) => ({
+      facts: { completedWorkouts: rows.length, doneSets: 12 },
+      provides: {},
+      requires: {},
+    });
+    const before = await everything(db);
+    expect(await data.prepareWipe()).toEqual({
+      ok: true,
+      value: { completedWorkouts: 1, doneSets: 12 },
+    });
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('prepareWipe: 0 si ningún puerto da las cifras', async () => {
+    const { data, ports } = await setupWipe();
+    ports.training.describe = () => ({ facts: {}, provides: {}, requires: {} });
+    expect(await data.prepareWipe()).toEqual({
+      ok: true,
+      value: { completedWorkouts: 0, doneSets: 0 },
+    });
+  });
+
+  it('(v) wipeAll escribe el contenido inicial en orden de order y vacía dataMeta', async () => {
+    const { db, data } = await setupWipe();
+    calls.length = 0;
+    expect(await data.wipeAll()).toEqual({ ok: true, value: undefined });
+    expect(calls).toEqual(['plan', 'training', 'health']);
+    expect(await everything(db)).toEqual({
+      planRows: FRESH.plan,
+      trainingRows: [],
+      healthRows: [],
+      dataMeta: [],
+    });
+  });
+
+  it('(v) una transacción rw sobre todas las tablas y dataMeta; initialData, antes de abrirla', async () => {
+    const { data, ports } = await setupWipe();
+    const seen: Record<string, ReturnType<typeof transactionSeen>> = {};
+    const importData = ports.training.importData.bind(ports.training);
+    const current = ports.training.current.bind(ports.training);
+    ports.training.importData = (rows) => {
+      seen.importData = transactionSeen();
+      return importData(rows);
+    };
+    ports.training.current = () => {
+      seen.current = transactionSeen();
+      return current();
+    };
+    ports.health.initialData = () => {
+      seen.initialData = transactionSeen();
+      return { rows: [] };
+    };
+    await data.wipeAll();
+    const rw = {
+      mode: 'readwrite',
+      stores: ['active', 'dataMeta', 'healthRows', 'planRows', 'trainingRows'],
+    };
+    expect(seen).toEqual({
+      initialData: { mode: undefined, stores: [] },
+      current: rw,
+      importData: rw,
+    });
+  });
+
+  it('(w) AC-27: un puerto que falla a la mitad → rechaza y nada cambia, tampoco dataMeta', async () => {
+    const { db, data, ports } = await setupWipe();
+    const before = await everything(db);
+    ports.health.importData = () => Promise.reject(new Error('health failed'));
+    await expect(data.wipeAll()).rejects.toThrow('health failed');
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('(w) si lo que falla es vaciar dataMeta, tampoco cambia nada', async () => {
+    const { db, data } = await setupWipe();
+    const before = await everything(db);
+    db.table('dataMeta').hook('deleting', () => {
+      throw new Error('meta failed');
+    });
+    await expect(data.wipeAll()).rejects.toThrow('meta failed');
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('(x) AC-28, 29: con una sesión en curso los dos dan workout-in-progress y nada cambia', async () => {
+    const { db, data } = await setupWipe();
+    expect((await data.prepareWipe()).ok).toBe(true);
+    await db.table('active').add({ id: 'started-meanwhile' });
+    const before = await everything(db);
+    for (const result of [await data.prepareWipe(), await data.wipeAll()]) {
+      expect(!result.ok && result.error.code).toBe('data/workout-in-progress');
+    }
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('(y) un puerto sin initialData lanza con su nombre, sin tocar nada', async () => {
+    const { db, data, ports } = await setupWipe();
+    delete ports.health.initialData;
+    const before = await everything(db);
+    calls.length = 0;
+    await expect(data.wipeAll()).rejects.toThrow(/health.*initialData/);
+    expect(calls).toEqual([]);
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('sin puertos, los dos rechazan (error de composición)', async () => {
+    const data = createData({ db: openDb(), clock });
+    await expect(data.prepareWipe()).rejects.toThrow(/No DataPort/);
+    await expect(data.wipeAll()).rejects.toThrow(/No DataPort/);
   });
 });

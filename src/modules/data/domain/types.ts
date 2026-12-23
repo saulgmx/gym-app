@@ -52,6 +52,12 @@ export interface BackupStatus {
   newerSessions: boolean; // a completed session finished after lastExportAt
 }
 
+/** What wiping deletes, for the confirmation (RN-DAT-07). */
+export interface WipeSummary {
+  completedWorkouts: number;
+  doneSets: number; // of the completed workouts
+}
+
 /** RN-DAT-13. */
 export interface ImportPreview {
   exportedAt: Instant;
