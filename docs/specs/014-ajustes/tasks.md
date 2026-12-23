@@ -97,3 +97,4 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 - **T12 (22-dic-2026):** la regla es una función pura (`backupStatus`); el servicio lee la fecha y las sesiones en una sola transacción. Ocho mutantes a mano, detectados.
 - **T13 (22-dic-2026):** 14 pruebas en rojo, todas por el esqueleto: 9 con puertos falsos y 5 con los módulos reales (`wipe.test.ts`).
 - **T14 (22-dic-2026):** seis mutantes a mano, detectados: `dataMeta` vaciada antes o después de la transacción, sin vaciar, sin la segunda comprobación, un puerto omitido y `prepareWipe` sin comprobar la sesión en curso. La prueba de AC-29 de T13 usaba un día sin entrenamiento; se corrigió aquí.
+- **Punto de control C:** "Initial JS" 188.67 kB de 200; "Progreso", 27.9 kB de 33. 2689 pruebas y los 194 E2E en verde en local (Chromium y WebKit).
