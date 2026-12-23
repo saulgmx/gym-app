@@ -77,12 +77,13 @@ interface Envelope {
 const read = async (file: File) => JSON.parse(await file.text()) as Envelope;
 
 describe('SettingsPage', () => {
-  it('AC-3: "Respaldo" con su texto y los dos botones, y después "Aviso" (P-1)', async () => {
+  it('AC-3: "Respaldo" con su texto y los dos botones, las secciones en orden y al final "Aviso" (P-1)', async () => {
     await openSettings();
+    await screen.findByRole('region', { name: 'Entrenamiento' }); // it waits for its two values
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Respaldo', 'Aviso']);
+    expect(headings).toEqual(['Respaldo', 'Entrenamiento', 'Aviso']); // design-ajustes §1
 
     const backup = screen.getByRole('region', { name: 'Respaldo' });
     expect(within(backup).getByText(BACKUP_TEXT)).toBeInTheDocument();
@@ -363,5 +364,149 @@ describe('Exportar series (CSV) (spec 008)', () => {
     await waitFor(() => {
       expect(deliverFile).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+// Spec 014 §4.1, §4.2 and §6 (T18): "Entrenamiento", with the real modules. What each sheet shows
+// is covered in settings-sheets.test.tsx.
+
+const stepsRow = () => screen.findByRole('button', { name: /^Incrementos de peso/ });
+const thresholdRow = () => screen.findByRole('button', { name: /^Umbral de dolor lumbar/ });
+const stepsSheet = () => screen.queryByRole('dialog', { name: 'Incrementos de peso' });
+const thresholdSheet = () => screen.queryByRole('dialog', { name: 'Umbral de dolor lumbar' });
+const machine = () => within(screen.getByRole('group', { name: 'Máquina' }));
+
+type User = ReturnType<typeof userEvent.setup>;
+const tap = (user: User, element: HTMLElement) => act(() => user.click(element));
+
+describe('Entrenamiento (spec 014)', () => {
+  it('AC-1, AC-10: dos filas con los valores por defecto, que abren una hoja', async () => {
+    await openSettings();
+    const steps = await stepsRow();
+    expect(steps).toHaveTextContent('Barra 2.5 · Mancuernas 2 · Máquina 5');
+    expect(steps).toHaveTextContent('Polea 2.5 · Lastre 2.5 · Asistencia 5 kg');
+    expect(await thresholdRow()).toHaveTextContent('Más de 3 de 10');
+
+    const section = screen.getByRole('region', { name: 'Entrenamiento' });
+    const rows = within(section).getAllByRole('button');
+    expect(rows).toEqual([steps, await thresholdRow()]);
+    for (const row of rows) expect(row).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('AC-2: cada toque queda guardado al momento, sin tocar "Listo", y la fila lo muestra', async () => {
+    const { app, user } = await openSettings();
+    await tap(user, await stepsRow());
+    expect(stepsSheet()).toBeInTheDocument();
+    expect(thresholdSheet()).not.toBeInTheDocument();
+
+    await tap(user, screen.getByRole('button', { name: 'Subir el paso de Máquina' }));
+
+    expect(await machine().findByText('10 kg')).toBeInTheDocument();
+    expect((await app.progression.getSteps()).incrementsKg.machine).toBe(10);
+    expect(screen.getByText(/Máquina 10$/)).toBeInTheDocument(); // the row, under the sheet
+  });
+
+  it('AC-10: el umbral queda guardado al elegirlo y la fila lo muestra', async () => {
+    const { app, user } = await openSettings();
+    await tap(user, await thresholdRow());
+    expect(thresholdSheet()).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '3' })).toBeChecked();
+
+    await tap(user, screen.getByRole('radio', { name: '1' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: '1' })).toBeChecked();
+    });
+    expect(await app.health.getPainThreshold()).toBe(1);
+    expect(screen.getByText('Más de 1 de 10')).toBeInTheDocument();
+  });
+
+  it('AC-36: "Listo" cierra cada hoja y el foco vuelve a su fila', async () => {
+    const { user } = await openSettings();
+    for (const [row, sheet] of [
+      [stepsRow, stepsSheet],
+      [thresholdRow, thresholdSheet],
+    ] as const) {
+      const button = await row();
+      await tap(user, button);
+      act(() => {
+        (document.activeElement as HTMLElement).blur(); // WebKit does not focus a tapped button
+      });
+      await tap(user, screen.getByRole('button', { name: 'Listo' }));
+      expect(sheet()).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(button).toHaveFocus();
+      });
+    }
+  });
+
+  it('§6: si guardar un paso falla, la hoja muestra el texto genérico y el valor guardado', async () => {
+    const app = services();
+    vi.spyOn(app.progression, 'moveStep').mockRejectedValueOnce(new Error('disk failure'));
+    const { user } = await openSettings(app);
+    await tap(user, await stepsRow());
+    const up = screen.getByRole('button', { name: 'Subir el paso de Máquina' });
+
+    await tap(user, up);
+    const sheet = screen.getByRole('dialog', { name: 'Incrementos de peso' });
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(GENERIC_ERROR_MESSAGE);
+    expect(machine().getByText('5 kg')).toBeInTheDocument();
+
+    await tap(user, up); // the next one works: the message goes
+    expect(await machine().findByText('10 kg')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['la base falla', () => Promise.reject(new Error('disk failure'))],
+    [
+      'el valor se rechaza',
+      () =>
+        Promise.resolve({
+          ok: false as const,
+          error: { code: 'health/invalid-threshold' as const, message: 'x' },
+        }),
+    ],
+  ])('§6: si %s al guardar el umbral, texto genérico y sigue el guardado', async (_, save) => {
+    const app = services();
+    vi.spyOn(app.health, 'setPainThreshold').mockImplementationOnce(save);
+    const { user } = await openSettings(app);
+    await tap(user, await thresholdRow());
+
+    await tap(user, screen.getByRole('radio', { name: '1' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(GENERIC_ERROR_MESSAGE);
+    expect(screen.getByRole('radio', { name: '3' })).toBeChecked();
+
+    // Opening a sheet again starts clean.
+    await tap(user, screen.getByRole('button', { name: 'Listo' }));
+    await tap(user, await thresholdRow());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('plan §6.6: si un ajuste no se puede leer, solo se oculta su fila; el error se registra', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const app = services();
+    vi.spyOn(app.progression, 'getSteps').mockRejectedValue(new Error('read failure'));
+    await openSettings(app);
+
+    expect(await thresholdRow()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Incrementos/ })).not.toBeInTheDocument();
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('plan §6.6: sin ninguno de los dos no hay sección, y el respaldo sigue disponible (P-2)', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const app = services();
+    vi.spyOn(app.progression, 'getSteps').mockRejectedValue(new Error('read failure'));
+    vi.spyOn(app.health, 'getPainThreshold').mockRejectedValue(new Error('read failure'));
+    const { user } = await openSettings(app);
+    await waitFor(() => {
+      expect(log).toHaveBeenCalledTimes(2);
+    });
+
+    expect(screen.queryByRole('region', { name: 'Entrenamiento' })).not.toBeInTheDocument();
+    expect((await download(user)).name).toBe('gym-respaldo-2026-11-19.json');
   });
 });
