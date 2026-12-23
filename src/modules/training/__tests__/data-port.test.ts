@@ -207,6 +207,15 @@ describe('RN-TRN-30: describe y current', () => {
   });
 });
 
+describe('RN-DAT-07: initialData', () => {
+  it('no trae workouts ni series y pasa su propio validate', () => {
+    const port = portOf(openDb());
+    const initial = port.initialData?.();
+    expect(initial).toStrictEqual({ workouts: [], sets: [] });
+    expect(port.validate(asJson(initial), port.version)).toEqual({ ok: true, value: initial });
+  });
+});
+
 describe('RN-TRN-30: importData', () => {
   it('reemplaza las dos tablas: quedan exactamente las filas del archivo', async () => {
     const before = specBackup();

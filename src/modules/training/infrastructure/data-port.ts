@@ -63,6 +63,9 @@ export function createTrainingDataPort(
         ),
       ),
 
+    // RN-DAT-07
+    initialData: () => ({ workouts: [], sets: [] }),
+
     importData: (data) =>
       db.transaction('rw', tables, async () => {
         await Promise.all(tables.map((t) => t.clear()));

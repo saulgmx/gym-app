@@ -96,6 +96,50 @@ function setup(options: { initial?: PlanSnapshot; parser?: SeedParser; clock?: C
   return { service, repository, state };
 }
 
+describe('seedSnapshot (RN-DAT-07, spec 014)', () => {
+  it('da lo que ensureSeeded escribiría hoy, sin leer ni escribir', () => {
+    const { service, repository } = setup();
+    expect(service.seedSnapshot(seed())).toEqual({ ok: true, value: loaded() });
+    expect(repository.loadSnapshot).not.toHaveBeenCalled();
+    expect(repository.seedIfEmpty).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['domingo 27-dic', '2026-12-27T23:30:00-06:00', '2026-12-21'],
+    ['lunes 4-ene', '2027-01-04T00:05:00-06:00', '2027-01-04'],
+  ])('RN-PLN-13, caso (z): el %s → el lunes de esa semana', (_, now, monday) => {
+    const { service } = setup({ clock: fixedClock(now) });
+    expect(service.seedSnapshot(seed())).toMatchObject({
+      ok: true,
+      value: { program: { startDate: monday } },
+    });
+  });
+
+  it('RN-PLN-13: lee clock.today() en cada llamada', () => {
+    let today = date('2026-11-18');
+    const { service } = setup({ clock: { now: () => wednesday.now(), today: () => today } });
+    service.seedSnapshot(seed());
+    today = date('2027-01-06');
+    expect(service.seedSnapshot(seed())).toMatchObject({
+      value: { program: { startDate: '2027-01-04' } },
+    });
+  });
+
+  it('RN-PLN-20: devuelve el error del parser y, después, el de las reglas (RN-PLN-07)', () => {
+    const parseError: PlanError = { code: 'plan/invalid-seed', message: 'bad shape' };
+    const risky = seed();
+    risky.exercises.push(exercise('peso-muerto-rumano', { lumbarRisk: 'high' }));
+    expect(setup({ parser: () => err(parseError) }).service.seedSnapshot(risky)).toEqual({
+      ok: false,
+      error: parseError,
+    });
+    expect(setup().service.seedSnapshot(risky)).toMatchObject({
+      ok: false,
+      error: { code: 'plan/high-risk-exercise' },
+    });
+  });
+});
+
 describe('ensureSeeded', () => {
   it('base vacía y seed válido → ok y escribe el seed con su startDate', async () => {
     const { service, state } = setup();

@@ -62,6 +62,9 @@ export function createHealthDataPort(db: Dexie): DataPort<HealthBackup> {
 
     current: () => Promise.resolve({}),
 
+    // RN-DAT-07: without a row, the default threshold.
+    initialData: () => ({ painEntries: [], settings: null }),
+
     importData: (data) =>
       db.transaction('rw', [painEntries, settingsTable()], async () => {
         await painEntries.clear();

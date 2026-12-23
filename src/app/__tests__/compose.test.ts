@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyDeload, type TodayPlan } from '@/modules/plan';
+import { applyDeload, createPlan, type TodayPlan } from '@/modules/plan';
 import * as kernel from '@/shared/kernel';
 import { fixedClock, type Clock, type ID, type LocalDate } from '@/shared/kernel';
-import { compose } from '../compose';
+import { compose, planPortWithSeed } from '../compose';
 import { openDatabase } from '../db';
 import planSeed from '../seed/plan-seed.json';
 import { closeTestDatabases } from './test-app';
@@ -45,6 +45,35 @@ const brokenIndexedDB = {
     throw new DOMException('IndexedDB blocked', 'InvalidStateError');
   },
 } as unknown as IDBFactory;
+
+describe('RN-DAT-07: el seed como initialData del puerto de plan', () => {
+  const portOn = (now: string, seed: unknown) => {
+    const db = openDatabase({ name: crypto.randomUUID() });
+    opened.push(db);
+    return planPortWithSeed(createPlan({ db, clock: fixedClock(now) }), seed);
+  };
+
+  it.each([
+    ['2026-12-27T12:00:00-06:00', '2026-12-21'],
+    ['2027-01-04T12:00:00-06:00', '2027-01-04'],
+  ])('caso (z): el %s, el plan real empieza el %s y pasa su validate', (now, monday) => {
+    const port = portOn(now, planSeed);
+    const initial = port.initialData();
+    expect(initial.program.startDate).toBe(monday);
+    expect(initial.exercises).toHaveLength(planSeed.exercises.length);
+    const asJson: unknown = JSON.parse(JSON.stringify(initial));
+    expect(port.validate(asJson, port.version)).toEqual({ ok: true, value: initial });
+  });
+
+  it('un seed no válido lanza, con el DomainError en cause', () => {
+    const port = portOn('2026-12-27T12:00:00-06:00', { exercises: [] });
+    expect(() => port.initialData()).toThrow(
+      expect.objectContaining({
+        cause: expect.objectContaining({ code: 'plan/invalid-seed' }) as unknown,
+      }),
+    );
+  });
+});
 
 describe('compose', () => {
   it('ADR-0009: training y health comparten un solo IdGenerator (monótono por dispositivo)', () => {

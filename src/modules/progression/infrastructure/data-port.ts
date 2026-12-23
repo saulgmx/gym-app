@@ -51,6 +51,9 @@ export function createProgressionDataPort(db: Dexie): DataPort<ProgressionBackup
 
     current: () => Promise.resolve({}),
 
+    // RN-DAT-07: without a row, DEFAULT_STEPS and no manual deload.
+    initialData: () => ({ settings: null }),
+
     importData: (data) => settings.replace(data.settings),
   };
 }
