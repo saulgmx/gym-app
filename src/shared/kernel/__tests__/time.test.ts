@@ -4,6 +4,7 @@ import {
   compareInstants,
   daysBetween,
   fixedClock,
+  localDateOf,
   startOfIsoWeek,
   weekdayOf,
   type Instant,
@@ -40,6 +41,19 @@ describe('compareInstants', () => {
       '2026-11-16T23:00:00-05:00',
       '2026-11-16T22:30:00-06:00',
     ]);
+  });
+});
+
+describe('localDateOf', () => {
+  // Several offsets, so at least one differs from the machine's whatever its time zone.
+  it.each([
+    ['2026-11-21T23:59:59-06:00', '2026-11-21'], // already the 22nd in UTC
+    ['2026-11-22T00:00:00-06:00', '2026-11-22'],
+    ['2026-11-22T00:30:00+09:00', '2026-11-22'], // still the 21st in UTC
+    ['2026-11-21T23:30:00Z', '2026-11-21'],
+    ['2026-12-31T23:30:00-05:00', '2026-12-31'],
+  ])('RN-DAT-06 (q): el día de %s es %s, el que está escrito', (i, expected) => {
+    expect(localDateOf(instant(i))).toBe(expected);
   });
 });
 

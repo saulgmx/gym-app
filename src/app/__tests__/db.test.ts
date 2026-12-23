@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createHealth, healthStores } from '@/modules/health';
+import { dataStores } from '@/modules/data';
+import { createHealth, healthSettingsStores, healthStores } from '@/modules/health';
 import { createPlan, planStores } from '@/modules/plan';
 import { progressionStores } from '@/modules/progression';
 import { createTraining, trainingStores, type SetLog } from '@/modules/training';
@@ -12,7 +13,24 @@ import planSeed from '../seed/plan-seed.json';
 // RNF-09, P-2: a device on an older version opens the current one without losing data.
 // Spec 002 AC-38: version 1 with the plan loaded. Spec 005 AC-46: version 2 with a workout in
 // progress; version 3 adds health's painEntries. Spec 011 AC-23: version 3 with data; version 4
-// adds progression's progressionSettings.
+// adds progression's progressionSettings. Spec 014 AC-32: version 4 with data; version 5 adds
+// health's healthSettings and data's dataMeta.
+
+// The schema v0.7.0 published, written out: with the code's constants, moving a table into a
+// published version would change both sides and the test would not see it (spec 014 plan §4).
+const V1 = {
+  exercises: 'id, name, muscleGroup, lumbarRisk',
+  programs: 'id',
+  blocks: 'id, programId',
+  templates: 'id, blockId',
+};
+const V2 = {
+  ...V1,
+  workouts: 'id, date, status, templateId',
+  sets: 'id, workoutId, exerciseId, [exerciseId+completedAt]',
+};
+const V3 = { ...V2, painEntries: 'id, &workoutId' };
+const V4 = { ...V3, progressionSettings: 'id' };
 
 const monday = fixedClock('2026-11-16T18:00:00-06:00');
 const dump = (db: Dexie, tables: string[]) => Promise.all(tables.map((t) => db.table(t).toArray()));
@@ -45,7 +63,7 @@ describe('openDatabase', () => {
     opened.push(current);
     await current.open();
 
-    expect(current.verno).toBe(4);
+    expect(current.verno).toBe(5);
     expect(
       await Promise.all(Object.keys(planStores).map((table) => current.table(table).toArray())),
     ).toEqual(before);
@@ -91,7 +109,7 @@ describe('openDatabase', () => {
     opened.push(v3);
     await v3.open();
 
-    expect(v3.verno).toBe(4);
+    expect(v3.verno).toBe(5);
     expect(await dump(v3, tables)).toEqual(before);
     expect(await v3.table('painEntries').count()).toBe(0);
     expect(Object.keys(healthStores)).toEqual(['painEntries']);
@@ -107,7 +125,7 @@ describe('openDatabase', () => {
     expect(await v3.table('workouts').get(workout.id)).toMatchObject({ status: 'in_progress' });
   });
 
-  it('spec 011 AC-23: una base v3 con datos sube a v4 sin perder nada y sin deload manual', async () => {
+  it('spec 011 AC-23: una base v3 con datos sube a la versión actual sin perder nada y sin deload manual', async () => {
     const name = crypto.randomUUID();
     const v3 = new Dexie(name);
     v3.version(1).stores(planStores);
@@ -145,9 +163,61 @@ describe('openDatabase', () => {
     opened.push(v4);
     await v4.open();
 
-    expect(v4.verno).toBe(4);
+    expect(v4.verno).toBe(5);
     expect(await dump(v4, tables)).toEqual(before);
     expect(Object.keys(progressionStores)).toEqual(['progressionSettings']);
     expect(await v4.table('progressionSettings').count()).toBe(0);
+  });
+
+  it('spec 014 AC-32: una base v4 de v0.7.0 con sesiones, dolor y descarga manual sube a v5 intacta, con las dos tablas nuevas vacías', async () => {
+    const name = crypto.randomUUID();
+    const v4 = new Dexie(name);
+    v4.version(1).stores(V1);
+    v4.version(2).stores(V2);
+    v4.version(3).stores(V3);
+    v4.version(4).stores(V4);
+    opened.push(v4);
+    const plan = createPlan({ db: v4, clock: monday });
+    expect((await plan.ensureSeeded(planSeed)).ok).toBe(true);
+    const health = createHealth({ db: v4, clock: monday, ids: sequentialIds('p') });
+    const training = createTraining({
+      db: v4,
+      clock: monday,
+      ids: sequentialIds('t'),
+      plan,
+      suggestions: { getPrefill: () => Promise.resolve(null) },
+      painGate: health.painGate,
+    });
+    const started = await training.startWorkout('2026-11-16' as LocalDate);
+    if (!started.ok) throw new Error(started.error.code);
+    const workout = started.value;
+    const [first] = await v4.table<SetLog>('sets').toArray();
+    if (!first) throw new Error('no first set');
+    expect((await training.logSet(first.id, { weightKg: 60, reps: 10, rir: 2 })).ok).toBe(true);
+    expect((await training.toggleSetDone(first.id)).ok).toBe(true);
+    const pain = { level: 4, redFlags: [], date: workout.date };
+    expect((await health.recordPain(workout.id, pain)).ok).toBe(true);
+    expect((await training.finishWorkout(workout.id, {})).ok).toBe(true);
+    await v4.table('progressionSettings').put({ id: 'singleton', manualDeloadFrom: '2026-11-16' });
+    const before = await dump(v4, Object.keys(V4));
+    expect(before.every((rows) => rows.length > 0)).toBe(true);
+    v4.close();
+
+    const v5 = openDatabase({ name });
+    opened.push(v5);
+    await v5.open();
+
+    expect(v5.verno).toBe(5);
+    expect(await dump(v5, Object.keys(V4))).toEqual(before);
+    expect(await v5.table('healthSettings').count()).toBe(0);
+    const migrated = createHealth({ db: v5, clock: monday, ids: sequentialIds('q') });
+    expect(await migrated.getPainThreshold()).toBe(3);
+    expect(await v5.table('dataMeta').count()).toBe(0);
+  });
+
+  it('spec 014: las versiones publicadas no cambian; las tablas nuevas van aparte, en la v5', () => {
+    expect({ ...planStores, ...trainingStores, ...healthStores, ...progressionStores }).toEqual(V4);
+    expect(healthSettingsStores).toEqual({ healthSettings: 'id' });
+    expect(dataStores).toEqual({ dataMeta: 'id' });
   });
 });

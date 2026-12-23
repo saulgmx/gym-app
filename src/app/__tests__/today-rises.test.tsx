@@ -80,6 +80,16 @@ describe('"Hoy subes" (AC-21, AC-22, AC-24)', () => {
     ]);
   });
 
+  it('spec 014 AC-4: con Máquina en 10 kg, la Prensa sube a 110 kg', async () => {
+    const env = await atNight(TODAY);
+    await closeDay(env, LAST, { [PRESS]: three([100, 12, 2]) });
+    await env.services.progression.moveStep('machine', 'up');
+
+    await openToday(env);
+
+    expect(await rows()).toEqual(['Prensa de piernas, 110 kg']);
+  });
+
   it('AC-21: entre los chips y "Empezar sesión", dentro de la tarjeta', async () => {
     const env = await atNight(TODAY);
     await closeDay(env, LAST, { [BENCH]: BENCH_TOP });
@@ -135,6 +145,33 @@ describe('"Hoy subes" (AC-21, AC-22, AC-24)', () => {
     await openToday(env);
 
     expect(await rows()).toEqual(['Dominadas, Lastre 2.5 kg']);
+  });
+});
+
+// Spec 010b: Torso A on Mondays 14-dec (week 5) and 21-dec (week 6). The row goes from 2 to 3 sets
+// and Press de hombro from 1 to 2.
+describe('"Hoy subes" con más series que la última vez (RN-PRG-08)', () => {
+  const ROW = '01a1e960-d614-76df-870e-8f81deb86789' as ID; // Remo con mancuernas
+  const SHOULDER = '01a1e960-d618-77eb-9659-2fe6af478a0d' as ID; // Press de hombro
+
+  it('spec 010b AC-7: el remo pasa de 2 a 3 series y no aparece; el que hizo una extra, sí', async () => {
+    const env = await atNight('2026-12-21');
+    await closeDay(
+      env,
+      '2026-12-14',
+      {
+        [ROW]: [
+          [14, 12, 2],
+          [14, 12, 2],
+        ],
+        [SHOULDER]: [[8, 12, 2]],
+      },
+      { extras: { [SHOULDER]: [[8, 12, 2]] } },
+    );
+
+    await openToday(env);
+
+    expect(await rows()).toEqual(['Press de hombro con mancuernas, 9 kg']);
   });
 });
 

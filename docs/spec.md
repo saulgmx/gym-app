@@ -112,15 +112,15 @@ Prioridad: **P0** imprescindible · **P1** importante · **P2** deseable.
 |---|---|---|
 | RF-40 | Exportar todos los datos a JSON (con `schemaVersion`) y las series a CSV | P0 |
 | RF-41 | Importar JSON con validación y vista previa antes de sobrescribir | P0 |
-| RF-42 | Respaldo manual rápido (botón "Descargar respaldo") y recordatorio mensual | P1 |
+| RF-42 | Respaldo manual rápido (botón "Descargar respaldo") y recordatorio en "Hoy" a los más de 30 días del último (RN-DAT-06) | P1 |
 | RF-43 | Borrar todos los datos locales con confirmación | P1 |
 
 ### 4.6 Ajustes
 
 | ID | Requerimiento | Prioridad |
 |---|---|---|
-| RF-50 | Unidad de peso (kg por defecto) e incrementos mínimos por tipo de equipo (barra 2.5, mancuernas 2, máquina 5) | P1 |
-| RF-51 | Umbral de dolor lumbar configurable (por defecto 3) | P1 |
+| RF-50 | Incrementos configurables en kg: barra 2.5, mancuernas 2 desde 10 kg (por debajo, 1 fijo), máquina 5, polea 2.5, lastre 2.5 y asistencia 5 (spec 014). Las libras quedan fuera de v1.0; si llegan, serán por ejercicio | P1 |
+| RF-51 | Umbral de dolor lumbar configurable de 1 a 3 (por defecto 3): puede ser más estricto, nunca más permisivo | P1 |
 | RF-52 | Tema de color de acento (3 opciones) | P2 |
 
 ---
@@ -149,13 +149,14 @@ Prioridad: **P0** imprescindible · **P1** importante · **P2** deseable.
 Entrada: las últimas sesiones del ejercicio y el rango de repeticiones objetivo `[min, max]`.
 
 1. **Subir peso** si en la última sesión se completaron todas las series objetivo con `reps >= max` y `RIR >= 1`.
-   - Incremento: `+2.5%` redondeado al incremento mínimo del equipo (barra 2.5 kg, mancuerna 2 kg, máquina 5 kg), nunca menos que un paso.
+   - Incremento: `+2.5%` redondeado al incremento mínimo del equipo (barra 2.5 kg, mancuerna 2 kg, máquina 5 kg), nunca menos que un paso. Los pasos se cambian en Ajustes (RF-50); los de este texto son los de por defecto. Si el peso no es múltiplo del paso, un paso es ir al múltiplo más cercano en esa dirección (RN-PRG-27). Las mancuernas van de 1 en 1 kg hasta 10 kg y de 2 en 2 a partir de ahí, al subir y al bajar (RN-PRG-18).
    - Mensaje: "Sube a X kg. La última vez hiciste N × M con Y kg, el tope del rango."
 2. **Mantener peso** si no se llegó al tope en todas las series: "Mantén X kg hasta llegar a N × M".
 3. **Bajar peso** un 5% si `reps < min` en 2 sesiones seguidas con el mismo peso, o un 10% si el dolor lumbar superó el umbral en una sesión que incluyó ese ejercicio; siempre al menos un paso del equipo (redondeo en RN-PRG-11).
 4. **Sin historial:** primera sesión con RIR 3-4 y sin sugerencia numérica.
 5. **Dominadas y fondos** (peso corporal, con asistencia negativa o lastre): mismas reglas, pero el peso se mueve por pasos fijos en lugar de porcentajes: 5 kg de asistencia y 2.5 kg de lastre (RN-PRG-14). Al llegar al tope en todas las series se quita asistencia o se añade lastre, y se vuelve al inicio del rango.
 6. **Ejercicios sin peso** (dead bug en repeticiones; plancha y pallof isométrico en segundos): +1 repetición o +5 s por serie hasta el tope del rango, y mantener en el tope (RN-PRG-12).
+7. **Un cambio a la vez:** si toca subir el peso pero hoy hay más series que las hechas la última vez, se mantiene el peso: "Mantén X kg. Hoy pasas de N a M series: primero más series, después más peso." Nunca impide bajar (RN-PRG-08).
 
 ### 6.2 Dolor lumbar
 
@@ -167,7 +168,7 @@ Entrada: las últimas sesiones del ejercicio y el rango de repeticiones objetivo
 
 Reglas adicionales:
 
-- Las bandas 0-3 / 4-6 / 7-10 y sus mensajes son **fijos**: no cambian con el umbral configurable (RF-51), que solo decide el aviso persistente.
+- Las bandas 0-3 / 4-6 / 7-10 y sus mensajes son **fijos**: no cambian con el umbral configurable (RF-51). El umbral decide el aviso persistente, la bajada de carga por dolor (§6.1.3) y la descarga recomendada (§6.3).
 - Si el dolor supera el umbral **2 sesiones seguidas**, o sube durante **3 sesiones seguidas** (3 últimas lecturas estrictamente crecientes, la última > 0), mostrar aviso persistente en Hoy.
 - Hoy también muestra el aviso cuando la **última lectura** está en Atención o Alerta (≥ 4) o tiene banderas rojas, para recordar la acción de su mensaje en la sesión siguiente. Es un solo aviso; su texto depende de la causa.
 - **Banderas rojas** (casilla opcional al cerrar): dolor que baja por la pierna, hormigueo o adormecimiento, debilidad en el pie, problemas de control de vejiga o intestino. Si se marca alguna, mostrar un mensaje destacado para consultar a un médico (urgencias si hay problema de vejiga o intestino) y no sugerir progresión.
@@ -213,7 +214,7 @@ Barra inferior con **Hoy**, **Historial**, **Progreso** y **Ajustes** (v1.1 aña
 
 | Pantalla | Ruta | Contenido |
 |---|---|---|
-| Hoy | `/` | Fecha y semana; aviso persistente de dolor (§6.2); tarjeta "Tu sesión de hoy" con la sesión, duración estimada, bloque, RIR, estado de la última molestia lumbar, "Hoy subes" (ejercicios con sugerencia de subida) y "Empezar sesión"; desplegable con los ejercicios del día (series × repeticiones, sin cargas); tira "Esta semana" con el avance; "Otra sesión de esta semana". Un día real admite una sola sesión cerrada: si hoy ya hay una, "Hoy" y la vista previa no ofrecen "Empezar sesión" y lo dicen (spec 005b, RN-TRN-27). Con una sesión en curso, la tarjeta pasa a "Sesión en curso": tiempo, avance, tiempo restante, "Vas en", "Continuar sesión" y "Descartar sesión" (spec 003) |
+| Hoy | `/` | Fecha y semana; aviso persistente de dolor (§6.2); recordatorio de respaldo (RF-42, spec 014); tarjeta "Tu sesión de hoy" con la sesión, duración estimada, bloque, RIR, estado de la última molestia lumbar, "Hoy subes" (ejercicios con sugerencia de subida) y "Empezar sesión"; desplegable con los ejercicios del día (series × repeticiones, sin cargas); tira "Esta semana" con el avance; "Otra sesión de esta semana". Un día real admite una sola sesión cerrada: si hoy ya hay una, "Hoy" y la vista previa no ofrecen "Empezar sesión" y lo dicen (spec 005b, RN-TRN-27). Con una sesión en curso, la tarjeta pasa a "Sesión en curso": tiempo, avance, tiempo restante, "Vas en", "Continuar sesión" y "Descartar sesión" (spec 003) |
 | Otro día de la semana | `/dia/:date` | Vista previa de una sesión de pesas de la semana actual distinta de hoy y "Empezar sesión" (spec 002) |
 | Sesión activa | `/sesion/:workoutId/:exerciseIndex` | Encabezado con salida, "Ejercicio N de M" (menú de ejercicios) y tiempo; aviso de salida (seguir, salir y continuar después, descartar); tarjeta del ejercicio compacta o completa (series, rango, RIR, consejo, alternativa); tabla de series (anterior, kg, reps, RIR, check); pie con "Siguiente: …", "Anterior" y "Siguiente" (spec 004); en el último ejercicio, "Terminar sesión", y en el aviso de salida, "Terminar y guardar lo hecho", ambos con al menos una serie hecha (spec 005); temporizador de descanso con la pantalla encendida mientras dura (spec 009). Fase 4: banner de sugerencia |
 | Continuar sesión | `/sesion/:workoutId` | Sin pantalla propia: redirige al primer ejercicio con series pendientes (o al último) (spec 002) |
@@ -222,7 +223,7 @@ Barra inferior con **Hoy**, **Historial**, **Progreso** y **Ajustes** (v1.1 aña
 | Plan (v1.1) | `/plan` | Bloques, semanas y plantillas; edición |
 | Historial | `/historial` | Sesiones guardadas, de la más reciente a la más antigua, agrupadas por semana del programa (número, bloque y fechas); cada fila con fecha, sesión, resumen y chip de dolor (spec 006) |
 | Detalle de una sesión | `/historial/:workoutId` | Solo lectura: nombre, fecha, día del plan si es otro, resumen, dolor lumbar y señales de alarma (sin consejos), ejercicios con sus series hechas ("Sin series" si no tiene) y notas. Se llega desde la lista y desde los días hechos de "Hoy" (spec 006) |
-| Ajustes | `/ajustes` | Respaldo ("Descargar respaldo" y "Restaurar respaldo" con vista previa y confirmación, spec 007; "Exportar series (CSV)", spec 008) y el aviso "la app no es un dispositivo médico" (spec 007). v1.0: unidades, incrementos, umbral de dolor, recordatorio y borrar datos |
+| Ajustes | `/ajustes` | Respaldo ("Descargar respaldo" y "Restaurar respaldo" con vista previa y confirmación, spec 007; "Exportar series (CSV)", spec 008) y el aviso "la app no es un dispositivo médico" (spec 007). Spec 014: último respaldo, incrementos, umbral de dolor y borrar datos |
 
 ### 7.3 Flujos principales
 

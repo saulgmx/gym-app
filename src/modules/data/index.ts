@@ -10,11 +10,16 @@ export function createData(deps: { db: Dexie; clock: Clock }): DataApi {
   return createDataService({ ...deps, parseEnvelope });
 }
 
+export { dataStores } from './infrastructure/schema';
+export { useBackupStatus } from './ui/hooks';
+
 export type { DataApi, PendingImport } from './application/service';
 export type {
+  BackupStatus,
   DataError,
   DataErrorCode,
   ImportPreview,
   InvalidModuleDataDetails,
   UnsupportedVersionDetails,
+  WipeSummary,
 } from './domain/types';

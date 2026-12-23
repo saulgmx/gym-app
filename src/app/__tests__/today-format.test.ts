@@ -4,6 +4,7 @@ import type { ID, Instant, LocalDate } from '@/shared/kernel';
 import { formatLongDate, formatShortDateTitle, formatWeekday } from '../format-date';
 import {
   END_DELOAD_DIALOG,
+  formatBackupNotice,
   formatCurrent,
   formatDeloadNotice,
   formatItemsDone,
@@ -321,5 +322,40 @@ describe('diálogos del deload (spec 011 §6.3)', () => {
       confirmLabel: 'Terminar descarga',
       cancelLabel: 'Seguir con la descarga',
     });
+  });
+});
+
+// Spec 014 §6 (T15): the backup reminder of "Hoy".
+describe('formatBackupNotice', () => {
+  const status = (reminder: 'overdue' | 'never' | null, lastExportAt: string | null) => ({
+    reminder,
+    lastExportAt: lastExportAt as Instant | null,
+    daysSince: null,
+    newerSessions: false,
+  });
+
+  it('AC-16, AC-17: el texto con la fecha y el de "nunca"', () => {
+    expect(
+      formatBackupNotice(status('overdue', '2026-11-20T21:00:00-06:00'), date('2026-12-22')),
+    ).toBe(
+      'Tu último respaldo es del 20 de noviembre. Descarga uno nuevo para no perder tus datos.',
+    );
+    expect(formatBackupNotice(status('never', null), date('2026-12-22'))).toBe(
+      'Llevas más de 30 días entrenando y no has hecho un respaldo en este teléfono.',
+    );
+  });
+
+  it('§6: con el año solo si no es el actual', () => {
+    expect(
+      formatBackupNotice(status('overdue', '2026-11-20T21:00:00-06:00'), date('2027-01-04')),
+    ).toBe(
+      'Tu último respaldo es del 20 de noviembre de 2026. Descarga uno nuevo para no perder tus datos.',
+    );
+  });
+
+  it('AC-16: sin recordatorio, null', () => {
+    expect(
+      formatBackupNotice(status(null, '2026-11-22T09:00:00-06:00'), date('2026-12-22')),
+    ).toBeNull();
   });
 });

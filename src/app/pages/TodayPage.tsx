@@ -1,4 +1,5 @@
 import { Suspense, use, useEffect, useRef, useState, type RefObject } from 'react';
+import { useBackupStatus } from '@/modules/data';
 import { useTodayPlan, useWeekPlan } from '@/modules/plan';
 import { PainNotice, usePainSummary } from '@/modules/health';
 import {
@@ -15,12 +16,14 @@ import { ConfirmDialog } from '@/shared/ui';
 import { useApp } from '../context';
 import { useToday } from '../hooks/useToday';
 import { ActiveSessionCard } from './today/ActiveSessionCard';
+import { BackupNotice } from './today/BackupNotice';
 import { DayCard } from './today/DayCard';
 import { DeloadNotice } from './today/DeloadNotice';
 import { DeloadStartButton } from './today/DeloadStartButton';
 import { ExerciseDetails } from './today/ExerciseDetails';
 import {
   END_DELOAD_DIALOG,
+  formatBackupNotice,
   formatDeloadNotice,
   formatRiseValue,
   formatStartDeloadDialog,
@@ -60,7 +63,7 @@ const offersEnd = (status: DeloadStatus | null) =>
   status !== null && formatDeloadNotice(status)?.action === 'end';
 
 function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
-  const { plan, training, health, progression, clock, ready } = useApp();
+  const { plan, training, health, progression, data, clock, ready } = useApp();
   use(ready);
   const date = useToday(clock);
   const weekStart = startOfIsoWeek(date);
@@ -84,11 +87,19 @@ function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | nul
     active === null &&
     completed !== undefined &&
     !completed.some((w) => w.plannedFor === date || w.date === date);
-  const riseIds = pendingWorkout ? today.plannedItems.map((item) => item.exercise.id) : [];
-  const suggestions = useSuggestions(progression, riseIds);
+  const riseRequests = pendingWorkout
+    ? today.plannedItems.map(({ exercise, plannedSets }) => ({
+        exerciseId: exercise.id,
+        plannedSets, // RN-PRG-08; with the deload already applied (RN-PRG-23)
+      }))
+    : [];
+  const suggestions = useSuggestions(progression, riseRequests);
   // Spec 011 (plan §6.5): "Hoy" waits for the deload state too, since the notice goes above the
   // card; an error gives null and shows nothing of the deload (AC-29).
   const deload = useDeloadStatus(progression, date);
+  // Spec 014 (plan §6.9): waited for too, so the reminder never moves "Empezar sesión" when it
+  // appears (P-6). null: it could not be read, and "Hoy" shows no reminder (AC-23).
+  const backup = useBackupStatus(data, date);
   const [dialog, setDialog] = useState<{ open: boolean; kind: 'start' | 'end' }>({
     open: false,
     kind: 'start',
@@ -116,7 +127,8 @@ function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | nul
     !completed ||
     !pain ||
     doneView === undefined ||
-    deload === undefined
+    deload === undefined ||
+    backup === undefined
   ) {
     return null;
   }
@@ -141,6 +153,7 @@ function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | nul
 
   // D2 shows nothing of the deload, as the pain notice (spec 011 §6.5).
   const notice = deload ? formatDeloadNotice(deload) : null; // only drawn outside D2
+  const reminder = backup ? formatBackupNotice(backup, date) : null; // the same
   const showStart = !active && deload !== null && offersStart(deload);
   const dialogText =
     dialog.kind === 'end' ? END_DELOAD_DIALOG : formatStartDeloadDialog(manualWindow(date).to);
@@ -176,7 +189,7 @@ function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | nul
         <ActiveSessionCard view={active} today={date} />
       ) : (
         <>
-          {(pain.notice ?? notice) && (
+          {(pain.notice ?? notice ?? reminder) && (
             <div className={noticeStyles.notices}>
               {pain.notice && <PainNotice notice={pain.notice} />}
               {/* Spec 011 §6.1: below the pain notice, which is the safety signal (P-1). */}
@@ -190,6 +203,8 @@ function TodayContent({ heading }: { heading: RefObject<HTMLHeadingElement | nul
                   }}
                 />
               )}
+              {/* Spec 014 AC-21: the last one, since it is not about today's training. */}
+              {reminder && <BackupNotice message={reminder} />}
             </div>
           )}
           <DayCard

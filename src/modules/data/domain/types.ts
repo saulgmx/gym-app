@@ -38,6 +38,26 @@ export interface Envelope {
   modules: Record<string, { version: number; data: unknown }>;
 }
 
+/** The only row of dataMeta: this device's last delivered backup (RN-DAT-06). */
+export interface DataMeta {
+  id: 'singleton';
+  lastExportAt: Instant;
+}
+
+/** RN-DAT-06. */
+export interface BackupStatus {
+  lastExportAt: Instant | null;
+  daysSince: number | null; // calendar days, never negative; null without a backup
+  reminder: 'overdue' | 'never' | null;
+  newerSessions: boolean; // a completed session finished after lastExportAt
+}
+
+/** What wiping deletes, for the confirmation (RN-DAT-07). */
+export interface WipeSummary {
+  completedWorkouts: number;
+  doneSets: number; // of the completed workouts
+}
+
 /** RN-DAT-13. */
 export interface ImportPreview {
   exportedAt: Instant;

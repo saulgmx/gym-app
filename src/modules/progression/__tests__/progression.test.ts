@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   daysBetween,
@@ -12,7 +12,8 @@ import {
 } from '@/shared/kernel';
 import { createProgression, progressionStores, type ProgressionDeps } from '..';
 import { toPrefill } from '../application/service';
-import type { ProgressionSettings, Suggestion } from '../domain/types';
+import { DEFAULT_STEPS } from '../domain/steps';
+import type { ProgressionSettings, ProgressionSteps, Suggestion } from '../domain/types';
 
 // Tests may not import other modules (ADR-0008): their types come from what the API takes.
 type Exercise = Awaited<ReturnType<ProgressionDeps['plan']['getExercises']>>[number];
@@ -259,8 +260,15 @@ const benchTop = (workoutId = 'w-bench') =>
     [60, 10, 2],
   ]);
 
-const get = async (p: ReturnType<typeof setup>['progression'], key: ID): Promise<Suggestion> => {
-  const s = await p.getSuggestion(key);
+/** Requests without today's sets: RN-PRG-08 does not apply. */
+const asked = (...ids: ID[]) => ids.map((exerciseId) => ({ exerciseId, plannedSets: null }));
+
+const get = async (
+  p: ReturnType<typeof setup>['progression'],
+  key: ID,
+  plannedSets: number | null = null,
+): Promise<Suggestion> => {
+  const s = await p.getSuggestion(key, plannedSets);
   if (!s) throw new Error(`no suggestion for ${key}`);
   return s;
 };
@@ -274,7 +282,7 @@ describe('getSuggestions: lecturas en lote (contrato §4)', () => {
       },
     });
 
-    const result = await progression.getSuggestions([BENCH.id, DEAD_BUG.id, PRESS.id]);
+    const result = await progression.getSuggestions(asked(BENCH.id, DEAD_BUG.id, PRESS.id));
 
     expect([...result.keys()]).toEqual([BENCH.id, DEAD_BUG.id, PRESS.id]);
     expect(calls.getExercises).toHaveLength(1);
@@ -309,21 +317,21 @@ describe('getSuggestions: lecturas en lote (contrato §4)', () => {
 
   it('un ID desconocido queda fuera del Map y no lee su historial', async () => {
     const { progression, calls } = setup();
-    const result = await progression.getSuggestions([id('unknown'), BENCH.id]);
+    const result = await progression.getSuggestions(asked(id('unknown'), BENCH.id));
     expect([...result.keys()]).toEqual([BENCH.id]);
     expect(calls.getExerciseHistory.map(([e]) => e)).toEqual([BENCH.id]);
   });
 
   it('los IDs repetidos se leen una vez', async () => {
     const { progression, calls } = setup({ history: { bench: [benchTop()] } });
-    const result = await progression.getSuggestions([BENCH.id, BENCH.id]);
+    const result = await progression.getSuggestions(asked(BENCH.id, BENCH.id));
     expect(result.size).toBe(1);
     expect(calls.getExerciseHistory).toHaveLength(1);
   });
 
   it('sin historial en ningún ejercicio, getPainForWorkouts se llama una vez con []', async () => {
     const { progression, calls } = setup();
-    await progression.getSuggestions([BENCH.id, PRESS.id]);
+    await progression.getSuggestions(asked(BENCH.id, PRESS.id));
     expect(calls.getPainForWorkouts).toEqual([[]]);
   });
 
@@ -334,7 +342,7 @@ describe('getSuggestions: lecturas en lote (contrato §4)', () => {
       today: () => '2026-12-13' as LocalDate,
     };
     const { progression } = setup({ clock });
-    const result = await progression.getSuggestions([BENCH.id, PRESS.id]);
+    const result = await progression.getSuggestions(asked(BENCH.id, PRESS.id));
     expect([...result.values()].map((s) => s.computedAt)).toEqual([
       '2026-12-13T10:00:00.000-06:00',
       '2026-12-13T10:00:00.000-06:00',
@@ -345,17 +353,67 @@ describe('getSuggestions: lecturas en lote (contrato §4)', () => {
     const boom = new Error('storage');
     const { progression } = setup();
     const failing = setup({ fail: { getExercises: boom, getPainSummary: boom } }).progression;
-    await expect(failing.getSuggestions([BENCH.id])).rejects.toBe(boom);
-    await expect(failing.getSuggestion(BENCH.id)).rejects.toBe(boom);
-    await expect(failing.suggestionProvider.getPrefill(BENCH.id)).rejects.toBe(boom);
+    await expect(failing.getSuggestions(asked(BENCH.id))).rejects.toBe(boom);
+    await expect(failing.getSuggestion(BENCH.id, null)).rejects.toBe(boom);
+    await expect(failing.suggestionProvider.getPrefill(BENCH.id, 3)).rejects.toBe(boom);
     // The healthy instance still answers.
-    await expect(progression.getSuggestion(BENCH.id)).resolves.not.toBeNull();
+    await expect(progression.getSuggestion(BENCH.id, null)).resolves.not.toBeNull();
   });
 
   it('un error de historial también se propaga', async () => {
     const boom = new Error('history');
     const { progression } = setup({ fail: { getExerciseHistory: boom } });
-    await expect(progression.getSuggestions([BENCH.id])).rejects.toBe(boom);
+    await expect(progression.getSuggestions(asked(BENCH.id))).rejects.toBe(boom);
+  });
+});
+
+describe('las series de hoy (RN-PRG-08, spec 010b)', () => {
+  const pressTop = session('w-press', PRESS.id, [
+    [100, 10, 1],
+    [100, 10, 1],
+  ]);
+  const world = { history: { bench: [benchTop()], [PRESS.id]: [pressTop] } };
+
+  it('getSuggestions: cada ejercicio con las suyas', async () => {
+    const { progression } = setup(world);
+    const rules = async (bench: number | null, press: number | null) => {
+      const result = await progression.getSuggestions([
+        { exerciseId: BENCH.id, plannedSets: bench },
+        { exerciseId: PRESS.id, plannedSets: press },
+      ]);
+      return [BENCH.id, PRESS.id].map((e) => result.get(e)?.reason.ruleId);
+    };
+    // Done: 3 of Press de banca and 2 of Prensa.
+    expect(await rules(3, 3)).toEqual(['RN-PRG-06', 'RN-PRG-08']);
+    expect(await rules(4, 2)).toEqual(['RN-PRG-08', 'RN-PRG-06']);
+    expect(await rules(null, null)).toEqual(['RN-PRG-06', 'RN-PRG-06']);
+  });
+
+  it('(r): con un ID repetido vale la primera petición', async () => {
+    const { progression, calls } = setup(world);
+    const kind = async (first: number, second: number) => {
+      const result = await progression.getSuggestions([
+        { exerciseId: BENCH.id, plannedSets: first },
+        { exerciseId: BENCH.id, plannedSets: second },
+      ]);
+      return result.get(BENCH.id)?.kind;
+    };
+    expect(await kind(4, 3)).toBe('hold');
+    expect(await kind(3, 4)).toBe('increase');
+    expect(calls.getExerciseHistory).toHaveLength(2);
+  });
+
+  it('getSuggestion y el prellenado las usan igual', async () => {
+    const { progression } = setup(world);
+    expect((await get(progression, BENCH.id, 3)).targetWeightKg).toBe(62.5);
+    expect((await get(progression, BENCH.id, 4)).targetWeightKg).toBe(60);
+    const prefill = (n: number) => progression.suggestionProvider.getPrefill(BENCH.id, n);
+    expect(await prefill(3)).toMatchObject({ weightKg: 62.5, tone: 'up' });
+    expect(await prefill(4)).toEqual({
+      weightKg: 60,
+      message: 'Mantén 60 kg. Hoy pasas de 3 a 4 series: primero más series, después más peso.',
+      tone: 'hold',
+    });
   });
 });
 
@@ -376,7 +434,7 @@ describe('getSuggestion: entrada del dominio', () => {
 
   it('ID desconocido → null', async () => {
     const { progression } = setup();
-    expect(await progression.getSuggestion(id('unknown'))).toBeNull();
+    expect(await progression.getSuggestion(id('unknown'), null)).toBeNull();
   });
 
   it('AC-1: sin historial → first_time', async () => {
@@ -554,7 +612,7 @@ describe('getSuggestion: dolor', () => {
 describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
   it('increase → peso objetivo, el mensaje y tone up, sin reps', async () => {
     const { progression } = setup({ history: { bench: [benchTop()] } });
-    const prefill = await progression.suggestionProvider.getPrefill(BENCH.id);
+    const prefill = await progression.suggestionProvider.getPrefill(BENCH.id, 3);
     expect(prefill).toEqual({
       weightKg: 62.5,
       message: 'Sube a 62.5 kg. La última vez hiciste 3 × 10 con 60 kg, el tope del rango.',
@@ -574,7 +632,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
         ],
       },
     });
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: 60,
       tone: 'hold',
     });
@@ -582,7 +640,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
 
   it('decrease → tone down', async () => {
     const { progression } = setup({ history: { bench: [benchTop('w2')] }, pains: [pain('w2', 5)] });
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: 52.5,
       tone: 'down',
     });
@@ -592,7 +650,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
     const { progression } = setup({
       history: { 'dead-bug': [session('w', DEAD_BUG.id, [[null, 8, 2]], { range: [8, 10] })] },
     });
-    expect(await progression.suggestionProvider.getPrefill(DEAD_BUG.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(DEAD_BUG.id, 3)).toMatchObject({
       weightKg: null,
       tone: 'up',
     });
@@ -600,7 +658,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
 
   it('first_time → sin peso y tone neutral', async () => {
     const { progression } = setup();
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: null,
       tone: 'neutral',
     });
@@ -611,7 +669,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
       history: { bench: [benchTop()] },
       latest: pain('other', 8),
     });
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toMatchObject({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toMatchObject({
       weightKg: null,
       tone: 'blocked',
     });
@@ -619,7 +677,7 @@ describe('suggestionProvider.getPrefill (RN-PRG-16)', () => {
 
   it('ID desconocido → null', async () => {
     const { progression } = setup();
-    expect(await progression.suggestionProvider.getPrefill(id('unknown'))).toBeNull();
+    expect(await progression.suggestionProvider.getPrefill(id('unknown'), 3)).toBeNull();
   });
 
   it('deload → tone neutral, con su peso', () => {
@@ -1055,6 +1113,123 @@ describe('endManualDeload (RN-PRG-22, caso (p))', () => {
   });
 });
 
+const withStep = (increments: Partial<ProgressionSteps['incrementsKg']>): ProgressionSteps => ({
+  ...DEFAULT_STEPS,
+  incrementsKg: { ...DEFAULT_STEPS.incrementsKg, ...increments },
+});
+
+describe('getSteps y moveStep (RN-PRG-28)', () => {
+  it('AC-1: sin fila, o con una fila sin steps, los pasos por defecto', async () => {
+    const { progression, putManual } = setup();
+    expect(await progression.getSteps()).toEqual(DEFAULT_STEPS);
+    await putManual('2027-02-01');
+    expect(await progression.getSteps()).toEqual(DEFAULT_STEPS);
+  });
+
+  it('AC-2: el primer moveStep guarda los seis pasos y devuelve los nuevos', async () => {
+    const { progression, rows } = setup();
+    const moved = await progression.moveStep('machine', 'up');
+    expect(moved).toEqual(withStep({ machine: 10 }));
+    expect(await rows()).toEqual([{ id: 'singleton', steps: withStep({ machine: 10 }) }]);
+    expect(await progression.getSteps()).toEqual(moved);
+  });
+
+  it('mueve la asistencia, también hacia abajo', async () => {
+    const { progression } = setup();
+    expect(await progression.moveStep('assistance', 'down')).toEqual({
+      ...DEFAULT_STEPS,
+      assistanceStepKg: 2.5,
+    });
+  });
+
+  it('(i) en un extremo no cambia ni escribe', async () => {
+    const { progression, putRow, rows, db } = setup();
+    const steps = withStep({ barbell: 1, machine: 10 });
+    await putRow({ id: 'singleton', steps });
+    const written = vi.fn();
+    db.table('progressionSettings').hook('updating', written);
+    db.table('progressionSettings').hook('creating', written);
+
+    expect(await progression.moveStep('barbell', 'down')).toEqual(steps);
+    expect(await progression.moveStep('machine', 'up')).toEqual(steps);
+
+    expect(written).not.toHaveBeenCalled();
+    expect(await rows()).toEqual([{ id: 'singleton', steps }]);
+  });
+
+  it('(j) dos toques rápidos: 2 → 2.5 → 5, sin perder uno', async () => {
+    const { progression } = setup();
+    await Promise.all([
+      progression.moveStep('dumbbell', 'up'),
+      progression.moveStep('dumbbell', 'up'),
+    ]);
+    expect((await progression.getSteps()).incrementsKg.dumbbell).toBe(5);
+  });
+
+  it('(k) moveStep conserva el deload manual', async () => {
+    const { progression, putManual, rows } = setup();
+    await putManual('2027-02-01');
+    await progression.moveStep('cable', 'up');
+    expect(await rows()).toEqual([
+      { id: 'singleton', manualDeloadFrom: '2027-02-01', steps: withStep({ cable: 5 }) },
+    ]);
+  });
+
+  it('(k) activar y terminar el deload conservan los pasos', async () => {
+    const { progression, putRow, rows } = setup();
+    const steps = withStep({ machine: 10 });
+    await putRow({ id: 'singleton', steps });
+    expect((await progression.startManualDeload(date(WED))).ok).toBe(true);
+    expect(await rows()).toEqual([{ id: 'singleton', manualDeloadFrom: WED, steps }]);
+    expect((await progression.endManualDeload(date(WED))).ok).toBe(true);
+    expect(await rows()).toEqual([{ id: 'singleton', steps }]);
+  });
+
+  it('un fallo de la base rechaza en las dos', async () => {
+    const { progression, db } = setup();
+    db.close();
+    await expect(progression.getSteps()).rejects.toThrow(/closed/i);
+    await expect(progression.moveStep('barbell', 'up')).rejects.toThrow(/closed/i);
+  });
+});
+
+describe('getSuggestions con los pasos guardados (RN-PRG-28)', () => {
+  const pressTop = session(
+    'w-press',
+    PRESS.id,
+    [
+      [100, 12, 2],
+      [100, 12, 2],
+    ],
+    { range: [8, 12] },
+  );
+
+  it('AC-4: Máquina en 10 → Prensa de 100 a 110 kg, también en el prellenado', async () => {
+    const { progression, putRow } = setup({ history: { [PRESS.id]: [pressTop] } });
+    expect((await get(progression, PRESS.id)).targetWeightKg).toBe(105);
+    await putRow({ id: 'singleton', steps: withStep({ machine: 10 }) });
+    expect(await get(progression, PRESS.id)).toMatchObject({
+      kind: 'increase',
+      targetWeightKg: 110,
+      headline: 'Sube a 110 kg.',
+    });
+    expect((await progression.suggestionProvider.getPrefill(PRESS.id, 2))?.weightKg).toBe(110);
+  });
+
+  it('una sola lectura de progressionSettings por llamada, con el deload manual y los pasos', async () => {
+    const { progression, putRow, db } = setup({ history: { [PRESS.id]: [pressTop] } });
+    await putRow({
+      id: 'singleton',
+      manualDeloadFrom: date('2027-02-01'),
+      steps: withStep({ machine: 10 }),
+    });
+    const read = vi.fn((row: unknown) => row);
+    db.table('progressionSettings').hook('reading', read);
+    await progression.getSuggestions(asked(BENCH.id, PRESS.id));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('getSuggestions con deload (RN-PRG-02, caso (r))', () => {
   const at = (instant: string) => fixedClock(`${instant}T10:00:00.000-06:00`);
 
@@ -1094,7 +1269,7 @@ describe('getSuggestions con deload (RN-PRG-02, caso (r))', () => {
     });
     await putManual('2027-02-01');
     expect((await get(progression, BENCH.id)).kind).toBe('deload');
-    expect(await progression.suggestionProvider.getPrefill(BENCH.id)).toEqual({
+    expect(await progression.suggestionProvider.getPrefill(BENCH.id, 3)).toEqual({
       weightKg: 60,
       message: 'Semana de descarga: mantén 60 kg, haz la mitad de las series con RIR 4.',
       tone: 'neutral',
@@ -1144,14 +1319,14 @@ describe('getSuggestions con deload (RN-PRG-02, caso (r))', () => {
     };
     const { progression, putManual } = setup({ clock });
     await putManual('2027-02-01');
-    await progression.getSuggestions([BENCH.id, PRESS.id]);
+    await progression.getSuggestions(asked(BENCH.id, PRESS.id));
     expect(todays).toBe(1);
   });
 
   it('si falla la posición, falla la sugerencia entera (RN-TRN-16 la atrapa en training)', async () => {
     const boom = new Error('position');
     const { progression } = setup({ fail: { getPosition: boom } });
-    await expect(progression.getSuggestion(BENCH.id)).rejects.toBe(boom);
+    await expect(progression.getSuggestion(BENCH.id, null)).rejects.toBe(boom);
   });
 });
 

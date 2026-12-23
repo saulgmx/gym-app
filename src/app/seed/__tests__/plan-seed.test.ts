@@ -193,11 +193,11 @@ describe('seed real del plan', () => {
       expect(seeded).toEqual({ ok: true, value: undefined });
     });
 
-    it('15 semanas sin huecos ni solapes en 4 bloques, 11 plantillas y 36 ejercicios', () => {
+    it('15 semanas sin huecos ni solapes en 4 bloques, 11 plantillas y 39 ejercicios', () => {
       expect(seed.program.totalWeeks).toBe(15);
       expect(seed.blocks).toHaveLength(4);
       expect(seed.templates).toHaveLength(11);
-      expect(seed.exercises).toHaveLength(36);
+      expect(seed.exercises).toHaveLength(39);
       const weeks = seed.blocks.flatMap((b) =>
         Array.from({ length: b.endWeek - b.startWeek + 1 }, (_, i) => b.startWeek + i),
       );
@@ -214,6 +214,149 @@ describe('seed real del plan', () => {
 
     it('el resumen legible coincide con el escrito a mano desde docs/plan.md', () => {
       expect(summarize(seed)).toBe(expectedSummary);
+    });
+  });
+
+  describe('spec 010b AC-12: remo con apoyo de pecho', () => {
+    // The dumbbell row keeps the ID of the first seed, and with it the recorded history.
+    const DUMBBELL_ROW = '01a1e960-d614-76df-870e-8f81deb86789';
+    const MACHINE_ROW = '01a1e960-d614-7846-83c2-5c38e0cacb1d';
+
+    it('las 4 plantillas llevan mancuernas como principal y máquina como alternativa', () => {
+      const rows = seed.templates.flatMap((t) =>
+        t.items
+          .filter((i) => [i.exerciseId, ...(i.alternatives ?? [])].includes(DUMBBELL_ROW))
+          .map((i) => [t.name, i.exerciseId, i.alternatives]),
+      );
+      expect(rows).toEqual(
+        ['Full body B', 'Torso A', 'Pull', 'Upper'].map((name) => [
+          name,
+          DUMBBELL_ROW,
+          [MACHINE_ROW],
+        ]),
+      );
+    });
+
+    it('solo se distinguen en el nombre y el equipo', () => {
+      const byId = (id: string) => seed.exercises.find((e) => e.id === id);
+      const shared = {
+        muscleGroup: 'back',
+        metric: 'weight',
+        lumbarRisk: 'low',
+        isPrimary: true,
+        restSeconds: [120, 180],
+      };
+      expect(byId(DUMBBELL_ROW)).toEqual({
+        ...shared,
+        id: DUMBBELL_ROW,
+        name: 'Remo con mancuernas y apoyo de pecho',
+        equipment: 'dumbbell',
+      });
+      expect(byId(MACHINE_ROW)).toEqual({
+        ...shared,
+        id: MACHINE_ROW,
+        name: 'Remo en máquina con apoyo de pecho',
+        equipment: 'machine',
+      });
+    });
+
+    it('10 ejercicios isPrimary (contrato de progression, decisión 17)', () => {
+      expect(seed.exercises.filter((e) => e.isPrimary)).toHaveLength(10);
+    });
+  });
+
+  describe('spec 010c: revisión del plan', () => {
+    // The lying curl keeps the ID of the first seed, and with it the recorded history.
+    const LYING_CURL = '01a1e960-d604-7a1e-9518-47742058fcb6';
+    const SEATED_CURL = '01a1e960-d604-7c35-a6e2-91b7f04d3c58';
+    const CHEST_PRESS = '01a1e960-d611-7e49-b1d7-3f8a62c05e94';
+    const exercise = (id: string) => seed.exercises.find((e) => e.id === id);
+    const template = (name: string) => {
+      const found = seed.templates.find((t) => t.name === name);
+      if (!found) throw new Error(`Missing ${name}`);
+      return found;
+    };
+
+    it('AC-2: el curl acostado conserva el ID y los dos ejercicios nuevos llevan el suyo', () => {
+      const curl = {
+        muscleGroup: 'hamstrings',
+        equipment: 'machine',
+        metric: 'weight',
+        lumbarRisk: 'low',
+        isPrimary: false,
+        restSeconds: [60, 90],
+      };
+      expect(exercise(LYING_CURL)).toEqual({
+        ...curl,
+        id: LYING_CURL,
+        name: 'Curl femoral acostado',
+      });
+      expect(exercise(SEATED_CURL)).toEqual({
+        ...curl,
+        id: SEATED_CURL,
+        name: 'Curl femoral sentado',
+      });
+      expect(exercise(CHEST_PRESS)).toEqual({
+        ...curl,
+        id: CHEST_PRESS,
+        name: 'Press de pecho en máquina',
+        muscleGroup: 'chest',
+        restSeconds: [120, 180],
+      });
+    });
+
+    it('AC-3: curl sentado como principal y acostado como alternativa en 6 plantillas', () => {
+      const curls = seed.templates.flatMap((t) =>
+        t.items
+          .filter((i) =>
+            [i.exerciseId, ...(i.alternatives ?? [])].some(
+              (id) => id === LYING_CURL || id === SEATED_CURL,
+            ),
+          )
+          .map((i) => [t.name, i.exerciseId, i.alternatives]),
+      );
+      expect(curls).toEqual(
+        ['Full body A', 'Full body B', 'Pierna A', 'Pierna B', 'Legs', 'Lower'].map((name) => [
+          name,
+          SEATED_CURL,
+          [LYING_CURL],
+        ]),
+      );
+    });
+
+    it('AC-4: un solo ejercicio pesado a dos piernas por sesión, con RIR 2 como mínimo', () => {
+      const heavy = seed.templates.flatMap((t) =>
+        t.items
+          .filter((i) =>
+            ['Prensa de piernas', 'Hack squat'].includes(exercise(i.exerciseId)?.name ?? ''),
+          )
+          .map((i) => ({ template: t.name, note: i.note })),
+      );
+      expect(heavy.map((h) => h.template)).toEqual([
+        'Full body A',
+        'Full body B',
+        'Pierna A',
+        'Pierna B',
+        'Legs',
+        'Lower',
+      ]);
+      for (const { template: name, note } of heavy) {
+        expect(note, name).toContain('RIR 2 como mínimo');
+      }
+    });
+
+    it('AC-6: series directas por semana de pecho, espalda e isquios', () => {
+      const weekly = (names: string[]) =>
+        ['chest', 'back', 'hamstrings'].map((muscle) =>
+          names
+            .flatMap((name) => template(name).items)
+            .filter((i) => exercise(i.exerciseId)?.muscleGroup === muscle)
+            .reduce((sum, i) => sum + i.sets[0], 0),
+        );
+      expect(weekly(['Full body A', 'Full body B', 'Full body A'])).toEqual([10, 10, 6]);
+      expect(weekly(['Full body B', 'Full body A', 'Full body B'])).toEqual([11, 11, 6]);
+      expect(weekly(['Torso A', 'Pierna A', 'Torso B', 'Pierna B'])).toEqual([10, 11, 7]);
+      expect(weekly(['Push', 'Pull', 'Legs', 'Upper', 'Lower'])).toEqual([14, 15, 7]);
     });
   });
 
@@ -254,12 +397,12 @@ describe('seed real del plan', () => {
   it('AC-11: series planificadas de Full body A en las semanas 1 y 2', async () => {
     const week1 = await workout('2026-11-16'); // Monday, week 1: factor 0.7
     expect(setsOf(week1, 'Prensa de piernas')).toBe(2);
-    expect(setsOf(week1, 'Curl femoral')).toBe(1);
+    expect(setsOf(week1, 'Curl femoral sentado')).toBe(1);
 
     const week2 = await workout('2026-11-25'); // Wednesday, week 2: Full body A, factor 1
     expect(week2.template.name).toBe('Full body A');
     expect(setsOf(week2, 'Prensa de piernas')).toBe(3);
-    expect(setsOf(week2, 'Curl femoral')).toBe(2);
+    expect(setsOf(week2, 'Curl femoral sentado')).toBe(2);
   });
 
   it('AC-12: RIR objetivo de las semanas 1, 2, 9, 10 y 15', async () => {

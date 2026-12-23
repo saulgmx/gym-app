@@ -8,6 +8,21 @@ import { createUuidV7Generator, type Clock, type LocalDate } from '@/shared/kern
 import { createRestSound } from './rest-sound';
 import { browserScreenWake } from './wake-lock';
 
+/** RN-DAT-07: plan's backup port, with the seed as what a fresh install holds, so data can wipe
+ *  without knowing plan (spec 014 plan §6.3). An invalid seed throws: ensureSeeded saw it first. */
+export function planPortWithSeed(planned: PlanApi, seed: unknown) {
+  return {
+    ...planned.dataPort,
+    initialData() {
+      const snapshot = planned.seedSnapshot(seed);
+      if (!snapshot.ok) {
+        throw new Error(`Plan seed rejected: ${snapshot.error.code}`, { cause: snapshot.error });
+      }
+      return snapshot.value;
+    },
+  };
+}
+
 // Composition root (architecture §5.3): instantiates modules and wires ports, DataPorts and
 // subscriptions. `ready` settles when the plan seed is loaded (spec 001 plan §5).
 export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: unknown }) {
@@ -58,8 +73,10 @@ export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: un
     },
   };
   const suggestions: SuggestionProvider = {
-    getPrefill: (exerciseId) =>
-      progression ? progression.suggestionProvider.getPrefill(exerciseId) : Promise.resolve(null),
+    getPrefill: (exerciseId, plannedSets) =>
+      progression
+        ? progression.suggestionProvider.getPrefill(exerciseId, plannedSets)
+        : Promise.resolve(null),
   };
   const training = createTraining({
     db,
@@ -73,7 +90,7 @@ export function compose({ db, clock, seed }: { db: Dexie; clock: Clock; seed: un
 
   // Spec 007: each module with data registers its backup port (architecture §7.4, RN-DAT-04).
   const data = createData({ db, clock });
-  data.registerDataPort(planned.dataPort);
+  data.registerDataPort(planPortWithSeed(planned, seed));
   data.registerDataPort(training.dataPort);
   data.registerDataPort(health.dataPort);
   data.registerDataPort(progression.dataPort); // spec 011, RN-PRG-24

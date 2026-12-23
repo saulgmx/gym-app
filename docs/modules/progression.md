@@ -4,7 +4,7 @@
 
 ## 1. Responsabilidad
 
-Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload, la mejor serie de cada semana del programa (pantalla "Progreso", spec 012) y el volumen semanal por músculo. Las sugerencias se **calculan al leerlas** desde el historial de `training` y el dolor de `health`; no se guardan (spec 010, decisión 12); el estado de deload, también (spec 011). Lo único que guarda es el deload manual (spec 011); la 014 añade sus ajustes a la misma fila.
+Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload, la mejor serie de cada semana del programa (pantalla "Progreso", spec 012) y el volumen semanal por músculo. Las sugerencias se **calculan al leerlas** desde el historial de `training` y el dolor de `health`; no se guardan (spec 010, decisión 12); el estado de deload, también (spec 011). Lo único que guarda es el deload manual (spec 011) y los incrementos (spec 014), en la misma fila.
 
 **Pruebas primero** (P-5): cada regla RN-PRG se implementa después de su prueba.
 
@@ -15,16 +15,14 @@ Calcula qué cargar la próxima vez en cada ejercicio, cuándo sugerir deload, l
 | `progressionSettings` | `id` (`'singleton'`) | Deload manual (spec 011); incrementos por equipo y paso de asistencia (spec 014) |
 
 ```ts
-interface ProgressionSettings {             // spec 011: solo id y manualDeloadFrom
+interface ProgressionSettings {
   id: 'singleton';
-  manualDeloadFrom?: LocalDate;              // RN-PRG-22; sin el campo = sin deload manual
-  // spec 014, con su versión del DataPort:
-  // incrementsKg: Record<Equipment, number>;   // por defecto barbell 2.5, dumbbell 2, machine 5, cable 2.5, bodyweight 2.5 (lastre)
-  // assistanceStepKg: number;                  // por defecto 5: paso de la asistencia en Dominadas y Fondos (RN-PRG-14)
+  manualDeloadFrom?: LocalDate;              // RN-PRG-22; sin el campo = sin deload manual (spec 011)
+  steps?: ProgressionSteps;                  // RN-PRG-28; sin el campo = DEFAULT_STEPS (spec 014)
 }
 ```
 
-Hasta que Ajustes los haga configurables (RF-50, spec 014), los incrementos y el paso de asistencia son constantes del dominio (P-7), como el umbral de dolor en `health`. La tabla llega con la spec 011 (base v4), solo con `manualDeloadFrom`; una tabla vacía es lo mismo que una fila sin el campo. Activar escribe la fila con el campo y terminar la reescribe sin él, en vez de borrarla (spec 011 plan §6.2).
+Una tabla vacía es lo mismo que una fila sin campos. Cada operación cambia solo su campo y conserva el otro: activar, terminar y `moveStep` leen y escriben la fila en una transacción. El primer `moveStep` guarda los seis pasos. El paso de 1 kg de las mancuernas ligeras (RN-PRG-18) sigue siendo una constante del dominio. Añadir `steps` no cambia el esquema de Dexie.
 
 ## 3. Modelo de dominio
 
@@ -74,9 +72,11 @@ interface SessionInput {
   plannedSets: number;
   sets: readonly SessionSet[];      // solo las hechas, por setNumber
 }
-interface ProgressionSteps {        // constantes del dominio hasta la spec 014
-  incrementsKg: Record<Equipment, number>;
-  assistanceStepKg: number;
+type StepKg = 1 | 1.25 | 2 | 2.5 | 5 | 10;      // STEP_OPTIONS, en este orden (RN-PRG-28)
+type StepName = Equipment | 'assistance';      // 'bodyweight' es el lastre
+interface ProgressionSteps {        // de Ajustes; por defecto DEFAULT_STEPS (spec 014)
+  incrementsKg: Record<Equipment, StepKg>;
+  assistanceStepKg: StepKg;
 }
 
 function suggest(input: {
@@ -89,6 +89,7 @@ function suggest(input: {
   };
   steps: ProgressionSteps;
   deload: boolean;                           // deload activo (RN-PRG-02, 20); la API lo calcula desde la spec 011
+  plannedSetsToday: number | null;           // RN-PRG-08; null = lectura sin sesión asociada
   now: Instant;
 }): Suggestion;
 ```
@@ -160,7 +161,7 @@ function defaultExerciseId(input: {        // RN-PRG-26
 
 ## 4. API pública (`index.ts`)
 
-Lo que construyen la spec 010 (plan §6.2) y la 011 (plan §6.3 y §6.4). Lo demás entra con su spec: `getSettings` y `updateSettings` (014), `getWeeklyVolume` (v1.1) y `NextSessionList` (spec de "Para la próxima sesión").
+Lo que construyen la spec 010 (plan §6.2) y la 011 (plan §6.3 y §6.4). La 014 añade `getSteps` y `moveStep` (plan §6.2). Lo demás entra con su spec: `getWeeklyVolume` (v1.1) y `NextSessionList` (spec de "Para la próxima sesión").
 
 ```ts
 export function createProgression(deps: {
@@ -179,15 +180,20 @@ export type ProgressionErrorCode =
   | 'progression/no-manual-deload'        // RN-PRG-22
   | 'progression/invalid-backup';         // RN-PRG-24
 
+// plannedSets: las series planificadas de hoy (RN-PRG-08); null si la lectura no es de una sesión. Obligatorio (spec 010b plan §6.1).
+interface SuggestionRequest { exerciseId: ID; plannedSets: number | null }
+
 interface ProgressionApi {
-  getSuggestion(exerciseId: ID): Promise<Suggestion | null>;          // null si el ejercicio no está en el catálogo
-  getSuggestions(exerciseIds: ID[]): Promise<Map<ID, Suggestion>>;    // sin los que no están en el catálogo
+  getSuggestion(exerciseId: ID, plannedSets: number | null): Promise<Suggestion | null>;   // null si el ejercicio no está en el catálogo
+  getSuggestions(requests: readonly SuggestionRequest[]): Promise<Map<ID, Suggestion>>;    // sin los que no están en el catálogo
   suggestionProvider: SuggestionProvider;                             // implementa el puerto de training (RN-PRG-16)
   getDeloadStatus(today: LocalDate): Promise<DeloadStatus>;           // RN-PRG-20, 21
   isManualDeloadActive(date: LocalDate): Promise<boolean>;            // RN-PRG-22, para el plan decorado de compose (RN-PRG-23)
   startManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;  // RN-PRG-22
   endManualDeload(today: LocalDate): Promise<Result<DeloadStatus, ProgressionError>>;    // RN-PRG-22
   dataPort: DataPort<ProgressionBackup>;                              // RN-PRG-24
+  getSteps(): Promise<ProgressionSteps>;                              // RN-PRG-28; DEFAULT_STEPS sin fila (spec 014)
+  moveStep(step: StepName, direction: 'up' | 'down'): Promise<ProgressionSteps>;   // al valor vecino de STEP_OPTIONS; en un extremo no cambia
   getProgress(today: LocalDate): Promise<Progress>;                   // RN-PRG-25, 26 (spec 012)
 }
 interface ExerciseProgress { exercise: Exercise; weeks: WeeklyBest[] }   // weeks nunca vacío
@@ -199,8 +205,8 @@ type ProgressionBackup = { settings: ProgressionSettings | null };
 
 // Hooks (useLiveQuery): undefined mientras cargan o mientras el resultado es de otra clave.
 // No lanzan: un error se registra con console.error y da null o un Map vacío (spec 010 §6.4).
-export function useSuggestion(progression: ProgressionApi, exerciseId: ID): Suggestion | null | undefined;
-export function useSuggestions(progression: ProgressionApi, exerciseIds: ID[]): Map<ID, Suggestion> | undefined;
+export function useSuggestion(progression: ProgressionApi, exerciseId: ID, plannedSets: number | null): Suggestion | null | undefined;
+export function useSuggestions(progression: ProgressionApi, requests: readonly SuggestionRequest[]): Map<ID, Suggestion> | undefined;
 export function useDeloadStatus(progression: ProgressionApi, today: LocalDate): DeloadStatus | null | undefined;  // spec 011
 // useProgress sí lanza sus errores en el render (spec 012 AC-36): la pantalla no tiene nada que mostrar sin él.
 export function useProgress(progression: ProgressionApi, today: LocalDate): Progress | undefined;                  // spec 012
@@ -208,19 +214,23 @@ export { SuggestionBanner } from './ui';                              // ({ sugg
 export { manualWindow } from './domain';                              // RN-PRG-22; "Hoy" la usa para la fecha del diálogo de activar (spec 011 T15)
 export { beats } from './domain';                                     // RN-PRG-21; "Mejor marca" de "Progreso" (spec 012 T19)
 
-// Después: getSettings, updateSettings (014); getWeeklyVolume (v1.1); NextSessionList.
+// Spec 014. No lanza: registra el error y da null, para que Ajustes conserve el respaldo aunque esto falle.
+export function useSteps(progression: ProgressionApi): ProgressionSteps | null | undefined;
+export { STEP_OPTIONS } from './domain';                              // para deshabilitar los extremos
+
+// Después: getWeeklyVolume (v1.1); NextSessionList.
 ```
 
-- **Lecturas en lote** (`getSuggestions`): una llamada a `plan.getExercises`, una a `health.getPainSummary`, un `training.getExerciseHistory(id, { limit: 5 })` por ejercicio en paralelo y un solo `health.getPainForWorkouts` con el `history[0]` de cada ejercicio. `getSuggestion` es el mismo cálculo con un ejercicio. `deload` es la parte **activa** del estado (RN-PRG-20, caso (r) de §6.2): `plan.getPosition(clock.today()).isDeloadWeek` o el deload manual vigente, leídos junto con el catálogo; sin estancamiento ni dolor, para que la sugerencia no dependa de las lecturas pesadas. `steps` son las constantes del dominio hasta la 014.
-- **Detalle de las lecturas** (T9, decisión 12): con `[]` devuelve un `Map` vacío sin leer nada. Los IDs repetidos se leen una vez. El catálogo y el resumen de dolor se leen juntos primero, y el historial solo de los ejercicios que están en el catálogo. `getPainForWorkouts` se llama siempre una vez, con los `history[0]` que haya (con `[]` si ninguno tiene historial; `health` responde sin leer). `lastSessionLevel` es el `level` de la entrada de `history[0]`, o `null` sin entrada; `latest` es `PainSummary.latest` (`level` y `redFlags`) o `null`. Un solo `clock.now()` por llamada: todas las sugerencias del lote tienen el mismo `computedAt`. Las series pasan al dominio con `weightKg`, `reps`, `rir` e `isExtra`.
-- **Prellenado** (`suggestionProvider.getPrefill`, RN-PRG-16): `weightKg` según RN-PRG-16; `message` = el de la sugerencia; `tone`: `increase` y `add_rep` → `up`, `hold` → `hold`, `decrease` → `down`, `first_time` y `deload` → `neutral`, `blocked` → `blocked`; `reps` sin definir (`training` no lo usa). Un ejercicio que no está en el catálogo → `null`. Los errores no se atrapan aquí: los atrapa `training` (RN-TRN-16).
+- **Lecturas en lote** (`getSuggestions`): una llamada a `plan.getExercises`, una a `health.getPainSummary`, un `training.getExerciseHistory(id, { limit: 5 })` por ejercicio en paralelo y un solo `health.getPainForWorkouts` con el `history[0]` de cada ejercicio. `getSuggestion` es el mismo cálculo con un ejercicio. `deload` es la parte **activa** del estado (RN-PRG-20, caso (r) de §6.2): `plan.getPosition(clock.today()).isDeloadWeek` o el deload manual vigente, leídos junto con el catálogo; sin estancamiento ni dolor, para que la sugerencia no dependa de las lecturas pesadas. `steps` sale de la misma lectura de `progressionSettings` que el deload manual (spec 014).
+- **Detalle de las lecturas** (T9, decisión 12): con `[]` devuelve un `Map` vacío sin leer nada. Los IDs repetidos se leen una vez y vale la primera petición (§6.4 (r)). El catálogo y el resumen de dolor se leen juntos primero, y el historial solo de los ejercicios que están en el catálogo. `getPainForWorkouts` se llama siempre una vez, con los `history[0]` que haya (con `[]` si ninguno tiene historial; `health` responde sin leer). `lastSessionLevel` es el `level` de la entrada de `history[0]`, o `null` sin entrada; `latest` es `PainSummary.latest` (`level` y `redFlags`) o `null`. Un solo `clock.now()` por llamada: todas las sugerencias del lote tienen el mismo `computedAt`. Las series pasan al dominio con `weightKg`, `reps`, `rir` e `isExtra`.
+- **Prellenado** (`suggestionProvider.getPrefill(exerciseId, plannedSets)`, RN-PRG-16): `weightKg` según RN-PRG-16; `message` = el de la sugerencia; `tone`: `increase` y `add_rep` → `up`, `hold` → `hold`, `decrease` → `down`, `first_time` y `deload` → `neutral`, `blocked` → `blocked`; `reps` sin definir (`training` no lo usa). Un ejercicio que no está en el catálogo → `null`. Los errores no se atrapan aquí: los atrapa `training` (RN-TRN-16).
 - **Estado de deload** (`getDeloadStatus(today)`, spec 011 plan §6.3): `plan.getPosition` de `today` y del lunes y el domingo de S1 a S4 (una semana del programa que toca una semana ISO contiene su lunes o su domingo), `plan.listExercises()` filtrada por `isPrimary`, `training.getExerciseHistory(id, { before: lunes de today })` por cada `isPrimary`, en paralelo y sin `limit`, `health.getPainSummary().overThresholdTwice` y la fila de `progressionSettings`. Con eso arma `isStalled` y `deloadStatus`.
 - **Activar y terminar** (RN-PRG-22): activar lee la posición del plan antes de la transacción (terminar no la necesita), y la fila se lee y se escribe en una transacción `rw` de `progressionSettings`. Devuelven el estado nuevo, el mismo que daría `getDeloadStatus(today)` después de escribir (al terminar, con la recomendación si se cumple), o `deload-already-active` y `no-manual-deload` sin escribir (§6.2, casos (o) y (p)). Activar conserva las demás claves de la fila.
 - **`useDeloadStatus(progression, today)`** no lanza, como los de la 010: registra el error con `console.error` y da `null`; `undefined` mientras carga o con el resultado de otra fecha. `useLiveQuery` sigue `progressionSettings` y las tablas que leen `training`, `health` y `plan`.
 - **Progreso** (`getProgress(today)`, plan de la spec 012 §6.2): `plan.getPosition(today).startDate`, `plan.getBlocks()`, `plan.listExercises()` y la fila de `progressionSettings`, juntas; luego, en paralelo, `training.getExerciseHistory(id)` de cada ejercicio del catálogo, sin `limit`, y `training.listWorkouts({ from: startDate, to: today })[0]` (la sesión cerrada más reciente del programa). `weeklyBest` por ejercicio con `plan.lightWeeks(blocks)`; `defaultExerciseId` con los `items` de esa sesión y los ejercicios cuyo historial tiene su `workoutId`. El historial solo se pide de los ejercicios del catálogo, así que uno que ya no está no aparece. Si una lectura rechaza, `getProgress` rechaza con ese error, sin resultado a medias.
 - **`useProgress(progression, today)`:** `undefined` mientras carga o con el resultado de otra fecha; **lanza** sus errores en el render (los atrapa el *error boundary* de la ruta), a diferencia de `useSuggestion` y `useDeloadStatus`. `useLiveQuery` sigue las tablas que leen `plan`, `training` y `progressionSettings`.
-- **Respaldo** (RN-PRG-24): `dataPort` con `name 'progression'`, `version 1`, `order 35`, `tables ['progressionSettings']` y `missingData: { settings: null }` (RN-DAT-02).
-- **Hooks:** la clave de `useSuggestions` es el texto de los IDs unidos, como `usePainForWorkouts`, para que un arreglo nuevo con los mismos IDs no vuelva a consultar. `useLiveQuery` sigue las tablas de `training`, `health` y `plan` que leen sus API, así que la sugerencia cambia sola al cerrar una sesión, registrar dolor o restaurar un respaldo.
+- **Respaldo** (RN-PRG-24): `dataPort` con `name 'progression'`, `version 2` (también lee la 1), `order 35`, `tables ['progressionSettings']` y `missingData: { settings: null }` (RN-DAT-02).
+- **Hooks:** la clave de `useSuggestions` es el texto de los IDs con sus series, unidos, para que un arreglo nuevo con el mismo contenido no vuelva a consultar y un cambio de series sí (§6.4 (s)); la de `useSuggestion`, el ID y las series. `useLiveQuery` sigue las tablas de `training`, `health` y `plan` que leen sus API, así que la sugerencia cambia sola al cerrar una sesión, registrar dolor o restaurar un respaldo.
 
 ## 5. Eventos
 
@@ -228,7 +238,7 @@ No escucha ni publica eventos (spec 010, decisión 12): las sugerencias se calcu
 
 ## 6. Reglas de negocio
 
-Precedencia: se evalúan en este orden y gana la primera que aplica.
+Precedencia: 00, 01, 02, 03, 04, 05, 08, 06, 07; gana la primera que aplica.
 
 | ID | Regla | Origen |
 |---|---|---|
@@ -238,13 +248,15 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | RN-PRG-03 | Sin historial → `first_time`, sin peso, RIR 3-4: "Primera vez: elige un peso que te deje 3-4 repeticiones en reserva." | spec §6.1.4 |
 | RN-PRG-04 | El dolor superó el umbral en la última sesión que incluyó el ejercicio → `decrease` 10% (bajada por dolor de RN-PRG-11; en asistencia o lastre, 2 escalones, RN-PRG-14; en `reps` o `time`, RN-PRG-12). | spec §6.1.3 |
 | RN-PRG-05 | `reps < min` en las 2 últimas sesiones con el mismo peso → `decrease` 5% (bajada por rendimiento de RN-PRG-11; en asistencia o lastre, 1 escalón, RN-PRG-14; en `reps` o `time`, RN-PRG-12). | spec §6.1.3 |
+| RN-PRG-08 | **Un cambio a la vez.** Si se cumple RN-PRG-06 y las series planificadas de hoy (`plannedSetsToday`) son más que las **hechas** en la última sesión válida, extra incluidas → `hold` con el mismo peso: "Mantén X. Hoy pasas de N a M series: primero más series, después más peso." Solo sustituye una subida: nunca impide bajar ni bloquear. No aplica a las métricas `reps` y `time`. Casos en §6.4. | spec §6.1.7, spec 010b |
 | RN-PRG-06 | Última sesión: todas las series planificadas hechas con `reps ≥ max` y `RIR ≥ 1` → `increase`. | spec §6.1.1 |
 | RN-PRG-07 | En otro caso → `hold`: "Mantén X kg hasta llegar a N × M". | spec §6.1.2 |
-| RN-PRG-10 | Incremento: `nuevo = max(w + paso, redondear(w × 1.025, paso))`, con `paso = incrementsKg[equipment]`. | spec §6.1.1 |
-| RN-PRG-11 | Bajada, siempre al menos un paso y nunca < 0: por rendimiento (RN-PRG-05, 5%) `nuevo = min(w − paso, redondear(w × 0.95, paso))`, al múltiplo más cercano, simétrico con RN-PRG-10; por dolor (RN-PRG-04, 10%) `nuevo = min(w − paso, redondearAbajo(w × 0.90, paso))`, hacia abajo, porque con dolor la duda se resuelve con menos carga (P-1). Ejemplos: barra 60 kg → 57.5 (rendimiento) y 52.5 (dolor); máquina 40 kg → 35 en los dos. No aplica a asistencia ni lastre (RN-PRG-14). | spec §6.1.3, pregunta 1 |
+| RN-PRG-10 | Incremento: `nuevo = max(siguiente(w), redondear(w × 1.025, paso))`, con `paso = incrementsKg[equipment]` y `siguiente(w)` de RN-PRG-27 (en la rejilla, `w + paso`). Mancuernas de menos de 10 kg: RN-PRG-18. | spec §6.1.1, spec 014 |
+| RN-PRG-11 | Bajada, siempre al menos un paso (RN-PRG-27) y nunca < 0: por rendimiento (RN-PRG-05, 5%) `nuevo = min(anterior(w), redondear(w × 0.95, paso))`, al múltiplo más cercano, simétrico con RN-PRG-10; por dolor (RN-PRG-04, 10%) `nuevo = min(anterior(w), redondearAbajo(w × 0.90, paso))`, hacia abajo, porque con dolor la duda se resuelve con menos carga (P-1). En la rejilla, `anterior(w) = w − paso`. Ejemplos: barra 60 kg → 57.5 (rendimiento) y 52.5 (dolor); máquina 40 kg → 35 en los dos. No aplica a asistencia ni lastre (RN-PRG-14). Mancuernas de menos de 12 kg: paso de 1 kg (RN-PRG-18). | spec §6.1.3, pregunta 1, spec 014 |
 | RN-PRG-12 | Ejercicios sin peso, métrica `reps` (Dead bug) o `time` (Plancha, Pallof isométrico; los segundos van en `reps`): por debajo del tope → `add_rep`, +1 rep o +5 s por serie sin pasar del tope; en el tope en todas las series → `hold` en el tope (no hay lastre: estas métricas no guardan peso, RN-TRN-04). Bajada: por dolor (RN-PRG-04) → `decrease` al mínimo del rango; por rendimiento (RN-PRG-05) → `hold` en el mínimo. `targetWeightKg` siempre `null`. | spec §6.1.5, preguntas 3 y 4 |
 | RN-PRG-14 | Asistencia y lastre (`equipment: 'bodyweight'` con `metric: 'weight'`: Dominadas, Fondos; peso negativo = asistencia, RN-TRN-04): sin porcentajes. El peso se mueve por una **escalera** de escalones: `assistanceStepKg` (5) por debajo de 0 e `incrementsKg.bodyweight` (2.5) desde 0 hacia arriba (… −10, −5, 0, 2.5, 5 …). Subir (RN-PRG-06) = 1 escalón arriba; bajar por rendimiento (RN-PRG-05) = 1 escalón abajo; por dolor (RN-PRG-04) = 2 escalones abajo. Un peso fuera de la escalera (bandas, −7.5) sube al escalón superior más cercano y baja al inferior. Cruza el 0 sin casos especiales. El mensaje dice la zona: bajar la asistencia, hacerlo sin asistencia, añadir lastre (texto en la spec 010). | spec §6.1.5, plan.md, pregunta 4 |
-| RN-PRG-13 | El mensaje usa el formato de la spec: "Sube a X kg. La última vez hiciste N × M con Y kg, el tope del rango." | spec §6.1.1 |
+| RN-PRG-18 | **Pasos de mancuerna** (`equipment: 'dumbbell'`). Hasta 10 kg van de 1 en 1, fijo; desde ahí, por `paso = incrementsKg.dumbbell` (2 por defecto: 10, 12, 14, …). **Subir** desde menos de 10: al siguiente entero (9 → 10, 9.5 → 10); desde 10, RN-PRG-10 con `paso`. **Bajar** desde menos de 12: RN-PRG-11 con paso de 1 kg (10 → 9), y desde más de 10, como mucho a 10; desde 12, con `paso`. Casos en §6.4 y §6.5. | spec §6.1.1, spec 010b, spec 014 |
+| RN-PRG-13 | El mensaje usa el formato de la spec: "Sube a X kg. La última vez hiciste N × M con Y kg, el tope del rango." `N` = las series hechas que llegaron al tope, extra incluidas si llevaban al menos el peso de la sesión; `M` = la menor rep de esas series. | spec §6.1.1, spec 010b |
 | RN-PRG-15 | RN-PRG-05, 06, 07 y 12 se evalúan con el rango de la sesión anterior (`ExerciseSession.repRange`), contra el que se midió el rendimiento, no con el de la plantilla de hoy; los mensajes citan ese rango. | spec 010 decisión 8 |
 | RN-PRG-16 | Prellenado (`suggestionProvider.getPrefill`): el peso es `targetWeightKg`; en `blocked` y `first_time` es `null`, para no proponer carga cuando no se debe (P-1). Sin sugerencia (el cálculo falla) → `null` y `training` empieza sin peso (RN-TRN-16). | spec 010 decisión 11 |
 | RN-PRG-17 | Textos de `message` por tipo y regla, y los de asistencia y lastre por zona (RN-PRG-14): tablas de la [spec 010 §6.2](../specs/010-progresion/spec.md). Viven en `domain/messages.ts`, que da también `headline` (la primera frase) y `detail` (el resto, o `null`); en `first_time`, `headline` = "Primera vez" y `detail` = "Elige un peso que te deje 3-4 repeticiones en reserva.". `message` = `headline` + `detail` salvo en `first_time`, que conserva el texto del contrato (RN-PRG-03). | spec 010 decisión 9, plan §6.3 |
@@ -252,9 +264,11 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 | RN-PRG-21 | **Progreso de un ejercicio** `isPrimary` en la semana W: se hizo en W y en W−1 y su mejor serie de W supera a la de W−1 en peso o, con el mismo peso, en reps. **Semana W:** "con progreso" si algún `isPrimary` progresó; "sin progreso" si al menos uno se hizo en W y W−1 y ninguno progresó; "sin comparación" si ninguno se hizo en las dos (alternar dominadas y jalón no dispara el deload), o si W o W−1 fue de deload. **Estancamiento:** las 3 últimas semanas completas, sin contar la de hoy, son "sin progreso". | spec §6.3, pregunta 2, spec 011 |
 | RN-PRG-22 | **Deload manual:** activarlo guarda `manualDeloadFrom` = hoy y está vigente de hoy a hoy + 6 días, ambos incluidos (`manualWindow`). Terminarlo reescribe la fila sin el campo. Solo se activa sin deload activo ni programado, y se termina con un deload manual vigente o programado. Al vencer, el campo se conserva: RN-PRG-21 lo usa para saber qué semanas fueron de deload. | RF-36, spec 011 |
 | RN-PRG-23 | **Series y RIR del deload manual:** con un deload manual vigente, `compose` aplica `plan.applyDeload` (RN-PLN-30) al `getTodayPlan` que reciben `training` (puerto `PlanReader`) y la app: `volumeFactor` 0.5 en lugar del de la semana y RIR `[4, 4]`. Una sesión ya empezada no cambia. Si `isManualDeloadActive` falla, el día sale sin cambios y se registra el error. | RF-05, spec 011, decisión 4 |
-| RN-PRG-24 | **Respaldo:** el `DataPort` de `progression` exporta `{ settings }` (la fila o `null`), versión 1. `validate`: esquema Zod estricto; un fallo es `progression/invalid-backup` con `{ rule: 'schema', issues }`; solo `fromVersion` 1. `describe`: sin cifras ni referencias. `current()`: `{}`. `importData` vacía la tabla y escribe la fila si no es `null`. Un respaldo sin `progression` se restaura con `missingData` (RN-DAT-02). | P-2, ADR-0013, spec 011 |
+| RN-PRG-24 | **Respaldo:** el `DataPort` de `progression` exporta `{ settings }` (la fila o `null`), versión 2 (spec 014: la fila puede llevar `steps`). `validate`: esquema Zod estricto; un fallo es `progression/invalid-backup` con `{ rule: 'schema', issues }`; `fromVersion` 1 se valida con su esquema, sin `steps`, y no necesita más migración. `describe`: sin cifras ni referencias. `current()`: `{}`. `importData` vacía la tabla y escribe la fila si no es `null`. Un respaldo sin `progression` se restaura con `missingData` (RN-DAT-02). `initialData()`: `{ settings: null }` (RN-DAT-07). | P-2, ADR-0013, spec 011, spec 014 |
 | RN-PRG-25 | **Mejor serie por semana del programa** (RF-31). Entran las sesiones con `programWeek` no nulo y `date ≥ startDate` del programa actual. Por cada `programWeek` con series hechas: la mejor según `bestOf`/`beats` (la de RN-PRG-21: más peso y, con el mismo, más reps; en `reps` y `time`, solo reps o segundos; `null` cuenta como 0; las extras cuentan), con el `workoutId` y la `date` de su sesión, y `light` si la semana está en `lightWeeks` (RN-PLN-31) o si alguno de sus días (`startDate + 7 × (week − 1)` y los 6 siguientes) cae en `manualWindow(manualDeloadFrom)`. Salida por semana ascendente. | RF-31, spec 012 |
 | RN-PRG-26 | **Ejercicio por defecto de "Progreso"**: de la sesión cerrada más reciente del programa, el primer ítem por `order` que sea `isPrimary` y tenga series hechas en ella; si no hay, el primer ítem con series hechas; si ninguno está en `candidates`, el primero de `candidates`; `null` sin candidatos. | Spec 012 AC-7 |
+| RN-PRG-27 | **Peso fuera de la rejilla.** `siguiente(w)` = el menor múltiplo del paso mayor que `w`; `anterior(w)` = el mayor múltiplo menor que `w`. En la rejilla son `w ± paso`. Es el criterio de la escalera (RN-PRG-14). Casos en §6.5. | spec 014, decisión 7 |
+| RN-PRG-28 | **Incrementos configurables:** cada uno de los seis pasos es un valor de `STEP_OPTIONS` (1, 1.25, 2, 2.5, 5 y 10 kg). Sin guardar: barra 2.5, mancuernas 2, máquina 5, polea 2.5, lastre 2.5 y asistencia 5. Se cambian al valor vecino con `moveStep`; un respaldo con otro valor se rechaza. | RF-50, spec 014 |
 | RN-PRG-30 | Serie efectiva para volumen: serie `done` con `RIR ≤ 4`; cuenta 1 para el músculo principal y 0.5 para cada secundario. [PROPUESTO] | RF-35 (v1.1) |
 
 ### 6.1 Casos de borde (plan de la spec 010 §7)
@@ -262,15 +276,15 @@ Precedencia: se evalúan en este orden y gana la primera que aplica.
 "Contadas" = las series hechas de una sesión que no son extra. Una sesión es **válida** si tiene al menos una serie contada; `suggest` evalúa las dos primeras válidas de `history`. `w` = el peso de la sesión.
 
 - **Peso de la sesión:** `w` = el menor peso de las series contadas (en asistencia, la mayor ayuda). RN-PRG-05 compara el `w` de las dos sesiones.
-- **Extras:** no cuentan ni para subir ni para bajar. Una sesión con solo extras no es válida; sin ninguna válida → `first_time`.
+- **Extras:** no cuentan para decidir si se sube o se baja; sí para comparar con las series de hoy (RN-PRG-08) y para la `N` del mensaje de subida (RN-PRG-13). Una sesión con solo extras no es válida; sin ninguna válida → `first_time`.
 - **RN-PRG-06:** necesita al menos `plannedSets` series contadas, todas con `reps ≥ max` y `rir ≥ 1`. Un RIR `null` no cumple (P-1) → `hold`; si es lo único que impide subir, el mensaje es "Mantén X. Anota el RIR para saber si puedes subir."
 - **RN-PRG-05:** alguna serie contada con `reps < min` en cada una de las dos últimas sesiones válidas, con el mismo `w`. Con una sola sesión válida no aplica.
 - **RN-PRG-04:** el dolor es el de `history[0]` (válida o no). Sin entrada de dolor → sin dolor. "Superó el umbral" = `nivel > threshold`.
 - **RN-PRG-01:** `latest.level ≥ 7` o alguna señal en `latest.redFlags`. Va antes que RN-PRG-03: sin historial y con alarma → `blocked`.
-- **Rejilla (RN-PRG-10, 11):** subir `max(arriba(w + paso), redondear(w × 1.025))`; bajar por rendimiento `min(abajo(w − paso), redondear(w × 0.95))`; por dolor `min(abajo(w − paso), abajo(w × 0.90))`. `arriba`, `abajo` y `redondear` llevan a múltiplos del paso; un empate en `redondear` va arriba. Nunca < 0; con `w = 0` (fuera de asistencia y lastre) → `hold` en 0. Cálculo en centésimas enteras y porcentajes como fracciones enteras.
+- **Rejilla (RN-PRG-10, 11):** subir `max(siguiente(w), redondear(w × 1.025))`; bajar por rendimiento `min(anterior(w), redondear(w × 0.95))`; por dolor `min(anterior(w), abajo(w × 0.90))` (RN-PRG-27). `abajo` y `redondear` llevan a múltiplos del paso; un empate en `redondear` va arriba. Nunca < 0; con `w = 0` (fuera de asistencia y lastre) → `hold` en 0. Cálculo en centésimas enteras y porcentajes como fracciones enteras.
 - **RN-PRG-12:** objetivo de `add_rep` = `min(max, menor rep contada + 1)` (+5 s en `time`); el tope cuenta solo si todas las contadas lo alcanzan.
 - **RN-PRG-14:** un peso fuera de la escalera sube al escalón superior más cercano y baja al inferior (por dolor, uno más). En un ejercicio `bodyweight` de peso, bajar por debajo de 0 solo si alguna serie contada de las sesiones evaluadas tuvo peso negativo; si no, `hold` en 0 (Puente de glúteo).
-- **Textos sin fila en la spec 010 §6.2** (RN-PRG-17, T4, 13-dic-2026): en `increase`, la `M` de "N × M" es la menor rep contada (≥ max); en `add_rep`, la `N` de "La última vez hiciste N × M′" es el número de series contadas, lo que se hizo. En la escalera (RN-PRG-14), cada texto con peso nombra la zona: "Mantén 10 kg de asistencia. Anota el RIR…", "Sigue sin asistencia. Anota el RIR…"; "Las 2 últimas veces no llegaste a 6 reps con 10 kg de asistencia." o "…sin asistencia.". Cuando no hay bajada posible (`hold` en 0, casos (j) y (o)): "Mantén X." (o "Sigue sin asistencia.") y, como `detail`, el motivo de la bajada (dolor o rendimiento). Deload sin peso (sin historial, o métricas `reps` y `time`): "Semana de descarga: haz la mitad de las series con RIR 4."; en la escalera, "Semana de descarga: mantén 10 kg de asistencia, …" o "…: sigue sin asistencia, …". Un texto de una sola frase (los `hold` con "hasta llegar", el tope de RN-PRG-12, el deload) tiene `detail` `null`.
+- **Textos sin fila en la spec 010 §6.2** (RN-PRG-17, T4, 13-dic-2026): en `increase`, `N` y `M` según RN-PRG-13; en `add_rep`, la `N` de "La última vez hiciste N × M′" es el número de series contadas, lo que se hizo. En la escalera (RN-PRG-14), cada texto con peso nombra la zona: "Mantén 10 kg de asistencia. Anota el RIR…", "Sigue sin asistencia. Anota el RIR…"; "Las 2 últimas veces no llegaste a 6 reps con 10 kg de asistencia." o "…sin asistencia.". Cuando no hay bajada posible (`hold` en 0, casos (j) y (o)): "Mantén X." (o "Sigue sin asistencia.") y, como `detail`, el motivo de la bajada (dolor o rendimiento). Deload sin peso (sin historial, o métricas `reps` y `time`): "Semana de descarga: haz la mitad de las series con RIR 4."; en la escalera, "Semana de descarga: mantén 10 kg de asistencia, …" o "…: sigue sin asistencia, …". Un texto de una sola frase (los `hold` con "hasta llegar", el tope de RN-PRG-12, el deload) tiene `detail` `null`.
 - **`Suggestion`:** `targetReps` = el rango de la sesión evaluada, `[M, M]` en RN-PRG-12, `null` sin historial o en `blocked`; `targetRir` = `[3, 4]` en `first_time`, `[4, 4]` en `deload`, `null` en el resto; `reason.basedOnWorkoutId` = `history[0].workoutId` o `null`; `computedAt` = `now`. `reason.ruleId`: el `hold` por RIR sin anotar es RN-PRG-07 (no subió); el `hold` sin bajada posible ((j), (o)) y el `hold` en el mínimo de RN-PRG-12 llevan la regla de la bajada (RN-PRG-04 o 05); `add_rep` y el `hold` en el tope, RN-PRG-12. Un `reps` o `weightKg` `null` en una serie hecha (dato que un respaldo puede traer, RN-DAT-12) cuenta como 0, sin lanzar; también un peso negativo fuera de la escalera (RN-TRN-30 (a) lo tolera en un respaldo), para que la rejilla nunca proponga un peso < 0 (RN-PRG-11).
 
 ### 6.2 Casos de borde del deload (plan de la spec 011 §7)
@@ -322,10 +336,53 @@ Las letras siguen las del plan de la spec 012 §7; (m) a (t) son de `plan`, `hea
 - **(z)** Dos sesiones con la misma fecha → la de `startedAt` más reciente (el orden de `listWorkouts`, RN-TRN-26).
 - **(aa) Fallo de lectura:** `getProgress` rechaza con ese error; `useProgress` lo lanza en el render.
 
+### 6.4 Casos de borde de un cambio a la vez y de las mancuernas (plan de la spec 010b §7)
+
+- **(a) RN-PRG-08:** hoy más series que las hechas, y tocaba subir → `hold`, `ruleId` RN-PRG-08, mismo `w`, `targetReps` = el rango de la sesión evaluada, `targetRir` `null`.
+- **(b)** Las mismas o menos → `increase`.
+- **(c) Extras de la última vez:** cuentan todas las hechas, con cualquier peso y reps. 1 + 1 extra: con 2 hoy → `increase`; con 3 → `hold`, "de 2 a 3".
+- **(d)** `plannedSetsToday: null` → no aplica.
+- **(e)** Sin RN-PRG-06 (faltan reps, RIR 0 o sin anotar) → el `hold` de siempre, con su texto y RN-PRG-07.
+- **(f)** RN-PRG-00 a 05 no miran las series de hoy.
+- **(g)** Métricas `reps` y `time`: `add_rep` aunque haya más series.
+- **(h)** `history[0]` solo con extras: se compara con la sesión válida que se evalúa.
+- **(i) Escalera:** el texto nombra la zona ("Mantén 10 kg de asistencia.", "Sigue sin asistencia.", "Mantén 5 kg de lastre.").
+- **(j) RN-PRG-18, subir desde menos de 10:** el siguiente entero: 0 → 1, 5 → 6, 5.5 → 6, 9.5 → 10.
+- **(k) Subir desde 10:** paso 2: 10 → 12, 11 → 12 (RN-PRG-27), 20 → 22.
+- **(l) Bajar desde menos de 12:** paso 1: 10 → 9 por rendimiento y por dolor; 11 → 10 y 9; 11.5 → 10 y 10 (nunca a 11, §6.5 (f′)).
+- **(m) Bajar desde 12:** paso 2: 12 → 10, 14 → 12.
+- **(n) Mínimo:** 1 → 0 y 0.5 → 0; con 0, `hold` en 0.
+- **(o) Otro equipo por debajo de 10 kg:** RN-PRG-10 y 11 sin cambios.
+- **(p) RN-PRG-13:** `N` = contadas + extras con `reps ≥ max` y peso ≥ `w`; `M` = la menor rep de esas series.
+- **(q)** Una extra por debajo del tope o con menos peso no entra en el mensaje, pero sí en (c).
+- **(r) `getSuggestions` con un ID repetido:** vale la primera petición. En una plantilla no pasa (RN-PLN-15 (i)).
+- **(s) Hooks:** si cambian las series con los mismos ejercicios (empieza o termina un deload), se consulta otra vez, sin mostrar el resultado anterior.
+
+Los casos (t) y (u) del plan son de `training` (RN-TRN-13).
+
+### 6.5 Casos de borde de los incrementos (plan de la spec 014 §7)
+
+- **(a) RN-PRG-27, en la rejilla:** El mismo resultado que antes de la spec 014, con cualquier paso.
+- **(b) RN-PRG-27, subir fuera de la rejilla:** Máquina 45, paso 10 → 50; máquina 14, paso 5 → 15; barra 62 → 62.5; mancuerna 21 → 22.
+- **(c) RN-PRG-27, bajar fuera de la rejilla:** Máquina 45, paso 10 → 40 por rendimiento y por dolor; mancuerna 21 → 20 por rendimiento y 18 por dolor.
+- **(d) RN-PRG-27, el porcentaje gana:** Barra 241 → 247.5, como antes.
+- **(e) RN-PRG-27, mínimo:** Mancuerna 0.5 → 0; máquina 5, paso 10 → 0; nunca < 0.
+- **(f) RN-PRG-18, cerca de 10 kg con pasos grandes:** Mancuerna 12 con paso 5 o 10 → 10; desde 12 kg o más, ningún paso baja de 10.
+- **(f′) RN-PRG-18, entre 10 y 12 kg:** Baja como mucho a 10, porque 11 kg no existe con el paso por defecto: 11 → 10 y 9 por dolor; 11.5 → 10 y 10.
+- **(g) RN-PRG-18, subir desde 10:** Paso 5 → 15; paso 10 → 20; paso 1.25 → 11.25. El paso no cambia nada por debajo de 10.
+- **(h) RN-PRG-14, escalera:** Asistencia en 2.5: −10 → −7.5; lastre en 5: 0 → 5; por dolor, 2 escalones con el paso de cada zona.
+- **(i) RN-PRG-28, extremos:** `moveStep` hacia abajo en 1 o hacia arriba en 10 → sin cambio y sin escribir.
+- **(j) RN-PRG-28, dos toques rápidos:** Cada `moveStep` lee y escribe en su transacción: 2 → 2.5 → 5, sin perder un toque.
+- **(k) RN-PRG-28, con un deload manual:** `moveStep` conserva `manualDeloadFrom`; activar y terminar conservan `steps`.
+- **(l) RN-PRG-24, respaldo:** Versión 1 → sin `steps`; versión 1 con `steps`, un paso de 3, un equipo de más o uno que falta → `progression/invalid-backup`.
+
 ## 7. Pruebas de dominio (escribir antes del código)
 
 - RN-PRG-06/10: 3 × 10 con 60 kg, rango 6-10, RIR 1, barra → `increase` a 62.5 kg (60 × 1.025 = 61.5 → redondea a 62.5).
 - RN-PRG-10: 20 kg mancuerna → 22 kg (nunca menos de un paso).
+- RN-PRG-18: mancuerna 8 → 9, 9 → 10, 10 → 12; por rendimiento y por dolor, 8 → 7, 10 → 9 y 12 → 10.
+- RN-PRG-08: 2 × 12 con 14 kg y 3 series hoy → `hold` en 14; con 2 o `null` → 16; con dolor 5 → `decrease` a 12.
+- RN-PRG-13: 1 planificada y 1 extra, 12 reps con 8 kg, 2 hoy → "Sube a 9 kg. La última vez hiciste 2 × 12 con 8 kg, el tope del rango."
 - RN-PRG-07: 10, 10, 8 → `hold`.
 - RN-PRG-06: 3 × 10 con RIR 0 → `hold` (no se cumple RIR ≥ 1).
 - RN-PRG-05/11: 5 reps (min 6) en 2 sesiones con 60 kg de barra → `decrease` a 57.5 kg (60 × 0.95 = 57 → redondea a 57.5).
@@ -375,5 +432,9 @@ Cerradas el 20-nov-2026, al empezar la fase 4 (contrato v1.1):
 15. **Plan de la spec 012 (14-dic-2026):** la mejor serie sale de `deload.ts` a `domain/best-set.ts` (`bestOf`, `beats`), sin cambiar RN-PRG-21. Nuevas: `weeklyBest` (RN-PRG-25), `defaultExerciseId` (RN-PRG-26), `getProgress` y `useProgress`, con los casos de §6.3. `createProgression` pide además `training.listWorkouts` y `plan.getBlocks`. `useProgress` lanza sus errores, a diferencia de los hooks de la 010 y la 011: sin progreso no hay pantalla que mostrar, mientras que una sugerencia que falla no debe impedir entrenar. Las semanas ligeras del plan vienen de `plan.lightWeeks` (RN-PLN-31); las del deload manual se calculan aquí, porque `manualDeloadFrom` es de este módulo.
 
 16. **Spec 012, T19 (14-dic-2026):** `beats` sale por `index.ts`: la cifra "Mejor marca" de "Progreso" elige la mejor de las semanas con la misma comparación de RN-PRG-21, sin copiarla en `app`. Aprobado por el dueño del producto con las recomendaciones del punto de control D.
+
+17. **Plan de la spec 010b (21-dic-2026):** RN-PRG-08 (un cambio a la vez) y RN-PRG-18 (pasos de mancuerna) nuevas; RN-PRG-13 cuenta las series que de verdad llegaron al tope. `suggest` recibe `plannedSetsToday`; `getSuggestion`, `getSuggestions`, `getPrefill` y los hooks reciben las series de hoy como parámetro obligatorio, para que el prellenado y el banner no puedan discrepar en silencio. Los pasos de mancuerna son constantes del dominio hasta la spec 014. Los `isPrimary` de la decisión 2 pasan de 9 a 10: el remo con apoyo de pecho es ahora de mancuernas y se añade el de máquina, como alternativa. Casos de borde en §6.4.
+
+18. **Plan de la spec 014 (22-dic-2026):** los pasos salen de `progressionSettings.steps` (RN-PRG-28), con `getSteps`, `moveStep` y `useSteps`. `moveStep` mueve al valor vecino dentro de una transacción, en vez de recibir un valor: así no se pierde un toque rápido ni entra un paso inválido. RN-PRG-27 cambia el paso con un peso fuera de la rejilla, también con los pasos por defecto (casos (k) y (l) de §6.4). El `DataPort` pasa a la versión 2. Casos de borde en §6.5.
 
 Preguntas abiertas: ninguna.

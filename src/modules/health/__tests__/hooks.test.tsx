@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sequentialIds, type Clock, type ID, type Instant, type LocalDate } from '@/shared/kernel';
 import {
   createHealth,
+  healthSettingsStores,
   healthStores,
   usePainForWorkouts,
   usePainSummary,
+  usePainThreshold,
   useRecentPain,
   type HealthApi,
 } from '..';
@@ -26,7 +28,7 @@ const clock: Clock = { now: () => now as Instant, today: () => now.slice(0, 10) 
 beforeEach(() => {
   now = '2026-11-16T19:00:00-06:00';
   db = new Dexie(crypto.randomUUID());
-  db.version(1).stores(healthStores);
+  db.version(1).stores({ ...healthStores, ...healthSettingsStores });
   health = createHealth({ db, clock, ids: sequentialIds('pain') });
 });
 
@@ -77,6 +79,24 @@ describe('usePainSummary', () => {
     expect(result.current?.notice?.cause).toBe('attention');
   });
 
+  it('RN-HLT-19: se actualiza solo al cambiar el umbral', async () => {
+    await record('w1', 2, '2026-11-16T19:00:00-06:00');
+    await record('w2', 2, '2026-11-18T19:00:00-06:00');
+    const { result } = renderHook(() => usePainSummary(health));
+    await waitFor(() => {
+      expect(result.current).toMatchObject({ threshold: 3, notice: null });
+    });
+
+    expect((await health.setPainThreshold(1)).ok).toBe(true);
+
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        threshold: 1,
+        notice: { cause: 'over_threshold_2x' },
+      });
+    });
+  });
+
   it('RN-HLT-19: se actualiza al reemplazar el dolor de un workout', async () => {
     await record('w1', 5, '2026-11-16T19:00:00-06:00');
     const { result } = renderHook(() => usePainSummary(health));
@@ -95,7 +115,7 @@ describe('usePainSummary', () => {
   it('RN-HLT-19: con otra instancia de health, consulta la nueva (dependencias [health])', async () => {
     await record('w1', 5, '2026-11-16T19:00:00-06:00');
     const otherDb = new Dexie(crypto.randomUUID());
-    otherDb.version(1).stores(healthStores);
+    otherDb.version(1).stores({ ...healthStores, ...healthSettingsStores });
     const other = createHealth({ db: otherDb, clock, ids: sequentialIds('other') });
     try {
       const { result, rerender } = renderHook(({ api }) => usePainSummary(api), {
@@ -256,6 +276,35 @@ describe('useRecentPain (RN-HLT-22)', () => {
     await waitFor(() => {
       expect(workouts(result.current)).toEqual(['w2', 'w1']);
     });
+  });
+});
+
+describe('usePainThreshold (RN-HLT-23)', () => {
+  it('undefined en el primer render y luego 3; se actualiza solo al guardar otro', async () => {
+    const { result } = renderHook(() => usePainThreshold(health));
+    expect(result.current).toBeUndefined();
+    await waitFor(() => {
+      expect(result.current).toBe(3);
+    });
+
+    expect((await health.setPainThreshold(2)).ok).toBe(true);
+
+    await waitFor(() => {
+      expect(result.current).toBe(2);
+    });
+  });
+
+  it('un error se registra con console.error y da null, sin lanzar', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const boom = new Error('disk failure');
+    const failing: HealthApi = { ...health, getPainThreshold: () => Promise.reject(boom) };
+
+    const { result } = renderHook(() => usePainThreshold(failing));
+
+    await waitFor(() => {
+      expect(result.current).toBeNull();
+    });
+    expect(error).toHaveBeenCalledWith(boom);
   });
 });
 

@@ -2,7 +2,8 @@ import type { Result } from './result';
 import type { ID, Instant, LocalDate } from './types';
 
 // Export/import contract each module with data implements (docs/modules/data.md §3, shared.md §2).
-// It lives in the kernel because no module may import `data`. `wipe` arrives with RF-43.
+// It lives in the kernel because no module may import `data`. There is no `wipe`:
+// wiping writes initialData with importData (RN-DAT-07).
 
 /** Preview figures; each field comes from a single port, and data merges them (RN-DAT-13). */
 export interface ImportFacts {
@@ -14,10 +15,12 @@ export interface ImportFacts {
   programStartDate?: LocalDate;
 }
 
-/** What is on this device right now (RN-DAT-05, RN-DAT-13). */
+/** What is on this device right now (RN-DAT-05, RN-DAT-06, RN-DAT-13). */
 export interface LocalFacts {
   completedWorkouts?: number;
   hasActiveWorkout?: boolean;
+  firstCompletedDate?: LocalDate | null; // null without completed workouts
+  lastFinishedAt?: Instant | null; // of the completed ones
 }
 
 /** What validated data offers and needs, by kind of ID ('exercise', 'workout'), for RN-DAT-11. */
@@ -37,6 +40,7 @@ export interface DataPort<T = unknown> {
   describe(data: T): DataDescription; // pure
   current(): Promise<LocalFacts>; // Dexie reads only: it also runs inside the import transaction
   importData(data: T): Promise<void>; // clears its tables and writes; runs inside the transaction
+  initialData?(): T; // what a fresh install holds (RN-DAT-07, spec 014)
   missingData?: T; // a file without this module restores with this, as if in `version` (RN-DAT-02, spec 011)
   seriesRows?(): Promise<SeriesRow[]>; // training only, already in RN-DAT-14 order (spec 008 plan §3)
 }

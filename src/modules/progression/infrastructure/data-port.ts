@@ -1,12 +1,13 @@
 import type { Dexie } from 'dexie';
 import { err, ok, type DataPort } from '@/shared/kernel';
 import type { ProgressionBackup, ProgressionError } from '../domain/types';
-import { progressionBackupSchema } from './backup-schema';
+import { progressionBackupSchema, progressionBackupV1Schema } from './backup-schema';
 import { createSettingsRepository } from './settings-repository';
 
-// Progression backup port (RN-PRG-24, plan of spec 011 §6.2). The row travels as stored.
+// Progression backup port (RN-PRG-24, plans of spec 011 §6.2 and spec 014 §4). The row travels as
+// stored: the manual deload and, since version 2, the steps.
 
-const VERSION = 1;
+const VERSION = 2;
 
 export function createProgressionDataPort(db: Dexie): DataPort<ProgressionBackup> {
   const settings = createSettingsRepository(db);
@@ -23,14 +24,16 @@ export function createProgressionDataPort(db: Dexie): DataPort<ProgressionBackup
     exportData: () =>
       db.transaction('r', settings.tableName, async () => ({ settings: await settings.get() })),
 
-    // Only version 1 exists; data rejects newer ones before (RN-DAT-02 step 3).
+    // Version 1 needs no migration: a row without steps is one with DEFAULT_STEPS. data rejects
+    // newer versions before (RN-DAT-02 step 3).
     validate(raw, fromVersion) {
-      if (fromVersion !== VERSION) {
+      if (fromVersion !== 1 && fromVersion !== VERSION) {
         throw new Error(
           `Progression backup version ${String(fromVersion)} has no migration (RN-PRG-24)`,
         );
       }
-      const parsed = progressionBackupSchema.safeParse(raw);
+      const schema = fromVersion === 1 ? progressionBackupV1Schema : progressionBackupSchema;
+      const parsed = schema.safeParse(raw);
       if (parsed.success) return ok(parsed.data);
       const issues = parsed.error.issues.map((i) => ({
         path: i.path.map(String).join('.'),
@@ -47,6 +50,9 @@ export function createProgressionDataPort(db: Dexie): DataPort<ProgressionBackup
     describe: () => ({ facts: {}, provides: {}, requires: {} }),
 
     current: () => Promise.resolve({}),
+
+    // RN-DAT-07: without a row, DEFAULT_STEPS and no manual deload.
+    initialData: () => ({ settings: null }),
 
     importData: (data) => settings.replace(data.settings),
   };

@@ -51,6 +51,8 @@ export const errorMessages: Record<ErrorCode, string> = {
   'health/invalid-red-flag': 'Revisa las señales de alarma marcadas.',
   // Spec 007 §6.3 (RN-HLT-21): data wraps it; the same text as data/invalid-module-data.
   'health/invalid-backup': 'El respaldo está dañado o incompleto. No se cambió nada.',
+  // Spec 014 §6: it guards the API; the sheet only offers 1, 2 and 3.
+  'health/invalid-threshold': GENERIC_ERROR_MESSAGE,
   // Spec 007 §6.3: reviewing or restoring a backup.
   'data/file-too-large': 'El archivo es demasiado grande para ser un respaldo de Gym.',
   'data/not-gym-app-file': 'Este archivo no es un respaldo de Gym.',
@@ -109,4 +111,11 @@ export function describeImportError(error: DataError): string {
   return error.code === 'data/invalid-module-data' && cause === 'plan/high-risk-exercise'
     ? HIGH_RISK_BACKUP_MESSAGE
     : errorMessages[error.code];
+}
+
+/** Text for a wipe that did not happen (spec 014 §6, RN-DAT-07). */
+export function describeWipeError(error: DataError): string {
+  return error.code === 'data/workout-in-progress'
+    ? 'Tienes una sesión en curso. Termínala o descártala antes de borrar los datos.'
+    : GENERIC_ERROR_MESSAGE;
 }

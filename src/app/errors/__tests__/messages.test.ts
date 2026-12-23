@@ -3,6 +3,7 @@ import type { InvalidSetValuesDetails, SetErrorContext } from '@/modules/trainin
 import {
   GENERIC_ERROR_MESSAGE,
   describeImportError,
+  describeWipeError,
   describeTrainingError,
   errorMessages,
   setValueMessage,
@@ -42,6 +43,8 @@ describe('errorMessages', () => {
       'health/invalid-red-flag': 'Revisa las señales de alarma marcadas.',
       // Spec 007 §6.3 (RN-HLT-21): data wraps it; the same text as data/invalid-module-data.
       'health/invalid-backup': 'El respaldo está dañado o incompleto. No se cambió nada.',
+      // Spec 014 §6 (RN-HLT-23): it guards the API, the sheet cannot send it.
+      'health/invalid-threshold': GENERIC_ERROR_MESSAGE,
       // Spec 007 §6.3.
       'data/file-too-large': 'El archivo es demasiado grande para ser un respaldo de Gym.',
       'data/not-gym-app-file': 'Este archivo no es un respaldo de Gym.',
@@ -160,6 +163,21 @@ describe('describeImportError (spec 007 §6.3, decisión 17 (e))', () => {
     );
     expect(describeImportError({ code: 'data/not-gym-app-file', message: 'x' })).toBe(
       'Este archivo no es un respaldo de Gym.',
+    );
+  });
+});
+
+// Spec 014 AC-28 and AC-29: the same code as restoring, with the text of wiping.
+describe('describeWipeError', () => {
+  it('con una sesión en curso, dice por qué no se borra', () => {
+    expect(describeWipeError({ code: 'data/workout-in-progress', message: 'x' })).toBe(
+      'Tienes una sesión en curso. Termínala o descártala antes de borrar los datos.',
+    );
+  });
+
+  it('cualquier otro código da el texto genérico', () => {
+    expect(describeWipeError({ code: 'data/invalid-module-data', message: 'x' })).toBe(
+      GENERIC_ERROR_MESSAGE,
     );
   });
 });

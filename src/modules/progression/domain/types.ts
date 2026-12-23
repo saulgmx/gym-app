@@ -6,11 +6,18 @@ import type { DomainError, ID, Instant, LocalDate } from '@/shared/kernel';
 
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight';
 
-/** Default steps until Ajustes makes them configurable (spec 014): contract §2. */
+/** The values a step can take, in this order (RN-PRG-28). */
+export const STEP_OPTIONS = [1, 1.25, 2, 2.5, 5, 10] as const;
+export type StepKg = (typeof STEP_OPTIONS)[number];
+
+/** The six steps of Ajustes; `bodyweight` is the added load. */
+export type StepName = Equipment | 'assistance';
+
+/** Configurable steps (RN-PRG-28): contract §3. */
 export interface ProgressionSteps {
-  incrementsKg: Readonly<Record<Equipment, number>>;
+  incrementsKg: Readonly<Record<Equipment, StepKg>>;
   /** Assistance step below 0 in Dominadas and Fondos (RN-PRG-14). */
-  assistanceStepKg: number;
+  assistanceStepKg: StepKg;
 }
 
 export type LumbarRisk = 'low' | 'medium' | 'high';
@@ -71,6 +78,8 @@ export interface SuggestInput {
   steps: ProgressionSteps;
   /** Active deload (RN-PRG-02, 20): the API computes it since spec 011. */
   deload: boolean;
+  /** Sets planned for today (RN-PRG-08); null = a read without a session. */
+  plannedSetsToday: number | null;
   now: Instant;
 }
 
@@ -103,11 +112,13 @@ export interface PrimarySession {
 
 // Stored data and backup (contract §2 and §4, RN-PRG-22 and 24).
 
-/** The only row of progressionSettings; spec 011 stores only the manual deload. */
+/** The only row of progressionSettings. Each operation changes its own field and keeps the other. */
 export interface ProgressionSettings {
   id: 'singleton';
   /** RN-PRG-22; without the field there is no manual deload. */
   manualDeloadFrom?: LocalDate;
+  /** RN-PRG-28; without the field, DEFAULT_STEPS. */
+  steps?: ProgressionSteps;
 }
 
 /** The backup of progression (RN-PRG-24): the row as stored, or null with an empty table. */

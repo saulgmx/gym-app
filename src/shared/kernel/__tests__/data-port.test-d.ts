@@ -12,7 +12,7 @@ import {
 } from '@/shared/kernel';
 
 // DataPort after spec 007 plan §3 and spec 008 plan §3 (shared.md §2): describe and current,
-// seriesRows instead of csv, no wipe.
+// seriesRows instead of csv, no wipe. Spec 014 plan §3 adds initialData.
 interface Rows {
   rows: { id: ID; date: LocalDate }[];
 }
@@ -78,7 +78,16 @@ describe('DataPort', () => {
     expectTypeOf<Omit<DataPort<Rows>, 'current'>>().not.toExtend<DataPort<Rows>>();
   });
 
-  it('ya no tiene wipe (entra con RF-43)', () => {
+  it('RN-DAT-07: initialData es opcional, síncrona y del tipo del puerto', () => {
+    expectTypeOf<DataPort<Rows>['initialData']>().toEqualTypeOf<(() => Rows) | undefined>();
+  });
+
+  it('RN-DAT-06: LocalFacts da la primera fecha y el último cierre, o null', () => {
+    expectTypeOf<LocalFacts['firstCompletedDate']>().toEqualTypeOf<LocalDate | null | undefined>();
+    expectTypeOf<LocalFacts['lastFinishedAt']>().toEqualTypeOf<Instant | null | undefined>();
+  });
+
+  it('RN-DAT-07: no tiene wipe: borrar usa initialData e importData', () => {
     expectTypeOf<DataPort>().not.toHaveProperty('wipe');
   });
 

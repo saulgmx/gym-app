@@ -22,9 +22,10 @@ export interface PrefillSuggestion {
   tone: 'up' | 'hold' | 'down' | 'neutral' | 'blocked';
 }
 
-// Implemented by progression (phase 4); compose passes a null provider until then.
+// Implemented by progression (spec 010).
 export interface SuggestionProvider {
-  getPrefill(exerciseId: ID): Promise<PrefillSuggestion | null>;
+  /** `plannedSets`: the ones of today's item (RN-PRG-08), without the extras added today. */
+  getPrefill(exerciseId: ID, plannedSets: number): Promise<PrefillSuggestion | null>;
 }
 
 /** What the session page needs, in one reactive query (RN-TRN-17). */

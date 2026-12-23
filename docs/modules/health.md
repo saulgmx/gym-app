@@ -14,9 +14,9 @@ Registro del dolor lumbar por sesión, banderas rojas, clasificación y alertas,
 |---|---|---|
 | `painEntries` | `id, &workoutId` | Un registro de dolor por sesión (índice único en `workoutId`). Sin índice en `recordedAt`: un `Instant` no se ordena como string (ADR-0009), así que las últimas se ordenan en memoria (RN-HLT-14) |
 | `bodyMetrics` | `id, date` | Peso corporal |
-| `healthSettings` | `id` (`'singleton'`) | Umbral de dolor y meta de peso |
+| `healthSettings` | `id` (`'singleton'`) | Umbral de dolor (spec 014); meta de peso (spec 013, aplazada) |
 
-La spec 005 crea solo `painEntries` (base v3; `healthStores`, que compone `app/db.ts`). `bodyMetrics` llega con el peso corporal (fase 4) y `healthSettings` con Ajustes (RF-51); hasta entonces el umbral es 3 (P-7).
+La spec 005 crea solo `painEntries` (base v3; `healthStores`, que compone `app/db.ts`). `bodyMetrics` llega con el peso corporal (fase 4) y `healthSettings` con la spec 014 (base v5; `healthSettingsStores`, aparte porque `healthStores` forma parte de las versiones 3 y 4 ya publicadas). Una tabla vacía es lo mismo que el umbral por defecto, 3.
 
 ## 3. Modelo de dominio
 
@@ -37,8 +37,8 @@ interface BodyMetric { id: ID; date: LocalDate; weightKg: number }
 
 interface HealthSettings {
   id: 'singleton';
-  painThreshold: number;           // por defecto 3 (RF-51)
-  weeklyGainGoalKg: [number, number];   // por defecto [0.2, 0.3] (plan.md)
+  painThreshold: PainThreshold;    // 1 | 2 | 3; por defecto 3 (RN-HLT-23)
+  // spec 013: weeklyGainGoalKg: [number, number], por defecto [0.2, 0.3] (plan.md)
 }
 
 interface PainAssessment {          // resultado puro de assessPain()
@@ -56,7 +56,7 @@ interface PainSummary {             // "últimas" = por recordedAt, de la más r
   persistentAlert: { reason: 'over_threshold_2x' | 'rising_3x' | 'red_flag' } | null;
   overThresholdTwice: boolean;      // RN-HLT-04 sin la prioridad de RN-HLT-08; lo usa progression (RN-PRG-20, spec 011)
   notice: { cause: NoticeCause; message: string } | null;   // aviso de Hoy (RN-HLT-12, 13; textos §6.1)
-  threshold: number;                                        // 3 hasta Ajustes (RF-51)
+  threshold: number;                                        // el de Ajustes (RN-HLT-23)
   // persistentAlert.since entra cuando una pantalla lo use (P-7); la serie de RF-33 es getRecentPain (spec 012)
 }
 ```
@@ -69,11 +69,11 @@ export function createHealth(deps: { db: Dexie; clock: Clock; ids: IdGenerator }
 
 // Tablas propias, para que app/db.ts componga db.version(n).stores({...}).
 export const healthStores: Record<'painEntries', string>;   // painEntries: 'id, &workoutId'
+export const healthSettingsStores: Record<'healthSettings', string>;   // 'id'; desde la base v5 (spec 014)
 
-export type HealthErrorCode = 'health/pain-out-of-range' | 'health/invalid-red-flag' | 'health/invalid-backup'; // RN-HLT-21 (spec 007)
+export type HealthErrorCode = 'health/pain-out-of-range' | 'health/invalid-red-flag' | 'health/invalid-backup' | 'health/invalid-threshold'; // RN-HLT-21 (spec 007), RN-HLT-23 (spec 014)
 
-// Specs 005 a 007. Lo demás entra con su feature: peso corporal (fase 4) y getSettings/updateSettings
-// (Ajustes, RF-51).
+// Specs 005 a 007. Lo demás entra con su feature: peso corporal (spec 013).
 interface HealthApi {
   recordPain(workoutId: ID, input: { level: number; redFlags: RedFlag[]; date: LocalDate }): Promise<Result<PainAssessment, HealthError>>; // RF-21, RF-22, RN-HLT-01, 09
   assessPain(level: number, redFlags: RedFlag[]): PainAssessment;      // puro, para la vista previa del Cierre
@@ -82,11 +82,14 @@ interface HealthApi {
   getPainForWorkouts(workoutIds: ID[]): Promise<Map<ID, PainEntry>>;   // RN-HLT-20, historial (spec 006)
   getRecentPain(limit: number): Promise<PainEntry[]>;                  // RN-HLT-22, "Progreso" (spec 012)
   painGate: PainGate;                                                  // { hasPainEntry }, para training
-  dataPort: DataPort;                                                  // painEntries (spec 007, decisión 14)
+  dataPort: DataPort;                                                  // painEntries (spec 007, decisión 14) y healthSettings (spec 014)
+  getPainThreshold(): Promise<PainThreshold>;                          // RN-HLT-23 (spec 014)
+  setPainThreshold(value: number): Promise<Result<void, HealthError>>; // RN-HLT-23 (spec 014)
 }
 // Todas las operaciones async rechazan si falla la base (RN-HLT-16).
 
 export function usePainSummary(health: HealthApi): PainSummary | undefined;   // useLiveQuery; undefined = cargando (RN-HLT-19)
+export function usePainThreshold(health: HealthApi): PainThreshold | null | undefined;   // spec 014; no lanza: registra el error y da null
 export function usePainForWorkouts(health: HealthApi, workoutIds: ID[]): Map<ID, PainEntry> | undefined; // RN-HLT-20 (spec 006)
 export function useRecentPain(health: HealthApi, limit: number): PainEntry[] | undefined;  // RN-HLT-22; lanza sus errores, como usePainSummary (spec 012)
 
@@ -120,7 +123,7 @@ interface BodyWeightSeries { points: BodyMetric[]; weeklyAverages: { weekStart: 
 - `bandMessage(level)` → `string`: el mensaje de la banda (RN-HLT-02), el mismo `message` de `assessPain`. Confía en su entrada (0-10 desde el selector).
 - `redFlagMessage(flags)` → `string | undefined`: el aviso de las banderas (RN-HLT-06), urgencias con `bladder_bowel`, `undefined` sin banderas. `assessPain` lo usa, así que el texto sale de un solo sitio. Confía en su entrada (las casillas solo dan valores de `RedFlag`).
 
-`latestFirst: readonly Pick<PainEntry, 'level' | 'redFlags'>[]`, de la más reciente a la más antigua. El dominio confía en su entrada: el orden lo da el servicio (RN-HLT-14), las entradas se validaron al guardarse (RN-HLT-01, 15; la importación las valida con Zod en la spec 007) y `threshold` es la constante 3 hasta que Ajustes la valide (RF-51). No se revalida nada ni se modifica el arreglo.
+`latestFirst: readonly Pick<PainEntry, 'level' | 'redFlags'>[]`, de la más reciente a la más antigua. El dominio confía en su entrada: el orden lo da el servicio (RN-HLT-14), las entradas se validaron al guardarse (RN-HLT-01, 15; la importación las valida con Zod en la spec 007) y `threshold` se validó al guardarse (RN-HLT-23). No se revalida nada ni se modifica el arreglo.
 
 Los textos de §6.1 viven en `domain/messages.ts`: son reglas de spec §6.2, no errores, así que no pasan por el mapa de ADR-0010. Los que llevan N, U o la secuencia son funciones.
 
@@ -162,12 +165,13 @@ No escucha eventos.
 | RN-HLT-14 | Las "últimas entradas" (RN-HLT-04, 05, 08, 12) se ordenan por `recordedAt`, de la más reciente a la más antigua: una sesión vieja cerrada tarde es la última. `getPainSummary` lee todas las entradas y las ordena en memoria con `compareInstants` (ADR-0009: nunca como string, ni por `id`, que se conserva al reemplazar); con instantes iguales, primero el `id` mayor, para que el orden sea determinista. | Spec 005 plan §6.3 |
 | RN-HLT-15 | `redFlags` solo contiene valores de `RedFlag` y ninguno se repite; si no, `health/invalid-red-flag`, por la primera bandera que falle en el orden recibido. | RF-21, spec 005 |
 | RN-HLT-16 | Un fallo del almacenamiento (la base lanza) es un error inesperado: la promesa rechaza, no se devuelve un `Result`, y lo muestra el aviso genérico (ADR-0010), como RN-TRN-18. Vale para todas las operaciones del servicio; un fallo a mitad del reemplazo de RN-HLT-09 no deja nada a medias (transacción). | ADR-0010, spec 005 |
-| RN-HLT-17 | `getPainSummary` arma el resumen con el dominio sobre las entradas de RN-HLT-14: `latest` es la `PainEntry` completa más reciente, `latestAssessment = assessPain(latest)`, `persistentAlert`, `overThresholdTwice` y `notice` con `threshold`, que es la constante 3 del servicio hasta Ajustes (RF-51). `overThresholdTwice` es true aunque `persistentAlert` sea `red_flag` (RN-HLT-08 da una sola razón): `progression` no pierde la condición de dolor cuando la última entrada tiene banderas. Sin entradas: `{ latest: null, latestAssessment: null, persistentAlert: null, overThresholdTwice: false, notice: null, threshold: 3 }`. | Spec 005, spec 011 |
+| RN-HLT-17 | `getPainSummary` arma el resumen con el dominio sobre las entradas de RN-HLT-14: `latest` es la `PainEntry` completa más reciente, `latestAssessment = assessPain(latest)`, `persistentAlert`, `overThresholdTwice` y `notice` con `threshold`, el de Ajustes (RN-HLT-23), leído junto con las entradas. `overThresholdTwice` es true aunque `persistentAlert` sea `red_flag` (RN-HLT-08 da una sola razón): `progression` no pierde la condición de dolor cuando la última entrada tiene banderas. Sin entradas: `{ latest: null, latestAssessment: null, persistentAlert: null, overThresholdTwice: false, notice: null, threshold }`, con el umbral guardado (3 por defecto). | Spec 005, spec 011, spec 014 |
 | RN-HLT-18 | `hasPainEntry(workoutId)` es `true` si existe una entrada con ese `workoutId` y `false` si no (también con uno desconocido). `painGate` es `{ hasPainEntry }`, la misma función. | RN-TRN-06, spec 005 |
-| RN-HLT-19 | `usePainSummary(health)` (en `ui/hooks.ts`, con `useLiveQuery`) devuelve `undefined` solo mientras carga y nunca `null`: sin entradas devuelve el resumen vacío de RN-HLT-17. No lleva clave, porque no recibe parámetros y `health` es una sola instancia por `compose` (sus dependencias son `[health]`). Se actualiza solo al cambiar `painEntries`: `getPainSummary` solo espera promesas de Dexie y el resto es síncrono. Un error de la consulta se lanza en el render y lo captura el *error boundary* de la ruta, como RN-TRN-19. | RN-TRN-19, spec 005 |
+| RN-HLT-19 | `usePainSummary(health)` (en `ui/hooks.ts`, con `useLiveQuery`) devuelve `undefined` solo mientras carga y nunca `null`: sin entradas devuelve el resumen vacío de RN-HLT-17. No lleva clave, porque no recibe parámetros y `health` es una sola instancia por `compose` (sus dependencias son `[health]`). Se actualiza solo al cambiar `painEntries` o `healthSettings`: `getPainSummary` solo espera promesas de Dexie y el resto es síncrono. Un error de la consulta se lanza en el render y lo captura el *error boundary* de la ruta, como RN-TRN-19. | RN-TRN-19, spec 005 |
 | RN-HLT-20 | `getPainForWorkouts(workoutIds)` devuelve un mapa con la entrada de cada id que tiene una (RN-HLT-09: como mucho una por workout); los ids sin entrada no están; los ids repetidos cuentan una vez; con la lista vacía, mapa vacío sin leer la base. Rechaza si falla la base (RN-HLT-16). `usePainForWorkouts(health, ids)` sigue RN-HLT-19: `undefined` mientras carga o con el resultado de otra lista de ids, y se actualiza con `painEntries`. La clave es `ids.join('|')` en el orden recibido (un UUIDv7 no contiene `|`): la misma lista en otro orden es otra clave y pasa un instante por `undefined`; un arreglo nuevo con los mismos ids en cada render no repite la consulta. Con `[]`, `undefined` y luego un mapa vacío, sin leer la base. Cada valor es la `PainEntry` guardada tal cual; el orden de las claves del mapa no está garantizado (se busca con `get`). `health` no comprueba que los workouts existan. | RF-32, spec 006 |
-| RN-HLT-21 | **Respaldo de health** (`dataPort`: `name 'health'`, `version 1`, `order 30`). Formato `{ painEntries }`, tal como están guardadas. `validate`: esquema estricto de `PainEntry` (nivel entero 0-10, banderas de `RED_FLAGS` sin repetir, `date` `LocalDate`, `recordedAt` `Instant`; un fallo es `health/invalid-backup` con `details: { rule: 'schema', issues }`) y después la función pura `checkHealthBackup` (`domain/backup.ts`), que devuelve el primer fallo: IDs únicos (`rule: 'unique-id'`) y como mucho una entrada por `workoutId` (`'one-per-workout'`, RN-HLT-09), con el ID implicado en `details`. `describe`: `requires.workout` = `workoutId` de cada entrada y `facts.painEntries`. `current`: `{}`. `importData` vacía `painEntries` y escribe con `bulkAdd`. **Casos de borde** (decisión 16): (a) las banderas se aceptan en cualquier orden; una repetida es un error de esquema; (b) primero `unique-id` (`{ rule, id }`) y después `one-per-workout` (`{ rule, workoutId }`); el esquema da `{ rule: 'schema', issues }`; (c) no se comprueba que `date` coincida con la del workout (`health` no ve los workouts, RN-HLT-09); (d) `describe`: `requires.workout` en el orden de las entradas, `facts.painEntries` = número de entradas, `provides` vacío; (e) filas por `id`, `current()` = `{}`, solo `fromVersion` 1 (otra lanza) y transacciones propias que se anidan en la de `data`, como `plan` y `training`. | RF-40, RF-41, spec 007 |
+| RN-HLT-21 | **Respaldo de health** (`dataPort`: `name 'health'`, `version 2`, `order 30`). Formato `{ painEntries, settings }`, tal como están guardados; `settings` es la fila de `healthSettings` o `null` (spec 014). La versión 1, sin `settings`, se valida con su esquema y se migra a `settings: null`. `validate`: esquema estricto de `PainEntry` (nivel entero 0-10, banderas de `RED_FLAGS` sin repetir, `date` `LocalDate`, `recordedAt` `Instant`; un fallo es `health/invalid-backup` con `details: { rule: 'schema', issues }`) y después la función pura `checkHealthBackup` (`domain/backup.ts`), que devuelve el primer fallo: IDs únicos (`rule: 'unique-id'`) y como mucho una entrada por `workoutId` (`'one-per-workout'`, RN-HLT-09), con el ID implicado en `details`. `describe`: `requires.workout` = `workoutId` de cada entrada y `facts.painEntries`. `current`: `{}`. `importData` vacía las dos tablas y escribe las del archivo. `initialData()`: `{ painEntries: [], settings: null }` (RN-DAT-07). **Casos de borde** (decisión 16): (a) las banderas se aceptan en cualquier orden; una repetida es un error de esquema; (b) primero `unique-id` (`{ rule, id }`) y después `one-per-workout` (`{ rule, workoutId }`); el esquema da `{ rule: 'schema', issues }`; (c) no se comprueba que `date` coincida con la del workout (`health` no ve los workouts, RN-HLT-09); (d) `describe`: `requires.workout` en el orden de las entradas, `facts.painEntries` = número de entradas, `provides` vacío; (e) filas por `id`, `current()` = `{}`, solo `fromVersion` 1 y 2 (otra lanza) y transacciones propias que se anidan en la de `data`, como `plan` y `training`. | RF-40, RF-41, spec 007 |
 | RN-HLT-22 | **Dolor por sesión** (RF-33): `getRecentPain(limit)` lee todas las entradas y devuelve las `limit` más recientes con `recentPain`, en el orden de RN-HLT-14 (`recordedAt` descendente con `compareInstants`; con instantes iguales, `id` mayor primero). Sin índice por `recordedAt`, por la misma razón que RN-HLT-14. Sin filtro por programa (spec 012, decisión 8). `useRecentPain(health, limit)` sigue RN-HLT-19 con la clave `limit`. **Casos de borde** (plan de la spec 012 §7): (p) más entradas que `limit` → las `limit` más recientes; (q) offsets distintos → por instante, no por texto; (r) mismo `recordedAt` → `id` mayor primero; (s) `limit` ≤ 0 o sin entradas → `[]`. | RF-33, spec 012 |
+| RN-HLT-23 | **Umbral configurable:** entero de 1 a 3; sin guardar, 3. `setPainThreshold` con otro valor (0, 4, 2.5, `NaN`) → `health/invalid-threshold` sin escribir; un respaldo con otro valor → `health/invalid-backup`. Solo puede ser más estricto que el de siempre (P-1). Se aplica también a las entradas ya registradas, porque las alertas se calculan al leer. No mueve las bandas (RN-HLT-02) ni el bloqueo (RN-HLT-07). | RF-51, spec 014 |
 
 ### 6.1 Textos
 
@@ -257,6 +261,8 @@ Decisiones (pregunta 8, 18-nov-2026, contrato v1.1):
 19. **Plan de la spec 011 (14-dic-2026):** `PainSummary` gana `overThresholdTwice`, de una función de dominio que se extrae de `persistentAlert`: `progression` recomienda el deload con el dolor sobre el umbral en las 2 últimas entradas (RN-PRG-20), y `persistentAlert` esconde esa condición cuando gana `red_flag`. Se descartó que `progression` recalculara RN-HLT-04. `SafetyNote` pasa a `shared/ui` como `Note`, con un tono neutro para el aviso de deload; `PainNotice` y `RedFlagsChecklist` no cambian de aspecto.
 
 20. **Plan de la spec 012 (14-dic-2026):** RN-HLT-22, `recentPain`, `getRecentPain` y `useRecentPain`: la serie de dolor de "Progreso" (RF-33) va aparte de `PainSummary`, que sigue siendo el resumen de "Hoy". Se quita `PainHistoryChart` de los componentes futuros: la gráfica la arma `app` con `shared/ui/Chart` y junta cada entrada con el nombre de su sesión, que es de `training`.
+
+21. **Plan de la spec 014 (22-dic-2026):** RN-HLT-23, `healthSettings` (base v5), `getPainThreshold`, `setPainThreshold` y `usePainThreshold`; `getPainSummary` lee el umbral guardado. El `DataPort` pasa a la versión 2 con `settings` y sigue leyendo la 1. Con umbral 1 o 2, `over_threshold_2x` puede llegar con la última lectura por debajo de 4: el aviso de "Hoy" sale aunque el Cierre diga "dentro de lo normal", y se acepta (spec 014, decisión 2). El texto que explica el umbral vive en `app` y se enseña al traumatólogo antes de publicar.
 
 Preguntas abiertas:
 

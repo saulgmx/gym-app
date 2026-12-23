@@ -62,12 +62,17 @@ const PAIN: Pick<NonNullable<Parameters<typeof input>[2]>, 'painLevel' | 'latest
   { painLevel: 0, latest: { level: 0, redFlags: ['numbness'] } },
 ];
 
+const PLANNED_TODAY = [null, 1, 3, 5];
+
 function* cases() {
   for (const exercise of CATALOG) {
     for (const history of histories(exercise.metric)) {
       for (const pain of PAIN) {
         for (const deload of [false, true]) {
-          yield input(exercise, history, { ...pain, deload });
+          // Sets planned for today (RN-PRG-08): none, fewer, the same and more than the 3 done.
+          for (const plannedSetsToday of PLANNED_TODAY) {
+            yield input(exercise, history, { ...pain, deload, plannedSetsToday });
+          }
         }
       }
     }
@@ -86,7 +91,7 @@ describe('P-1: seguridad lumbar como propiedad', () => {
       expect(s.reason.ruleId).toBe('RN-PRG-00');
       checked++;
     }
-    expect(checked).toBe(5 * 3 * 8 * 5 * 2);
+    expect(checked).toBe(5 * 3 * 8 * 5 * 2 * 4);
   });
 
   it('AC-28 (spec 011) y RN-PRG-00: con el deload activo, un ejercicio high sigue en blocked', () => {
@@ -98,7 +103,25 @@ describe('P-1: seguridad lumbar como propiedad', () => {
       expect(s.targetWeightKg).toBeNull();
       checked++;
     }
-    expect(checked).toBe(5 * 3 * 8 * 5);
+    expect(checked).toBe(5 * 3 * 8 * 5 * 4);
+  });
+
+  it('RN-PRG-08: las series de hoy solo cambian una subida, y solo para mantener el peso', () => {
+    let held = 0;
+    for (const c of cases()) {
+      if (c.plannedSetsToday === null) continue;
+      const without = suggest({ ...c, plannedSetsToday: null });
+      const s = suggest(c);
+      if (s.reason.ruleId === 'RN-PRG-08') {
+        expect(without.kind).toBe('increase');
+        expect(s.kind).toBe('hold');
+        expect(s.targetWeightKg).toBeLessThan(without.targetWeightKg ?? 0);
+        held++;
+      } else {
+        expect(s).toEqual(without);
+      }
+    }
+    expect(held).toBeGreaterThan(0);
   });
 
   it('AC-27: la salida es siempre para el mismo ejercicio de la entrada', () => {

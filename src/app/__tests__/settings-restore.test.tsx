@@ -335,7 +335,7 @@ describe('Restaurar respaldo: vista previa', () => {
     expect(await dump(lastTestDatabase())).toStrictEqual(before);
     expect(restoreButton()).toHaveFocus();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(within(section()).getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('AC-19: Escape también cierra sin cambiar nada', async () => {
@@ -443,7 +443,7 @@ describe('Restaurar respaldo: confirmar', () => {
 
     expect(await within(section()).findByRole('alert')).toHaveTextContent(TEXTS.inProgress);
     expect(previewDialog()).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(within(section()).getByRole('status')).toBeEmptyDOMElement();
     expect(await dump(lastTestDatabase())).toStrictEqual(before);
     expect(restoreButton()).toHaveFocus();
   });
@@ -585,12 +585,12 @@ describe('Restaurar respaldo: archivos rechazados (§6.3)', () => {
       user.click(within(dialog).getByRole('button', { name: 'Reemplazar mis datos' })),
     );
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(TEXTS.restored);
+      expect(within(section()).getByRole('status')).toHaveTextContent(TEXTS.restored);
     });
 
     await act(() => user.click(downloadButton()));
 
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(within(section()).getByRole('status')).toBeEmptyDOMElement();
     // Wait for the file, or the late download reaches the next test's deliverFile (guía §2, Asincronía).
     await waitFor(() => {
       expect(deliverFile).toHaveBeenCalledTimes(1);
@@ -607,7 +607,7 @@ describe('Restaurar respaldo: archivos rechazados (§6.3)', () => {
 
     await act(() => user.click(csvButton()));
 
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(within(section()).getByRole('status')).toBeEmptyDOMElement();
     await waitFor(() => {
       expect(deliverFile).toHaveBeenCalledTimes(1);
     });
@@ -640,7 +640,7 @@ describe('Restaurar respaldo: datos tolerados (RN-DAT-12)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(TEXTS.restored);
+      expect(within(section()).getByRole('status')).toHaveTextContent(TEXTS.restored);
     });
     expect(contentOf(await exportText(app))).toStrictEqual(contentOf(text()));
   });

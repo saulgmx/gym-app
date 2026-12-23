@@ -114,7 +114,10 @@ describe('el ejercicio', () => {
     await showDetails(user);
 
     expect(screen.getByText('Pies a la anchura de la cadera').tagName).toBe('P');
-    expect(screen.getByText('Pelvis pegada al respaldo, sin despegar la lumbar').tagName).toBe('P');
+    expect(
+      screen.getByText('Pelvis pegada al respaldo, sin despegar la lumbar. RIR 2 como mínimo')
+        .tagName,
+    ).toBe('P');
   });
 
   it('en un ejercicio de tiempo el rango va en segundos', async () => {
@@ -208,7 +211,7 @@ describe('Cambiar a …', () => {
 
   it('sin alternativa no hay control de cambio', async () => {
     const { services, workout } = await withWorkout();
-    const { user } = await open(`/sesion/${workout.id}/1`, services);
+    const { user } = await open(`/sesion/${workout.id}/5`, services);
     await heading();
     await showDetails(user);
 
@@ -305,7 +308,7 @@ describe('la tarjeta del ejercicio (spec 004 AC-20 a AC-25)', () => {
       }),
     );
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Curl femoral');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Curl femoral sentado');
     });
     expect(toggle('Ver detalles')).toHaveAttribute('aria-expanded', 'false');
   });
@@ -541,7 +544,7 @@ describe('navegación', () => {
     expect(router.state.location.pathname).toBe(`/sesion/${workout.id}/4`);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Curl femoral' })).toHaveFocus();
+      expect(screen.getByRole('heading', { level: 1, name: 'Curl femoral sentado' })).toHaveFocus();
     });
   });
 

@@ -4,3 +4,9 @@
 export const healthStores: Record<'painEntries', string> = {
   painEntries: 'id, &workoutId',
 };
+
+// Since version 5 (spec 014). Apart from healthStores, which is part of the published versions 3
+// and 4: a table added there would change them, and a phone already on 4 might never create it.
+export const healthSettingsStores: Record<'healthSettings', string> = {
+  healthSettings: 'id',
+};

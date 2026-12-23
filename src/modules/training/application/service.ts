@@ -25,6 +25,7 @@ import {
   createWorkout,
   discardWorkout,
   finishWorkout,
+  itemOf,
   logSetValues,
   removeSet,
   toggleSetDone,
@@ -126,9 +127,9 @@ export function createTrainingService(deps: {
   const { repository, plan, suggestions, painGate, clock, ids } = deps;
 
   // RN-TRN-16: a failing provider never blocks a session.
-  async function prefillOf(exerciseId: ID): Promise<number | null> {
+  async function prefillOf(exerciseId: ID, plannedSets: number): Promise<number | null> {
     try {
-      return (await suggestions.getPrefill(exerciseId))?.weightKg ?? null;
+      return (await suggestions.getPrefill(exerciseId, plannedSets))?.weightKg ?? null;
     } catch (error) {
       console.error(`[training] suggestion for ${exerciseId} failed (RN-TRN-16)`, error);
       return null;
@@ -194,8 +195,11 @@ export function createTrainingService(deps: {
         });
       }
 
-      const mains = today.plannedItems.map((i) => i.exercise.id);
-      const prefills = await Promise.all(mains.map(prefillOf));
+      const prefill = await Promise.all(
+        today.plannedItems.map(
+          async (i) => [i.exercise.id, await prefillOf(i.exercise.id, i.plannedSets)] as const,
+        ),
+      );
       const { workout, sets } = createWorkout({
         session: plannedSession(today),
         date,
@@ -203,7 +207,7 @@ export function createTrainingService(deps: {
         now: clock.now(),
         ids,
         exercises: today.plannedItems.flatMap((i) => [i.exercise, ...i.alternatives]),
-        prefill: new Map(mains.map((id, i) => [id, prefills[i] ?? null])),
+        prefill: new Map(prefill),
       });
 
       const created = await repository.createIfAllowed(workout, sets);
@@ -245,9 +249,13 @@ export function createTrainingService(deps: {
     },
 
     async chooseExercise(workoutId, fromExerciseId, toExerciseId) {
+      // The item's plannedSets never change, so they can be read before the transaction.
+      const before = await repository.load(workoutId);
+      if (!before) return workoutNotFound(workoutId);
+      const { plannedSets } = itemOf(before, fromExerciseId);
       const [exercises, prefill] = await Promise.all([
         plan.getExercises([toExerciseId]),
-        prefillOf(toExerciseId),
+        prefillOf(toExerciseId, plannedSets),
       ]);
       return mutate(workoutId, (state) =>
         chooseExercise(state, fromExerciseId, toExerciseId, exercises, prefill),

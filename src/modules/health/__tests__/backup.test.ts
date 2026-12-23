@@ -27,6 +27,7 @@ const spec = (): HealthBackup => ({
       redFlags: ['numbness'],
     }),
   ],
+  settings: null,
 });
 
 function failure(data: HealthBackup) {
@@ -38,7 +39,7 @@ function failure(data: HealthBackup) {
 describe('checkHealthBackup', () => {
   it('RN-HLT-21: el respaldo de la spec §4 es válido; uno vacío también', () => {
     expect(checkHealthBackup(spec())).toEqual({ ok: true, value: undefined });
-    expect(checkHealthBackup({ painEntries: [] }).ok).toBe(true);
+    expect(checkHealthBackup({ painEntries: [], settings: null }).ok).toBe(true);
   });
 
   it('RN-HLT-21 (b): dos entradas con el mismo id → unique-id con el id', () => {
@@ -81,7 +82,7 @@ describe('describeHealthBackup', () => {
   });
 
   it('RN-HLT-21 (d): sin entradas → 0 y una lista vacía', () => {
-    expect(describeHealthBackup({ painEntries: [] })).toEqual({
+    expect(describeHealthBackup({ painEntries: [], settings: null })).toEqual({
       facts: { painEntries: 0 },
       provides: {},
       requires: { workout: [] },

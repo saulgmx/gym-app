@@ -100,26 +100,47 @@ export async function setsOf(
   return (view?.sets ?? []).filter((s) => s.exerciseId === exerciseId);
 }
 
-/** Starts Full body A on `on`, logs and marks the given sets, records pain and closes it. */
+type Logs = Partial<Record<ID, Logged[]>>;
+
+/**
+ * Starts the session of `on`, logs and marks the given sets, records pain and closes it.
+ * `choose`: changes to an alternative, `[from, to]`, before logging. `extras`: sets added past the
+ * planned ones (spec 010b).
+ */
 export async function closeDay(
   env: Env,
   on: string,
-  logs: Partial<Record<ID, Logged[]>>,
-  { level = 0, redFlags = [] as RedFlag[] } = {},
+  logs: Logs,
+  { level = 0, redFlags = [] as RedFlag[], choose = [] as [ID, ID][], extras = {} } = {},
 ) {
+  const { training } = env.services;
   const workout = await start(env, on);
+  for (const [from, to] of choose) {
+    const chosen = await training.chooseExercise(workout.id, from, to);
+    if (!chosen.ok) throw new Error(chosen.error.code);
+  }
+  const log = async (setId: ID, [weightKg, reps, rir]: Logged) => {
+    const logged = await training.logSet(
+      setId,
+      weightKg === null ? { reps, rir } : { weightKg, reps, rir },
+    );
+    if (!logged.ok) throw new Error(logged.error.code);
+    const marked = await training.toggleSetDone(setId);
+    if (!marked.ok) throw new Error(marked.error.code);
+  };
   for (const [exerciseId, values] of Object.entries(logs) as [ID, Logged[]][]) {
     const sets = await setsOf(env.services, workout.id, exerciseId);
-    for (const [i, [weightKg, reps, rir]] of values.entries()) {
+    for (const [i, logged] of values.entries()) {
       const set = sets[i];
       if (!set) throw new Error(`no set ${String(i + 1)} of ${exerciseId}`);
-      const logged = await env.services.training.logSet(
-        set.id,
-        weightKg === null ? { reps, rir } : { weightKg, reps, rir },
-      );
-      if (!logged.ok) throw new Error(logged.error.code);
-      const marked = await env.services.training.toggleSetDone(set.id);
-      if (!marked.ok) throw new Error(marked.error.code);
+      await log(set.id, logged);
+    }
+  }
+  for (const [exerciseId, values] of Object.entries(extras) as [ID, Logged[]][]) {
+    for (const logged of values) {
+      const extra = await training.addExtraSet(workout.id, exerciseId);
+      if (!extra.ok) throw new Error(extra.error.code);
+      await log(extra.value.id, logged);
     }
   }
   env.time.set(`${on}T18:50:00-06:00`);

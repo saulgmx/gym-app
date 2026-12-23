@@ -5,6 +5,7 @@ import type { RedFlag } from '@/modules/health';
 import {
   createProgression,
   useDeloadStatus,
+  useSteps,
   useSuggestion,
   useSuggestions,
 } from '@/modules/progression';
@@ -40,6 +41,9 @@ async function world() {
   });
   return { ...ctx, db, progression };
 }
+
+/** Requests without today's sets: RN-PRG-08 does not apply. */
+const asked = (...ids: ID[]) => ids.map((exerciseId) => ({ exerciseId, plannedSets: null }));
 
 type World = Awaited<ReturnType<typeof world>>;
 
@@ -84,6 +88,8 @@ function failing(): Parameters<typeof useSuggestion>[0] {
     isManualDeloadActive: boom,
     startManualDeload: boom,
     endManualDeload: boom,
+    getSteps: boom,
+    moveStep: boom,
     getProgress: boom,
   };
 }
@@ -91,7 +97,7 @@ function failing(): Parameters<typeof useSuggestion>[0] {
 describe('useSuggestion', () => {
   it('undefined mientras carga; después la sugerencia (AC-1: primera vez)', async () => {
     const w = await world();
-    const { result } = renderHook(() => useSuggestion(w.progression, BENCH));
+    const { result } = renderHook(() => useSuggestion(w.progression, BENCH, null));
     expect(result.current).toBeUndefined();
     await waitFor(() => {
       expect(result.current?.kind).toBe('first_time');
@@ -100,7 +106,7 @@ describe('useSuggestion', () => {
 
   it('null con un ejercicio fuera del catálogo', async () => {
     const w = await world();
-    const { result } = renderHook(() => useSuggestion(w.progression, 'no-existe' as ID));
+    const { result } = renderHook(() => useSuggestion(w.progression, 'no-existe' as ID, null));
     await waitFor(() => {
       expect(result.current).toBeNull();
     });
@@ -108,7 +114,7 @@ describe('useSuggestion', () => {
 
   it('AC-17: se actualiza sola al cerrar una sesión', async () => {
     const w = await world();
-    const { result } = renderHook(() => useSuggestion(w.progression, BENCH));
+    const { result } = renderHook(() => useSuggestion(w.progression, BENCH, null));
     await waitFor(() => {
       expect(result.current?.kind).toBe('first_time');
     });
@@ -127,7 +133,7 @@ describe('useSuggestion', () => {
     const first = await startWithBenchAtTop(w);
     await recordPain(w, first.id, 0);
     await finish(w, first.id);
-    const { result } = renderHook(() => useSuggestion(w.progression, BENCH));
+    const { result } = renderHook(() => useSuggestion(w.progression, BENCH, null));
     await waitFor(() => {
       expect(result.current?.kind).toBe('increase');
     });
@@ -154,7 +160,7 @@ describe('useSuggestion', () => {
     const seen: [ID, ID | null | undefined][] = [];
     const { result, rerender } = renderHook(
       ({ id }: { id: ID }) => {
-        const suggestion = useSuggestion(w.progression, id);
+        const suggestion = useSuggestion(w.progression, id, null);
         seen.push([id, suggestion === undefined ? undefined : (suggestion?.exerciseId ?? null)]);
         return suggestion;
       },
@@ -172,9 +178,35 @@ describe('useSuggestion', () => {
     expect(seen.filter(([id]) => id === PRESS).map(([, got]) => got)).not.toContain(BENCH);
   });
 
+  it('(s): al cambiar las series de hoy consulta otra vez, sin mostrar la anterior', async () => {
+    const w = await world();
+    const workout = await startWithBenchAtTop(w); // 2 planned sets in week 1
+    await recordPain(w, workout.id, 0);
+    await finish(w, workout.id);
+    const seen: [number, string | undefined][] = [];
+    const { result, rerender } = renderHook(
+      ({ sets }: { sets: number }) => {
+        const suggestion = useSuggestion(w.progression, BENCH, sets);
+        seen.push([sets, suggestion?.kind]);
+        return suggestion;
+      },
+      { initialProps: { sets: 2 } },
+    );
+    await waitFor(() => {
+      expect(result.current?.kind).toBe('increase');
+    });
+
+    rerender({ sets: 3 });
+
+    await waitFor(() => {
+      expect(result.current?.kind).toBe('hold');
+    });
+    expect(seen.filter(([sets]) => sets === 3).map(([, kind]) => kind)).not.toContain('increase');
+  });
+
   it('un error se registra con console.error y da null, sin lanzar', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { result } = renderHook(() => useSuggestion(failing(), BENCH));
+    const { result } = renderHook(() => useSuggestion(failing(), BENCH, null));
     await waitFor(() => {
       expect(result.current).toBeNull();
     });
@@ -186,7 +218,7 @@ describe('useSuggestions', () => {
   it('undefined mientras carga; después un Map con los del catálogo', async () => {
     const w = await world();
     const { result } = renderHook(() =>
-      useSuggestions(w.progression, [BENCH, PRESS, 'no-existe' as ID]),
+      useSuggestions(w.progression, asked(BENCH, PRESS, 'no-existe' as ID)),
     );
     expect(result.current).toBeUndefined();
     await waitFor(() => {
@@ -196,7 +228,7 @@ describe('useSuggestions', () => {
 
   it('AC-17: se actualiza sola al cerrar una sesión', async () => {
     const w = await world();
-    const { result } = renderHook(() => useSuggestions(w.progression, [BENCH]));
+    const { result } = renderHook(() => useSuggestions(w.progression, asked(BENCH)));
     await waitFor(() => {
       expect(result.current?.get(BENCH)?.kind).toBe('first_time');
     });
@@ -216,7 +248,7 @@ describe('useSuggestions', () => {
     const seen: [string, string | undefined][] = [];
     const { result, rerender } = renderHook(
       ({ ids }: { ids: ID[] }) => {
-        const map = useSuggestions(w.progression, ids);
+        const map = useSuggestions(w.progression, asked(...ids));
         seen.push([ids.join(), map ? [...map.keys()].join() : undefined]);
         return map;
       },
@@ -231,8 +263,34 @@ describe('useSuggestions', () => {
     await waitFor(() => {
       expect(result.current?.has(PRESS)).toBe(true);
     });
-    expect(spy.mock.calls.filter(([ids]) => ids.join() === BENCH)).toHaveLength(1);
+    expect(spy.mock.calls.filter(([asks]) => asks[0]?.exerciseId === BENCH)).toHaveLength(1);
     expect(seen.filter(([ids]) => ids === PRESS).map(([, got]) => got)).not.toContain(BENCH);
+  });
+
+  it('(s): con los mismos ejercicios y otras series consulta otra vez, sin mostrar el resultado anterior', async () => {
+    const w = await world();
+    const workout = await startWithBenchAtTop(w); // 2 planned sets in week 1
+    await recordPain(w, workout.id, 0);
+    await finish(w, workout.id);
+    const seen: [number, string | undefined][] = [];
+    const { result, rerender } = renderHook(
+      ({ sets }: { sets: number }) => {
+        const map = useSuggestions(w.progression, [{ exerciseId: BENCH, plannedSets: sets }]);
+        seen.push([sets, map?.get(BENCH)?.kind]);
+        return map;
+      },
+      { initialProps: { sets: 2 } },
+    );
+    await waitFor(() => {
+      expect(result.current?.get(BENCH)?.kind).toBe('increase');
+    });
+
+    rerender({ sets: 3 });
+
+    await waitFor(() => {
+      expect(result.current?.get(BENCH)?.kind).toBe('hold');
+    });
+    expect(seen.filter(([sets]) => sets === 3).map(([, kind]) => kind)).not.toContain('increase');
   });
 
   it('con [] da un Map vacío sin consultar', async () => {
@@ -247,7 +305,7 @@ describe('useSuggestions', () => {
 
   it('un error se registra con console.error y da un Map vacío, sin lanzar', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { result } = renderHook(() => useSuggestions(failing(), [BENCH]));
+    const { result } = renderHook(() => useSuggestions(failing(), asked(BENCH)));
     await waitFor(() => {
       expect(result.current).toEqual(new Map());
     });
@@ -372,6 +430,41 @@ describe('useDeloadStatus', () => {
   it('AC-29: un error se registra con console.error y da null, sin lanzar', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = renderHook(() => useDeloadStatus(failing(), NEXT_MONDAY));
+    await waitFor(() => {
+      expect(result.current).toBeNull();
+    });
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'storage' }));
+  });
+});
+
+describe('useSteps (spec 014)', () => {
+  it('AC-1: undefined mientras carga; después los pasos por defecto', async () => {
+    const w = await world();
+    const { result } = renderHook(() => useSteps(w.progression));
+    expect(result.current).toBeUndefined();
+    await waitFor(() => {
+      expect(result.current).toEqual({
+        incrementsKg: { barbell: 2.5, dumbbell: 2, machine: 5, cable: 2.5, bodyweight: 2.5 },
+        assistanceStepKg: 5,
+      });
+    });
+  });
+
+  it('se actualiza sola con moveStep', async () => {
+    const w = await world();
+    const { result } = renderHook(() => useSteps(w.progression));
+    await waitFor(() => {
+      expect(result.current?.incrementsKg.machine).toBe(5);
+    });
+    await w.progression.moveStep('machine', 'up');
+    await waitFor(() => {
+      expect(result.current?.incrementsKg.machine).toBe(10);
+    });
+  });
+
+  it('un error se registra con console.error y da null, sin lanzar', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useSteps(failing()));
     await waitFor(() => {
       expect(result.current).toBeNull();
     });
