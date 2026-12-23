@@ -45,38 +45,42 @@ async function view(workoutId: ID): Promise<WorkoutView> {
 }
 
 describe('AC-41: ningún ejercicio high en ninguna sesión del seed real', () => {
-  it('cada plantilla, con su principal y cada alternativa elegida', async () => {
-    const templates = new Set<ID>();
-    let alternativesChosen = 0;
+  it(
+    'cada plantilla, con su principal y cada alternativa elegida',
+    async () => {
+      const templates = new Set<ID>();
+      let alternativesChosen = 0;
 
-    for (let day = 0; day < DAYS; day += 1) {
-      const date = addDays(START, day);
-      const started = await training.startWorkout(date);
-      if (!started.ok) {
-        expect(started.error.code, date).toBe('training/no-plan-today');
-        continue;
-      }
-      const workout = started.value;
-      if (workout.templateId) templates.add(workout.templateId);
-
-      expect(highRiskIn(await view(workout.id)), date).toEqual([]);
-      for (const item of workout.items) {
-        for (const option of item.options.slice(1)) {
-          const chosen = await training.chooseExercise(workout.id, item.exerciseId, option);
-          expect(chosen.ok, `${date} ${option}`).toBe(true);
-          expect(highRiskIn(await view(workout.id)), `${date} ${option}`).toEqual([]);
-          alternativesChosen += 1;
-          await training.chooseExercise(workout.id, option, item.exerciseId);
+      for (let day = 0; day < DAYS; day += 1) {
+        const date = addDays(START, day);
+        const started = await training.startWorkout(date);
+        if (!started.ok) {
+          expect(started.error.code, date).toBe('training/no-plan-today');
+          continue;
         }
-      }
-      expect((await training.discardWorkout(workout.id)).ok).toBe(true);
-    }
+        const workout = started.value;
+        if (workout.templateId) templates.add(workout.templateId);
 
-    // The walk really covered the plan: all 11 templates and the 16 items with an alternative
-    // appear many times across the 15 weeks.
-    expect(templates.size).toBe(11);
-    expect(alternativesChosen).toBeGreaterThan(16);
-  }, WALK_TIMEOUT_MS);
+        expect(highRiskIn(await view(workout.id)), date).toEqual([]);
+        for (const item of workout.items) {
+          for (const option of item.options.slice(1)) {
+            const chosen = await training.chooseExercise(workout.id, item.exerciseId, option);
+            expect(chosen.ok, `${date} ${option}`).toBe(true);
+            expect(highRiskIn(await view(workout.id)), `${date} ${option}`).toEqual([]);
+            alternativesChosen += 1;
+            await training.chooseExercise(workout.id, option, item.exerciseId);
+          }
+        }
+        expect((await training.discardWorkout(workout.id)).ok).toBe(true);
+      }
+
+      // The walk really covered the plan: all 11 templates and the 16 items with an alternative
+      // appear many times across the 15 weeks.
+      expect(templates.size).toBe(11);
+      expect(alternativesChosen).toBeGreaterThan(16);
+    },
+    WALK_TIMEOUT_MS,
+  );
 
   it('la comprobación sí detecta un high (no pasa sin probar nada)', () => {
     const deadlift = { id: 'peso-muerto' as ID, lumbarRisk: 'high' } as Exercise;
