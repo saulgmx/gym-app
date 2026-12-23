@@ -433,9 +433,9 @@ describe('Entrenamiento (spec 014)', () => {
       [thresholdRow, thresholdSheet],
     ] as const) {
       const button = await row();
-      await tap(user, button);
+      // Not user.click, which focuses the row: WebKit does not (guía §4).
       act(() => {
-        (document.activeElement as HTMLElement).blur(); // WebKit does not focus a tapped button
+        button.click();
       });
       await tap(user, screen.getByRole('button', { name: 'Listo' }));
       expect(sheet()).not.toBeInTheDocument();
