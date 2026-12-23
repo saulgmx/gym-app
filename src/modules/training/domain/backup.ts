@@ -1,12 +1,14 @@
 import {
+  compareInstants,
   err,
   ok,
   type DataDescription,
   type ID,
   type LocalDate,
+  type LocalFacts,
   type Result,
 } from '@/shared/kernel';
-import type { InvalidBackupDetails, TrainingBackup, TrainingError } from './types';
+import type { InvalidBackupDetails, TrainingBackup, TrainingError, Workout } from './types';
 
 // RN-TRN-30 (contract v1.31, decision 33): the training backup's own rules and its description.
 // Only what the app never tolerates is checked (RN-DAT-12): no RN-TRN-06, RN-TRN-27 or RN-TRN-04.
@@ -74,5 +76,18 @@ export function describeTrainingBackup({ workouts, sets }: TrainingBackup): Data
     },
     provides: { workout: workouts.map((w) => w.id) },
     requires: { exercise: [...exercises] },
+  };
+}
+
+/** What `current()` reports. A completed workout without finishedAt is tolerated (RN-DAT-12). */
+export function localTrainingFacts(workouts: readonly Workout[]): Required<LocalFacts> {
+  const completed = workouts.filter((w) => w.status === 'completed');
+  const dates = completed.map((w) => w.date).sort();
+  const finishes = completed.flatMap((w) => w.finishedAt ?? []).sort(compareInstants);
+  return {
+    completedWorkouts: completed.length,
+    hasActiveWorkout: workouts.some((w) => w.status === 'in_progress'),
+    firstCompletedDate: dates[0] ?? null,
+    lastFinishedAt: finishes.at(-1) ?? null,
   };
 }

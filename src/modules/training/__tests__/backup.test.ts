@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalDate } from '@/shared/kernel';
-import { checkTrainingBackup, describeTrainingBackup } from '../domain/backup';
+import type { Instant, LocalDate } from '@/shared/kernel';
+import { checkTrainingBackup, describeTrainingBackup, localTrainingFacts } from '../domain/backup';
 import type { TrainingBackup } from '../domain/types';
 import {
   DOMINADAS,
@@ -18,6 +18,7 @@ import {
 // RN-TRN-30 (contract v1.31, decision 33): the training backup's own rules and its description.
 
 const date = (s: string) => s as LocalDate;
+const instant = (s: string) => s as Instant;
 
 function failure(data: TrainingBackup) {
   const result = checkTrainingBackup(data);
@@ -159,6 +160,70 @@ describe('describeTrainingBackup', () => {
     data.sets.push(set(L16, odd, 1, false)); // only in a set
     expect(describeTrainingBackup(data).requires).toEqual({
       exercise: [PRENSA, JALON, DOMINADAS, odd],
+    });
+  });
+});
+
+describe('localTrainingFacts', () => {
+  it('RN-DAT-06 (s): sin workouts, 0, sin sesión en curso y las fechas en null', () => {
+    expect(localTrainingFacts([])).toEqual({
+      completedWorkouts: 0,
+      hasActiveWorkout: false,
+      firstCompletedDate: null,
+      lastFinishedAt: null,
+    });
+  });
+
+  it('RN-DAT-06 (s): las descartadas y la que está en curso no cuentan', () => {
+    const outside = { date: date('2026-11-01'), finishedAt: instant('2026-12-20T10:00:00-06:00') };
+    const discarded = workout(uuid(200), { ...outside, status: 'discarded' });
+    const active = workout(uuid(201), { ...outside, status: 'in_progress' });
+    expect(localTrainingFacts([discarded, active])).toEqual({
+      completedWorkouts: 0,
+      hasActiveWorkout: true,
+      firstCompletedDate: null,
+      lastFinishedAt: null,
+    });
+    expect(localTrainingFacts([discarded, workout(L16), active])).toEqual({
+      completedWorkouts: 1,
+      hasActiveWorkout: true,
+      firstCompletedDate: '2026-11-16',
+      lastFinishedAt: '2026-11-16T18:52:00-06:00',
+    });
+  });
+
+  it('RN-DAT-06: la primera es la de menor date, en cualquier orden', () => {
+    const later = workout(uuid(200), { date: date('2026-12-01') });
+    const first = workout(uuid(201), { date: date('2026-11-09') });
+    expect(localTrainingFacts([later, first, workout(L16)]).firstCompletedDate).toBe('2026-11-09');
+  });
+
+  it('RN-DAT-06 (t): el último cierre se elige por instante, no como texto ni por date', () => {
+    // 22:30 at -06:00 is 04:30Z; 23:00 at -05:00 is 04:00Z.
+    const last = workout(uuid(200), { finishedAt: instant('2026-11-16T22:30:00-06:00') });
+    const earlier = workout(uuid(201), {
+      date: date('2026-11-17'),
+      finishedAt: instant('2026-11-16T23:00:00-05:00'),
+    });
+    for (const workouts of [
+      [last, earlier],
+      [earlier, last],
+    ]) {
+      expect(localTrainingFacts(workouts).lastFinishedAt).toBe('2026-11-16T22:30:00-06:00');
+    }
+  });
+
+  it('RN-DAT-06 (t): un completed sin finishedAt no da último cierre, pero sí primera fecha', () => {
+    const broken = workout(uuid(200), { date: date('2026-11-09') });
+    delete broken.finishedAt;
+    expect(localTrainingFacts([broken])).toMatchObject({
+      completedWorkouts: 1,
+      firstCompletedDate: '2026-11-09',
+      lastFinishedAt: null,
+    });
+    expect(localTrainingFacts([broken, workout(L16)])).toMatchObject({
+      firstCompletedDate: '2026-11-09',
+      lastFinishedAt: '2026-11-16T18:52:00-06:00',
     });
   });
 });

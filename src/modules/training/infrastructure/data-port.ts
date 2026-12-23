@@ -1,6 +1,6 @@
 import type { Dexie } from 'dexie';
 import { err, ok, type DataPort, type ID, type SeriesRow } from '@/shared/kernel';
-import { checkTrainingBackup, describeTrainingBackup } from '../domain/backup';
+import { checkTrainingBackup, describeTrainingBackup, localTrainingFacts } from '../domain/backup';
 import type { SetLog, TrainingBackup, Workout } from '../domain/types';
 import { trainingBackupSchema } from './backup-schema';
 
@@ -55,15 +55,13 @@ export function createTrainingDataPort(
 
     describe: describeTrainingBackup,
 
-    // (g) by the status index, inside data's transaction when there is one.
+    // (g) by the status index, inside data's transaction when there is one. No sets are read.
     current: () =>
-      db.transaction('r', workouts, async () => {
-        const [completed, active] = await Promise.all([
-          workouts.where('status').equals('completed').count(),
-          workouts.where('status').equals('in_progress').count(),
-        ]);
-        return { completedWorkouts: completed, hasActiveWorkout: active > 0 };
-      }),
+      db.transaction('r', workouts, async () =>
+        localTrainingFacts(
+          await workouts.where('status').anyOf('completed', 'in_progress').toArray(),
+        ),
+      ),
 
     importData: (data) =>
       db.transaction('rw', tables, async () => {
