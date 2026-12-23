@@ -9,19 +9,17 @@
 - **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
 - **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
 - **ADR-0014 aceptado** (14-dic-2026): 0 de 7 tareas `Q` escaladas. Reglas en `docs/README.md`, "Ejecución delegada".
-- **Presupuesto:** "Initial JS" 188.67 kB de 200 kB; el trozo de "Progreso" mide 27.9 kB, con límite de 33 kB.
+- **Presupuesto:** "Initial JS" 191.8 kB de 200 kB; el trozo de "Progreso" mide 27.9 kB, con límite de 33 kB.
 
 ## Siguiente tarea
 
-**Spec 014 (ajustes; RF-50, 51, 42 y 43), punto de control D:** T15 a T24 de [`specs/014-ajustes/tasks.md`](specs/014-ajustes/tasks.md): las pantallas. Antes de empezar, fusionar el PR del punto de control C (T10 a T14, hechas: último respaldo y borrar todo).
+**Spec 014 (ajustes; RF-50, 51, 42 y 43), punto de control E:** T25, T27 y T28 de [`specs/014-ajustes/tasks.md`](specs/014-ajustes/tasks.md): E2E y cierre. Después, T29 (release `v0.8.0`) en otro PR. Antes de empezar, fusionar el PR del punto de control D (T15 a T24, hechas: las pantallas).
 
-- **Orden** (notas de `tasks.md`): T15 y T16 primero; T17 la hace Qwen (ADR-0014) mientras se escriben T20 a T23; T19 espera a T17.
-- **Hooks listos:** `useSteps`, `usePainThreshold` y `useBackupStatus(data, today)`. Los tres dan `undefined` mientras cargan y `null` si falla la lectura (el error ya queda registrado).
-- **`exportAll()` devuelve `exportedAt`, pero no registra nada:** `downloadBackup` (T21) llama a `recordExport(exportedAt)` solo si `deliverFile` compartió o descargó el archivo. Si `recordExport` falla, el respaldo ya está entregado: se registra el error y se sigue.
-- **Borrar:** `prepareWipe()` da `{ completedWorkouts, doneSets }`, y `wipeAll()` borra. Los dos pueden devolver `data/workout-in-progress`; un fallo de la base rechaza.
-- `dump()` de `app/__tests__/test-backup.ts` no incluye `dataMeta`: las pruebas de borrar la miran aparte, como `wipe.test.ts`.
+- **T25:** los E2E definitivos. La revisión de T24 se hizo con un E2E temporal ya borrado: las hojas, el diálogo de borrar y el aviso de "Hoy" pasaron axe a 390 y 320 px, pero falta la prueba permanente.
+- **Selectores:** "Borrar todo" también coincide con "Borrar todos los datos": usar `exact: true`. En Ajustes hay dos regiones `status` (respaldo y borrar): buscarlas dentro de su sección. El resumen de los incrementos lleva un espacio duro antes de "kg".
+- **Sin hoja de compartir:** `withoutShare` en `tests/e2e/helpers.ts` fuerza la descarga del archivo.
+- **T27 (tuya), solo en desarrollo:** las hojas, VoiceOver en − y +, compartir y cancelar el respaldo, borrar, restaurar y modo avión. Hace falta para publicar `v0.8.0`; el texto del umbral ya está aprobado (T26).
 - Un respaldo hecho en desarrollo (desde el punto de control B) no se puede restaurar en producción hasta publicar `v0.8.0`.
-- **T26, hecha:** el traumatólogo aprobó el texto del umbral de dolor. Para publicar `v0.8.0` falta la verificación en el iPhone (T27).
 
 **Aplazada, spec 013 (peso corporal, RF-34):** el peso ya se registra en Salud (iPhone); el motivo, en las notas de `specs/README.md`.
 
@@ -42,4 +40,4 @@
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos con el punto de control D de la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/014-ajustes/. Empecemos por T15. Guíame paso a paso."
+"Vamos con el punto de control E de la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/014-ajustes/. Empecemos por T25. Guíame paso a paso."

@@ -57,14 +57,15 @@ export function formatWipeSummary({ completedWorkouts, doneSets }: WipeSummary):
   return `${what} El plan empieza de nuevo esta semana.`;
 }
 
-/** The two lines of "Incrementos de peso" (design-ajustes §1). */
+/** The two lines of "Incrementos de peso" (design-ajustes §1); at 320 px "kg" stays with its
+ *  number. */
 export function formatStepsSummary({
   incrementsKg: kg,
   assistanceStepKg,
 }: ProgressionSteps): [string, string] {
   return [
     `Barra ${String(kg.barbell)} · Mancuernas ${String(kg.dumbbell)} · Máquina ${String(kg.machine)}`,
-    `Polea ${String(kg.cable)} · Lastre ${String(kg.bodyweight)} · Asistencia ${String(assistanceStepKg)} kg`,
+    `Polea ${String(kg.cable)} · Lastre ${String(kg.bodyweight)} · Asistencia ${String(assistanceStepKg)}\u00a0kg`,
   ];
 }
 

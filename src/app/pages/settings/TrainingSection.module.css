@@ -3,7 +3,8 @@
   margin-top: 1.25rem;
 }
 
-.section h2 {
+/* Only its own title: the sheets are inside the section too. */
+.section > h2 {
   margin: 0 0 0.5rem;
   font-size: 1.0625rem;
 }

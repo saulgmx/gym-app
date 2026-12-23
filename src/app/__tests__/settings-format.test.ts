@@ -229,7 +229,7 @@ describe('formatStepsSummary y el umbral', () => {
     };
     expect(formatStepsSummary(steps)).toEqual([
       'Barra 1 · Mancuernas 1.25 · Máquina 2',
-      'Polea 2.5 · Lastre 5 · Asistencia 10 kg',
+      'Polea 2.5 · Lastre 5 · Asistencia 10\u00a0kg',
     ]);
   });
 
