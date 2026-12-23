@@ -1,3 +1,5 @@
+import type { StepName } from '@/modules/progression';
+
 // Texts of Ajustes (spec 007 §6.1 and §8 decision 16). Page texts live in app, as in the history.
 
 export const SETTINGS_TEXTS = {
@@ -52,3 +54,13 @@ export const formatExportedAt = (when: string) => `Respaldo del ${when}`;
 
 /** "Plan: empieza el lunes 16 de noviembre de 2026". */
 export const formatPlanStart = (day: string) => `Plan: empieza el ${day}`;
+
+/** The rows of "Incrementos de peso", in order (design-ajustes §2). */
+export const STEP_ROWS: readonly { step: StepName; name: string; hint?: string }[] = [
+  { step: 'barbell', name: 'Barra' },
+  { step: 'dumbbell', name: 'Mancuernas', hint: 'Desde 10 kg' },
+  { step: 'machine', name: 'Máquina' },
+  { step: 'cable', name: 'Polea' },
+  { step: 'bodyweight', name: 'Lastre', hint: 'Dominadas y fondos' },
+  { step: 'assistance', name: 'Asistencia', hint: 'Dominadas y fondos' },
+];
