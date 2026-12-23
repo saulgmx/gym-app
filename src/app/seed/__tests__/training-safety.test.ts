@@ -14,6 +14,8 @@ import planSeed from '../plan-seed.json';
 
 const START = '2026-11-16' as LocalDate;
 const DAYS = 15 * 7;
+// The walk opens every session of the program: 3 to 5 s on CI, too close to the default 5 s.
+const WALK_TIMEOUT_MS = 20_000;
 
 /** Every exercise a workout can hold: the chosen one of each item and all its options. */
 function highRiskIn(view: WorkoutView): ID[] {
@@ -74,7 +76,7 @@ describe('AC-41: ningún ejercicio high en ninguna sesión del seed real', () =>
     // appear many times across the 15 weeks.
     expect(templates.size).toBe(11);
     expect(alternativesChosen).toBeGreaterThan(16);
-  });
+  }, WALK_TIMEOUT_MS);
 
   it('la comprobación sí detecta un high (no pasa sin probar nada)', () => {
     const deadlift = { id: 'peso-muerto' as ID, lumbarRisk: 'high' } as Exercise;
