@@ -20,6 +20,27 @@ export const SETTINGS_TEXTS = {
   replace: 'Reemplazar mis datos',
   restoring: 'Restaurando…',
   cancel: 'Cancelar',
+  // Training (spec 014 §6, design-ajustes §1 to §3)
+  training: 'Entrenamiento',
+  steps: 'Incrementos de peso',
+  stepsText:
+    'Cuánto sube o baja la app cada vez que sugiere un peso. Pon el paso que tiene tu gimnasio. Las mancuernas de menos de 10 kg van de 1 en 1.',
+  threshold: 'Umbral de dolor lumbar',
+  // Approved unchanged by the specialist on 2026-12-22, with formatThresholdText (spec 014 T26).
+  thresholdMax: 'El máximo es 3. Un número menor es más cauteloso.',
+  thresholdBands: 'Los mensajes que ves al cerrar la sesión no cambian con este número.',
+  done: 'Listo',
+  // Wipe (spec 014 §6, design-ajustes §1 and §5)
+  wipe: 'Borrar datos',
+  wipeText:
+    'Borra tus sesiones, tu registro de dolor y tus ajustes de este teléfono. La app queda como recién instalada.',
+  wipeAll: 'Borrar todos los datos',
+  wipeTitle: '¿Borrar todos los datos?',
+  downloadFirst: 'Descargar respaldo antes',
+  noUndo: 'No se puede deshacer.',
+  wipeConfirm: 'Borrar todo',
+  wiping: 'Borrando…',
+  wiped: 'Datos borrados. El plan empieza de nuevo esta semana.',
   notice: 'Aviso',
   // Validated unchanged by the specialist on 2026-11-20, with the health texts (spec 005 T24).
   noticeText:

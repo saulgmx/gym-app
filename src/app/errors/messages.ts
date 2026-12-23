@@ -112,3 +112,10 @@ export function describeImportError(error: DataError): string {
     ? HIGH_RISK_BACKUP_MESSAGE
     : errorMessages[error.code];
 }
+
+/** Text for a wipe that did not happen (spec 014 §6, RN-DAT-07). */
+export function describeWipeError(error: DataError): string {
+  return error.code === 'data/workout-in-progress'
+    ? 'Tienes una sesión en curso. Termínala o descártala antes de borrar los datos.'
+    : GENERIC_ERROR_MESSAGE;
+}

@@ -1,7 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BackupStatus } from '@/modules/data';
+import type { ProgressionSteps } from '@/modules/progression';
 import type { Instant, LocalDate } from '@/shared/kernel';
-import { formatDateRangeLong, formatInstantLong, formatWeekdayDateLong } from '../format-date';
-import { formatPreviewCounts, formatReplaceWarning } from '../pages/settings/format';
+import {
+  formatDateRangeLong,
+  formatInstantLong,
+  formatMediumDate,
+  formatWeekdayDateLong,
+} from '../format-date';
+import {
+  formatLastBackup,
+  formatPreviewCounts,
+  formatReplaceWarning,
+  formatStepsSummary,
+  formatThreshold,
+  formatThresholdText,
+  formatWipeBackup,
+  formatWipeSummary,
+} from '../pages/settings/format';
 
 // Spec 007 §6.2 and §8 decision 14: the texts of the restore preview (AC-14, AC-16, AC-18).
 
@@ -129,6 +145,98 @@ describe('formatReplaceWarning', () => {
   it('AC-18: sin sesiones en el dispositivo', () => {
     expect(formatReplaceWarning(0)).toBe(
       'Se reemplazarán el plan y los datos de este dispositivo. No se puede deshacer.',
+    );
+  });
+});
+
+// Spec 014 §6 (T15): the last backup, the figures of the wipe dialog and the values of the rows.
+
+const backup = (over: Partial<BackupStatus> = {}): BackupStatus => ({
+  lastExportAt: instant('2026-11-20T21:00:00-06:00'),
+  daysSince: 32,
+  reminder: 'overdue',
+  newerSessions: false,
+  ...over,
+});
+const NEVER = backup({ lastExportAt: null, daysSince: null, reminder: null });
+
+describe('formatMediumDate', () => {
+  it('spec 014: "20 nov 2026", con año y sin depender de la zona', () => {
+    vi.stubEnv('TZ', 'Pacific/Honolulu');
+    expect(formatMediumDate(date('2026-11-20'))).toBe('20 nov 2026');
+    expect(formatMediumDate(date('2027-01-04'))).toBe('4 ene 2027');
+  });
+});
+
+describe('formatLastBackup', () => {
+  it('spec 014 AC-19: "(hoy)", "(ayer)" y "(hace N días)"', () => {
+    const at = (day: string, daysSince: number) =>
+      formatLastBackup(backup({ lastExportAt: instant(`${day}T09:00:00-06:00`), daysSince }));
+    expect(at('2026-12-22', 0)).toBe('Último respaldo: 22 dic 2026 (hoy)');
+    expect(at('2026-12-21', 1)).toBe('Último respaldo: 21 dic 2026 (ayer)');
+    expect(at('2026-12-20', 2)).toBe('Último respaldo: 20 dic 2026 (hace 2 días)');
+    expect(at('2026-11-20', 32)).toBe('Último respaldo: 20 nov 2026 (hace 32 días)');
+  });
+
+  it('RN-DAT-06 (q): el día es el escrito en la fecha, no el de la zona del dispositivo', () => {
+    vi.stubEnv('TZ', 'Europe/Madrid'); // there it is already the 21st
+    expect(formatLastBackup(backup())).toBe('Último respaldo: 20 nov 2026 (hace 32 días)');
+  });
+
+  it('spec 014 §6: sin respaldo, habla de este teléfono', () => {
+    expect(formatLastBackup(NEVER)).toBe('Último respaldo: ninguno en este teléfono.');
+  });
+});
+
+describe('formatWipeBackup', () => {
+  it('spec 014 AC-24: avisa de lo hecho después solo si se cerró una sesión después', () => {
+    expect(formatWipeBackup(backup({ newerSessions: true }))).toBe(
+      'Último respaldo: 20 nov 2026 (hace 32 días). Lo que hiciste después no está en él.',
+    );
+    expect(formatWipeBackup(backup())).toBe('Último respaldo: 20 nov 2026 (hace 32 días).');
+  });
+
+  it('spec 014 §6: sin respaldo', () => {
+    expect(formatWipeBackup(NEVER)).toBe('No has hecho un respaldo en este teléfono.');
+  });
+});
+
+describe('formatWipeSummary', () => {
+  it('spec 014 AC-24: "18 sesiones con 312 series"', () => {
+    expect(formatWipeSummary({ completedWorkouts: 18, doneSets: 312 })).toBe(
+      'Se borran 18 sesiones con 312 series, tu registro de dolor y tus ajustes. El plan empieza de nuevo esta semana.',
+    );
+  });
+
+  it('spec 014 §6: en singular, "1 sesión con 1 serie"', () => {
+    expect(formatWipeSummary({ completedWorkouts: 1, doneSets: 1 })).toBe(
+      'Se borran 1 sesión con 1 serie, tu registro de dolor y tus ajustes. El plan empieza de nuevo esta semana.',
+    );
+  });
+
+  it('spec 014 §7: sin sesiones cerradas', () => {
+    expect(formatWipeSummary({ completedWorkouts: 0, doneSets: 0 })).toBe(
+      'No tienes sesiones guardadas. Se borran tus ajustes. El plan empieza de nuevo esta semana.',
+    );
+  });
+});
+
+describe('formatStepsSummary y el umbral', () => {
+  it('design-ajustes §1: los seis pasos en dos líneas, cada uno con su valor', () => {
+    const steps: ProgressionSteps = {
+      incrementsKg: { barbell: 1, dumbbell: 1.25, machine: 2, cable: 2.5, bodyweight: 5 },
+      assistanceStepKg: 10,
+    };
+    expect(formatStepsSummary(steps)).toEqual([
+      'Barra 1 · Mancuernas 1.25 · Máquina 2',
+      'Polea 2.5 · Lastre 5 · Asistencia 10 kg',
+    ]);
+  });
+
+  it('design-ajustes §1 y §3: el umbral en la fila y en el texto de la hoja', () => {
+    expect(formatThreshold(3)).toBe('Más de 3 de 10');
+    expect(formatThresholdText(1)).toBe(
+      'Con más de 1 de 10, la app baja la carga de los ejercicios de esa sesión. Si pasa en 2 sesiones seguidas, te avisa en Hoy y recomienda una descarga.',
     );
   });
 });

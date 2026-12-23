@@ -69,4 +69,10 @@ describe('short names with a period', () => {
     expect(formatShortDate('2027-02-12' as LocalDate)).toBe('Vie 12 feb');
     expect(formatShortDate('2026-12-12' as LocalDate)).toBe('Sáb 12 dic');
   });
+
+  it('spec 014 AC-19: formatMediumDate → "20 nov 2026", sin punto', async () => {
+    const { formatMediumDate } = await importFormatDate();
+
+    expect(formatMediumDate('2026-11-20' as LocalDate)).toBe('20 nov 2026');
+  });
 });

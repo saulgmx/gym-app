@@ -51,7 +51,7 @@ Cada tarea es pequeña (≤ 1-2 h), deja el CI verde y tiene una verificación c
 
 | # | Tarea | Módulo / capa | Verificación | Cubre | Resp. | Estado |
 |---|---|---|---|---|---|---|
-| T15 | Textos en `settings/format.ts` y `texts.ts`, y el del aviso de "Hoy": último respaldo, cifras del diálogo, resumen de los incrementos | `app` | Pruebas primero en `settings-format.test.ts` y `today-format.test.ts`: "(hoy)", "(ayer)" y "(hace N días)", singular y plural, sin respaldo, sin sesiones, año solo si no es el actual | Spec §6; AC-17, 19, 24 | C | ☐ |
+| T15 | Textos en `settings/format.ts` y `texts.ts`, y el del aviso de "Hoy": último respaldo, cifras del diálogo, resumen de los incrementos | `app` | Pruebas primero en `settings-format.test.ts` y `today-format.test.ts`: "(hoy)", "(ayer)" y "(hace N días)", singular y plural, sin respaldo, sin sesiones, año solo si no es el actual | Spec §6; AC-17, 19, 24 | C | ☑ |
 | T16 | Pruebas de `StepsSheet` y `ThresholdSheet` con sus esqueletos (solo props): los seis pasos con su nombre accesible, `aria-disabled` en 1 y en 10 sin avisar al tocar, valor anunciado; solo 1, 2 y 3 como `radio`; textos completos | `app/pages/settings` | Pruebas en rojo; esqueletos en un commit local para T17 | AC-1, 3, 10, 14 | C | ☐ |
 | T17 | `StepsSheet.tsx`, `ThresholdSheet.tsx` y sus `.module.css` | `app/pages/settings` | T16 en verde; stylelint, Prettier y `tsc` limpios | Ídem | Q | ☐ |
 | T18 | Pruebas de la sección Entrenamiento en `settings-page.test.tsx` (módulos reales): las dos filas con su valor, cada toque queda guardado, foco de vuelta a la fila, error al guardar, y con una lectura que falla el respaldo sigue disponible | `app` | Pruebas en rojo | AC-1 a 3, 10, 23, 36 | C | ☐ |
