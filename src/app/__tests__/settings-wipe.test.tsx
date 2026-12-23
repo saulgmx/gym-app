@@ -146,6 +146,10 @@ describe('Último respaldo (RF-42)', () => {
     await download(user);
     expect(log).toHaveBeenCalled();
     expect(screen.queryByText(/Último respaldo/)).not.toBeInTheDocument();
+    // Nor an empty line in its place.
+    expect(downloadButton().parentElement?.previousElementSibling).toHaveTextContent(
+      /^Tus datos solo están/,
+    );
 
     const dialog = await openDialog(user);
     expect(dialog.queryByText(/respaldo en este teléfono|Último respaldo/)).not.toBeInTheDocument();
@@ -221,7 +225,12 @@ describe('Borrar datos: el diálogo (RF-43)', () => {
     const app = await phone();
     const wipe = vi.spyOn(app.data, 'wipeAll');
     const user = await open(app);
-    await openDialog(user);
+    // Not user.click, which focuses the button: WebKit does not, and then Dialog has nothing to
+    // give the focus back to (guía §4).
+    act(() => {
+      wipeButton().click();
+    });
+    await screen.findByRole('dialog');
 
     await close(user);
 

@@ -1,29 +1,33 @@
 import { Suspense, use, useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
-import type { PendingImport } from '@/modules/data';
+import { useBackupStatus, type PendingImport } from '@/modules/data';
 import { useApp } from '../../context';
 import { describeImportError, GENERIC_ERROR_MESSAGE } from '../../errors/messages';
+import { useToday } from '../../hooks/useToday';
 import { deliverFile } from './deliver';
+import { downloadBackup } from './download-backup';
+import { formatLastBackup } from './format';
 import { ImportDialog } from './ImportDialog';
 import { SETTINGS_TEXTS } from './texts';
+import type { Turn } from './turn';
 import styles from './settings.module.css';
 
 // "Respaldo" (spec 007 §6.1 to §6.3, plan §6.8). The text shows at once; the buttons wait for
 // `ready` (decision 16 (a)).
-export function BackupSection() {
+export function BackupSection({ turn }: { turn: Turn }) {
   const titleId = useId();
   return (
     <section className={styles.section} aria-labelledby={titleId}>
       <h2 id={titleId}>{SETTINGS_TEXTS.backup}</h2>
       <p className={styles.text}>{SETTINGS_TEXTS.backupText}</p>
       <Suspense fallback={null}>
-        <BackupActions />
+        <BackupActions turn={turn} />
       </Suspense>
     </section>
   );
 }
 
 // One thing at a time: a download, a restore and the CSV never overlap (decision 17 (a), spec 008
-// AC-5).
+// AC-5), nor with wiping (spec 014 §6, turn.ts).
 type State =
   | { kind: 'idle' }
   | { kind: 'preparing' }
@@ -35,9 +39,10 @@ type State =
 // One message at a time (§6.3): "Respaldo restaurado." is a status, the rest are alerts.
 type Message = { role: 'status' | 'alert'; text: string } | null;
 
-function BackupActions() {
-  const { data, ready } = useApp();
+function BackupActions({ turn }: { turn: Turn }) {
+  const { data, clock, ready } = useApp();
   use(ready);
+  const backup = useBackupStatus(data, useToday(clock));
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [message, setMessage] = useState<Message>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -50,32 +55,37 @@ function BackupActions() {
     if (returnFocus > 0) restoreButton.current?.focus();
   }, [returnFocus]);
 
+  function change(next: State) {
+    setState(next);
+    turn.setBusy(next.kind !== 'idle');
+  }
+
   async function download() {
     setMessage(null);
-    setState({ kind: 'preparing' });
+    change({ kind: 'preparing' });
     try {
-      const { filename, blob } = await data.exportAll();
-      // Nothing shows after the sheet closes or the download starts (AC-6, decision 16 (b)).
-      await deliverFile(new File([blob], filename, { type: 'application/json' }));
+      // No message after the sheet closes or the download starts (AC-6, decision 16 (b)); the
+      // line of the last backup changes by itself (spec 014 AC-19).
+      await downloadBackup(data);
     } catch {
       // Caught here, so the global unhandledrejection notice does not repeat it (decision 16 (c)).
       setMessage({ role: 'alert', text: GENERIC_ERROR_MESSAGE });
     } finally {
-      setState({ kind: 'idle' });
+      change({ kind: 'idle' });
     }
   }
 
   // Spec 008 plan §6.6: as download, with no success message (decision 9).
   async function exportCsv() {
     setMessage(null); // AC-7
-    setState({ kind: 'exporting' });
+    change({ kind: 'exporting' });
     try {
       const { filename, blob } = await data.exportSeriesCsv();
       await deliverFile(new File([blob], filename, { type: 'text/csv' }));
     } catch {
       setMessage({ role: 'alert', text: GENERIC_ERROR_MESSAGE }); // AC-6
     } finally {
-      setState({ kind: 'idle' });
+      change({ kind: 'idle' });
     }
   }
 
@@ -85,22 +95,22 @@ function BackupActions() {
     event.currentTarget.value = '';
     if (!file) return; // the picker closed without a file (decision 17 (b))
     setMessage(null);
-    setState({ kind: 'checking' });
+    change({ kind: 'checking' });
     try {
       const result = await data.previewImport(file);
       if (result.ok) {
-        setState({ kind: 'pending', pending: result.value });
+        change({ kind: 'pending', pending: result.value });
         return;
       }
       setMessage({ role: 'alert', text: describeImportError(result.error) });
     } catch {
       setMessage({ role: 'alert', text: GENERIC_ERROR_MESSAGE }); // decision 17 (c)
     }
-    setState({ kind: 'idle' });
+    change({ kind: 'idle' });
   }
 
   async function restore(pending: PendingImport) {
-    setState({ kind: 'restoring', pending });
+    change({ kind: 'restoring', pending });
     try {
       const result = await pending.commit();
       setMessage(
@@ -115,13 +125,19 @@ function BackupActions() {
   }
 
   function closePreview() {
-    setState({ kind: 'idle' });
+    change({ kind: 'idle' });
     setReturnFocus((n) => n + 1);
   }
 
-  const busy = state.kind !== 'idle';
+  const { busy } = turn;
+  const shown = turn.last ? message : null;
   return (
     <>
+      {/* Spec 014 AC-19: its line is kept while it loads, so the buttons do not move under the
+          finger. null: it could not be read, and there is no line (AC-23). */}
+      {backup !== null && (
+        <p className={styles.lastBackup}>{backup ? formatLastBackup(backup) : '\u00a0'}</p>
+      )}
       <div className={styles.actions}>
         <button
           type="button"
@@ -165,11 +181,11 @@ function BackupActions() {
       {/* The status region stays mounted so "Respaldo restaurado." is announced; an alert is
           announced when it is inserted. */}
       <p role="status" className={styles.status}>
-        {message?.role === 'status' ? message.text : ''}
+        {shown?.role === 'status' ? shown.text : ''}
       </p>
-      {message?.role === 'alert' && (
+      {shown?.role === 'alert' && (
         <p role="alert" className={styles.problem}>
-          {message.text}
+          {shown.text}
         </p>
       )}
       {(state.kind === 'pending' || state.kind === 'restoring') && (
