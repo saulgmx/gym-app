@@ -25,6 +25,8 @@ const RISK_ORDER: readonly LumbarRisk[] = ['low', 'medium', 'high'];
 
 export interface PlanApi {
   ensureSeeded(seed: unknown): Promise<Result<void, PlanError>>;
+  // Spec 014: what ensureSeeded would write today, without touching the store (RN-DAT-07).
+  seedSnapshot(seed: unknown): Result<PlanSnapshot, PlanError>;
   getPosition(date: LocalDate): Promise<ProgramPosition>;
   getTodayPlan(date: LocalDate): Promise<TodayPlan>;
   getWeekPlan(weekStart: LocalDate): Promise<TodayPlan[]>;
@@ -51,17 +53,25 @@ export function createPlanService(deps: {
     return snapshot;
   }
 
-  return {
-    // RN-PLN-20: parser, rules, then write; the first error is returned as is.
-    async ensureSeeded(raw) {
-      const parsed = parser(raw);
-      if (!parsed.ok) return parsed;
-      const valid = validateSeed(parsed.value);
-      if (!valid.ok) return valid;
+  // RN-PLN-20: parser, then rules; the first error is returned as is.
+  function seedSnapshot(raw: unknown): Result<PlanSnapshot, PlanError> {
+    const parsed = parser(raw);
+    if (!parsed.ok) return parsed;
+    const valid = validateSeed(parsed.value);
+    if (!valid.ok) return valid;
 
-      const { program, ...rest } = parsed.value;
-      const startDate = startOfIsoWeek(clock.today()); // RN-PLN-13
-      await repository.seedIfEmpty({ ...rest, program: { ...program, startDate } });
+    const { program, ...rest } = parsed.value;
+    const startDate = startOfIsoWeek(clock.today()); // RN-PLN-13
+    return ok({ ...rest, program: { ...program, startDate } });
+  }
+
+  return {
+    seedSnapshot,
+    // RN-PLN-20: writes only after a valid seed.
+    async ensureSeeded(raw) {
+      const snapshot = seedSnapshot(raw);
+      if (!snapshot.ok) return snapshot;
+      await repository.seedIfEmpty(snapshot.value);
       return ok(undefined);
     },
     getPosition: async (date) => getPosition(await load(), date),

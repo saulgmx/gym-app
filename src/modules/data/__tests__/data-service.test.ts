@@ -13,10 +13,10 @@ import {
   type LocalFacts,
   type SeriesRow,
 } from '@/shared/kernel';
-import { createData } from '..';
+import { createData, dataStores } from '..';
 import { csvFilename, seriesCsv } from '../domain/csv';
 
-// RN-DAT-01 to 05, 09, 10, 14 (contract v1.7, §6 "Detalle del servicio"): data's service over fake
+// RN-DAT-01 to 07, 09, 10, 14 (contract v1.7, §6 "Detalle del servicio"): data's service over fake
 // ports, each with its own table in IndexedDB in memory. The real ports are tested in their
 // modules; the round trip with them lives in app (T13).
 
@@ -41,6 +41,7 @@ function openDb(): Dexie {
     active: 'id',
     healthRows: 'id',
     extraRows: 'id',
+    ...dataStores,
   });
   opened.push(db);
   return db;
@@ -203,6 +204,14 @@ describe('registerDataPort', () => {
 });
 
 describe('exportAll', () => {
+  it('RN-DAT-06: devuelve el mismo exportedAt que lleva el archivo, sin registrarlo', async () => {
+    const { db, data } = setup();
+    const { blob, exportedAt } = await data.exportAll();
+    expect(exportedAt).toBe('2026-11-19T22:30:00-06:00');
+    expect(JSON.parse(await blob.text())).toMatchObject({ exportedAt });
+    expect(await db.table('dataMeta').count()).toBe(0);
+  });
+
   it('RN-DAT-09: nombre con la fecha de hoy y tipo application/json', async () => {
     const { data } = setup();
     const { filename, blob } = await data.exportAll();
@@ -646,5 +655,261 @@ describe('exportSeriesCsv', () => {
     const before = await dump(db);
     await data.exportSeriesCsv();
     expect(await dump(db)).toEqual(before);
+  });
+});
+
+// RN-DAT-06 (spec 014 plan §7, cases (p) to (u)). Today is Tuesday 2026-12-22, as in the spec.
+describe('getBackupStatus y recordExport', () => {
+  const today = '2026-12-22' as LocalDate;
+  const instant = (s: string) => s as Instant;
+
+  function setupWithFacts(facts: Partial<LocalFacts> = {}) {
+    const base = setup();
+    base.ports.training.current = () =>
+      Promise.resolve({
+        completedWorkouts: 0,
+        hasActiveWorkout: false,
+        firstCompletedDate: null,
+        lastFinishedAt: null,
+        ...facts,
+      });
+    return base;
+  }
+
+  it.each([
+    ['2026-11-22T12:00:00-06:00', 30, null],
+    ['2026-11-21T12:00:00-06:00', 31, 'overdue'],
+  ])('(p) AC-16: último respaldo el %s → %i días, %s', async (at, daysSince, reminder) => {
+    const { data } = setupWithFacts();
+    await data.recordExport(instant(at));
+    expect(await data.getBackupStatus(today)).toEqual({
+      lastExportAt: at,
+      daysSince,
+      reminder,
+      newerSessions: false,
+    });
+  });
+
+  it.each([
+    ['2026-11-22', null],
+    ['2026-11-21', 'never'],
+  ])('(p) AC-17: sin respaldo y primera sesión el %s → %s', async (first, reminder) => {
+    const { data } = setupWithFacts({
+      firstCompletedDate: first as LocalDate,
+      lastFinishedAt: instant('2026-12-20T18:52:00-06:00'),
+    });
+    expect(await data.getBackupStatus(today)).toEqual({
+      lastExportAt: null,
+      daysSince: null,
+      reminder,
+      newerSessions: false,
+    });
+  });
+
+  it('con un respaldo reciente no importa que la primera sesión sea antigua', async () => {
+    const { data } = setupWithFacts({ firstCompletedDate: '2026-01-05' as LocalDate });
+    await data.recordExport(instant('2026-12-01T12:00:00-06:00'));
+    expect(await data.getBackupStatus(today)).toMatchObject({ daysSince: 21, reminder: null });
+  });
+
+  it.each([
+    // Barely 30 days in hours, but the 31st calendar day.
+    ['2026-11-21T23:59:00-06:00', 31, 'overdue'],
+    // The 22nd where it was written, although it is still the 21st in UTC.
+    ['2026-11-22T00:30:00+09:00', 30, null],
+    // The 21st where it was written, although it is already the 22nd in UTC.
+    ['2026-11-21T23:30:00-06:00', 31, 'overdue'],
+  ])('(q) %s: cuenta el día escrito, no las horas → %i, %s', async (at, daysSince, reminder) => {
+    const { data } = setupWithFacts();
+    await data.recordExport(instant(at));
+    expect(await data.getBackupStatus(today)).toMatchObject({ daysSince, reminder });
+  });
+
+  it('(r) una fecha futura cuenta como hecha hoy', async () => {
+    const { data } = setupWithFacts();
+    await data.recordExport(instant('2027-03-01T12:00:00-06:00'));
+    expect(await data.getBackupStatus(today)).toMatchObject({ daysSince: 0, reminder: null });
+  });
+
+  it('(s) AC-18: sin respaldo ni sesiones cerradas, sin aviso', async () => {
+    const { data } = setupWithFacts();
+    expect(await data.getBackupStatus(today)).toEqual({
+      lastExportAt: null,
+      daysSince: null,
+      reminder: null,
+      newerSessions: false,
+    });
+  });
+
+  it('(s) sin ningún puerto que dé las fechas, tampoco hay aviso', async () => {
+    const { data } = setup();
+    expect(await data.getBackupStatus(today)).toMatchObject({ reminder: null });
+  });
+
+  it.each([
+    // 22:30 at -06:00 is 04:30Z; the backup at 23:00 -05:00 is 04:00Z.
+    ['2026-12-20T22:30:00-06:00', true],
+    ['2026-12-20T21:30:00-06:00', false],
+    ['2026-12-20T22:00:00-06:00', false], // the same moment is not after
+  ])('(t) newerSessions compara instantes: sesión cerrada a las %s → %s', async (at, newer) => {
+    const { data } = setupWithFacts({ lastFinishedAt: instant(at) });
+    await data.recordExport(instant('2026-12-20T23:00:00-05:00'));
+    expect(await data.getBackupStatus(today)).toMatchObject({ newerSessions: newer });
+  });
+
+  it('recordExport reemplaza la fecha: queda una sola fila', async () => {
+    const { db, data } = setupWithFacts();
+    await data.recordExport(instant('2026-11-01T12:00:00-06:00'));
+    await data.recordExport(instant('2026-12-22T09:00:00-06:00'));
+    expect(await db.table('dataMeta').toArray()).toEqual([
+      { id: 'singleton', lastExportAt: '2026-12-22T09:00:00-06:00' },
+    ]);
+  });
+
+  it('(u) AC-20: restaurar no toca la fecha del último respaldo', async () => {
+    const { db, data } = setup();
+    await data.recordExport(instant('2026-11-01T12:00:00-06:00'));
+    const before = await db.table('dataMeta').toArray();
+    expect((await (await pending(data)).commit()).ok).toBe(true);
+    expect(await db.table('dataMeta').toArray()).toEqual(before);
+  });
+
+  it('un fallo al leer rechaza (ADR-0010)', async () => {
+    const { data, ports } = setup();
+    const boom = new Error('training read failed');
+    ports.training.current = () => Promise.reject(boom);
+    await expect(data.getBackupStatus(today)).rejects.toThrow('training read failed');
+  });
+});
+
+// RN-DAT-07 (spec 014 plan §7, cases (v) to (y)); with the real ports, app/__tests__/wipe.test.ts.
+describe('prepareWipe y wipeAll', () => {
+  const FRESH = { plan: [{ id: 'seed-ex' }], training: [], health: [] };
+  const exportedAt = '2026-11-01T12:00:00-06:00' as Instant;
+
+  /** A device with data and a backup date, whose ports know their fresh content. */
+  async function setupWipe() {
+    const base = setup();
+    for (const name of ['plan', 'training', 'health'] as const) {
+      base.ports[name].initialData = () => ({ rows: FRESH[name] });
+    }
+    await seedDevice(base.db);
+    await base.data.recordExport(exportedAt);
+    return base;
+  }
+  const everything = async (db: Dexie) => ({
+    ...(await dump(db)),
+    dataMeta: await db.table('dataMeta').toArray(),
+  });
+
+  it('prepareWipe: las cifras salen de describe, y no escribe', async () => {
+    const { db, data, ports } = await setupWipe();
+    ports.training.describe = ({ rows }) => ({
+      facts: { completedWorkouts: rows.length, doneSets: 12 },
+      provides: {},
+      requires: {},
+    });
+    const before = await everything(db);
+    expect(await data.prepareWipe()).toEqual({
+      ok: true,
+      value: { completedWorkouts: 1, doneSets: 12 },
+    });
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('prepareWipe: 0 si ningún puerto da las cifras', async () => {
+    const { data, ports } = await setupWipe();
+    ports.training.describe = () => ({ facts: {}, provides: {}, requires: {} });
+    expect(await data.prepareWipe()).toEqual({
+      ok: true,
+      value: { completedWorkouts: 0, doneSets: 0 },
+    });
+  });
+
+  it('(v) wipeAll escribe el contenido inicial en orden de order y vacía dataMeta', async () => {
+    const { db, data } = await setupWipe();
+    calls.length = 0;
+    expect(await data.wipeAll()).toEqual({ ok: true, value: undefined });
+    expect(calls).toEqual(['plan', 'training', 'health']);
+    expect(await everything(db)).toEqual({
+      planRows: FRESH.plan,
+      trainingRows: [],
+      healthRows: [],
+      dataMeta: [],
+    });
+  });
+
+  it('(v) una transacción rw sobre todas las tablas y dataMeta; initialData, antes de abrirla', async () => {
+    const { data, ports } = await setupWipe();
+    const seen: Record<string, ReturnType<typeof transactionSeen>> = {};
+    const importData = ports.training.importData.bind(ports.training);
+    const current = ports.training.current.bind(ports.training);
+    ports.training.importData = (rows) => {
+      seen.importData = transactionSeen();
+      return importData(rows);
+    };
+    ports.training.current = () => {
+      seen.current = transactionSeen();
+      return current();
+    };
+    ports.health.initialData = () => {
+      seen.initialData = transactionSeen();
+      return { rows: [] };
+    };
+    await data.wipeAll();
+    const rw = {
+      mode: 'readwrite',
+      stores: ['active', 'dataMeta', 'healthRows', 'planRows', 'trainingRows'],
+    };
+    expect(seen).toEqual({
+      initialData: { mode: undefined, stores: [] },
+      current: rw,
+      importData: rw,
+    });
+  });
+
+  it('(w) AC-27: un puerto que falla a la mitad → rechaza y nada cambia, tampoco dataMeta', async () => {
+    const { db, data, ports } = await setupWipe();
+    const before = await everything(db);
+    ports.health.importData = () => Promise.reject(new Error('health failed'));
+    await expect(data.wipeAll()).rejects.toThrow('health failed');
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('(w) si lo que falla es vaciar dataMeta, tampoco cambia nada', async () => {
+    const { db, data } = await setupWipe();
+    const before = await everything(db);
+    db.table('dataMeta').hook('deleting', () => {
+      throw new Error('meta failed');
+    });
+    await expect(data.wipeAll()).rejects.toThrow('meta failed');
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('(x) AC-28, 29: con una sesión en curso los dos dan workout-in-progress y nada cambia', async () => {
+    const { db, data } = await setupWipe();
+    expect((await data.prepareWipe()).ok).toBe(true);
+    await db.table('active').add({ id: 'started-meanwhile' });
+    const before = await everything(db);
+    for (const result of [await data.prepareWipe(), await data.wipeAll()]) {
+      expect(!result.ok && result.error.code).toBe('data/workout-in-progress');
+    }
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('(y) un puerto sin initialData lanza con su nombre, sin tocar nada', async () => {
+    const { db, data, ports } = await setupWipe();
+    delete ports.health.initialData;
+    const before = await everything(db);
+    calls.length = 0;
+    await expect(data.wipeAll()).rejects.toThrow(/health.*initialData/);
+    expect(calls).toEqual([]);
+    expect(await everything(db)).toEqual(before);
+  });
+
+  it('sin puertos, los dos rechazan (error de composición)', async () => {
+    const data = createData({ db: openDb(), clock });
+    await expect(data.prepareWipe()).rejects.toThrow(/No DataPort/);
+    await expect(data.wipeAll()).rejects.toThrow(/No DataPort/);
   });
 });

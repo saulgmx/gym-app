@@ -28,6 +28,11 @@ export function startOfIsoWeek(d: LocalDate): LocalDate {
   return addDays(d, -daysSinceMonday);
 }
 
+/** The day written in the Instant, in its own offset, not the device's (RN-DAT-06). */
+export function localDateOf(i: Instant): LocalDate {
+  return i.slice(0, 10) as LocalDate;
+}
+
 // Never compare Instants as strings: different offsets sort wrong (ADR-0009).
 export function compareInstants(a: Instant, b: Instant): number {
   return Date.parse(a) - Date.parse(b);

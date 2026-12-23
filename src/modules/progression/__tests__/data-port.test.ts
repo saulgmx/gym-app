@@ -67,6 +67,23 @@ describe('RN-PRG-24: el puerto', () => {
   });
 });
 
+describe('RN-DAT-07: initialData', () => {
+  it('es { settings: null } y pasa su propio validate', () => {
+    const port = createProgressionDataPort(openDb());
+    const initial = port.initialData?.();
+    expect(initial).toStrictEqual({ settings: null });
+    expect(port.validate(asJson(initial), port.version)).toEqual({ ok: true, value: initial });
+  });
+
+  it('importarlo deja la tabla como en una instalación nueva: sin deload manual ni pasos', async () => {
+    const { db, port } = await stored({ ...withSteps, ...withDeload });
+    const initial = port.initialData?.();
+    if (!initial) throw new Error('no initialData');
+    await port.importData(initial);
+    expect(await rows(db)).toEqual([]);
+  });
+});
+
 describe('RN-PRG-24: exportData', () => {
   it('(m) una tabla vacía da settings: null', async () => {
     const { port } = await stored(null);

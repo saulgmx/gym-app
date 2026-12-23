@@ -9,16 +9,18 @@
 - **Pendiente en el iPhone (tuyo):** aceptar el aviso de versión nueva y ver que los datos siguen ahí; comprobar los dos arreglos de T26: al cerrar la hoja de ejercicios el foco vuelve al selector, y VoiceOver lee las filas de dolor como "Upper, Sáb 12 dic, dolor 2 de 10".
 - **Spec 012 (progreso): publicada.** PRs #124 (docs), #125 (A), #126 (B), #127 (C), #129 (D), #130 (E) y #131 (cierre); release #132.
 - **ADR-0014 aceptado** (14-dic-2026): 0 de 7 tareas `Q` escaladas. Reglas en `docs/README.md`, "Ejecución delegada".
-- **Presupuesto:** "Initial JS" 188.33 kB de 200 kB; el trozo de "Progreso" mide 27.9 kB, con límite de 33 kB.
+- **Presupuesto:** "Initial JS" 188.67 kB de 200 kB; el trozo de "Progreso" mide 27.9 kB, con límite de 33 kB.
 
 ## Siguiente tarea
 
-**Spec 014 (ajustes; RF-50, 51, 42 y 43), punto de control C:** T10 a T14 de [`specs/014-ajustes/tasks.md`](specs/014-ajustes/tasks.md): fecha del último respaldo y borrar todo. Antes de empezar, fusionar el PR del punto de control B (T3 a T9, hechas: base v5, incrementos, umbral de dolor y respaldos v2).
+**Spec 014 (ajustes; RF-50, 51, 42 y 43), punto de control D:** T15 a T24 de [`specs/014-ajustes/tasks.md`](specs/014-ajustes/tasks.md): las pantallas. Antes de empezar, fusionar el PR del punto de control C (T10 a T14, hechas: último respaldo y borrar todo).
 
-- La tabla `dataMeta` ya existe en la base v5 (`dataStores`, en `data/infrastructure/schema.ts`), vacía y sin uso. No hace falta otra versión de la base.
-- `initialData()` de `progression` es `{ settings: null }` y el de `health`, `{ painEntries: [], settings: null }`. Sus pruebas van en un commit en rojo aparte, local (T11).
-- `dump()` de `app/__tests__/test-backup.ts` ya incluye `healthSettings`, pero no `dataMeta`, porque no viaja en el respaldo: las pruebas de borrar tienen que mirarla aparte.
-- Desde que B llegue a desarrollo, un respaldo hecho ahí no se puede restaurar en producción hasta publicar `v0.8.0`.
+- **Orden** (notas de `tasks.md`): T15 y T16 primero; T17 la hace Qwen (ADR-0014) mientras se escriben T20 a T23; T19 espera a T17.
+- **Hooks listos:** `useSteps`, `usePainThreshold` y `useBackupStatus(data, today)`. Los tres dan `undefined` mientras cargan y `null` si falla la lectura (el error ya queda registrado).
+- **`exportAll()` devuelve `exportedAt`, pero no registra nada:** `downloadBackup` (T21) llama a `recordExport(exportedAt)` solo si `deliverFile` compartió o descargó el archivo. Si `recordExport` falla, el respaldo ya está entregado: se registra el error y se sigue.
+- **Borrar:** `prepareWipe()` da `{ completedWorkouts, doneSets }`, y `wipeAll()` borra. Los dos pueden devolver `data/workout-in-progress`; un fallo de la base rechaza.
+- `dump()` de `app/__tests__/test-backup.ts` no incluye `dataMeta`: las pruebas de borrar la miran aparte, como `wipe.test.ts`.
+- Un respaldo hecho en desarrollo (desde el punto de control B) no se puede restaurar en producción hasta publicar `v0.8.0`.
 - **T26, hecha:** el traumatólogo aprobó el texto del umbral de dolor. Para publicar `v0.8.0` falta la verificación en el iPhone (T27).
 
 **Aplazada, spec 013 (peso corporal, RF-34):** el peso ya se registra en Salud (iPhone); el motivo, en las notas de `specs/README.md`.
@@ -36,8 +38,8 @@
 - **E2E con semanas de datos:** `putProgressWeeks` y `chartIsDrawn` en `tests/e2e/helpers.ts` (spec 012 T26). Un respaldo de prueba se genera con un E2E temporal que siembra, descarga con `downloadBackup` y se borra (nota de T27).
 - **Pruebas que montan "Progreso" en jsdom** sustituyen `@/shared/ui/Chart` con `vi.mock` (uPlot pide `matchMedia` al importarse), y no pueden importar ni el tipo de `Chart` desde `app/__tests__`.
 - **Nombres accesibles con partes ocultas:** Chromium añade espacios alrededor de un `span` `visually-hidden` dentro de una rejilla ("Pierna A , Jue 21 ene"); en los E2E se compara con una expresión que acepta ambos.
-- **Inestable:** `settings-restore.test.tsx` AC-22 falló una vez bajo la carga de la suite completa y pasó 3/3 sola.
+- **Inestable:** `settings-restore.test.tsx` AC-22 falló una vez bajo la carga de la suite completa y pasó 3/3 sola. `today-deload.test.tsx` dejó una vez en el CI (PR #148) un `DatabaseClosedError` sin capturar: una consulta seguía viva al cerrar la base de prueba. Pasó 3/3 en local; si se repite, hay que esperar a esa consulta antes de `closeTestDatabases`.
 
 ## Prompt sugerido para un chat nuevo
 
-"Vamos con el punto de control C de la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/014-ajustes/. Empecemos por T10. Guíame paso a paso."
+"Vamos con el punto de control D de la spec 014 (ajustes). Lee primero CLAUDE.md, docs/README.md, docs/constitution.md, docs/handoff.md y docs/specs/014-ajustes/. Empecemos por T15. Guíame paso a paso."

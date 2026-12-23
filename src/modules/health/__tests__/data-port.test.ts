@@ -223,6 +223,24 @@ describe('RN-HLT-21: describe y current', () => {
   });
 });
 
+describe('RN-DAT-07: initialData', () => {
+  it('no trae dolor ni ajustes y pasa su propio validate', () => {
+    const port = portOf(openDb());
+    const initial = port.initialData?.();
+    expect(initial).toStrictEqual({ painEntries: [], settings: null });
+    expect(port.validate(asJson(initial), port.version)).toEqual({ ok: true, value: initial });
+  });
+
+  it('importarlo vacía las dos tablas', async () => {
+    const { db, port } = await stored({ ...spec(), settings: STRICT });
+    const initial = port.initialData?.();
+    if (!initial) throw new Error('no initialData');
+    await port.importData(initial);
+    expect(await rows(db)).toEqual([]);
+    expect(await settingsRows(db)).toEqual([]);
+  });
+});
+
 describe('RN-HLT-21: importData', () => {
   it('reemplaza la tabla: quedan exactamente las entradas del archivo', async () => {
     const before = spec();

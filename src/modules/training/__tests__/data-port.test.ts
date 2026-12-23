@@ -185,18 +185,34 @@ describe('RN-TRN-30: describe y current', () => {
     });
   });
 
-  it('(g) current en una base vacía: 0 y sin sesión en curso', async () => {
+  it('(g) current en una base vacía: 0, sin sesión en curso y sin fechas (RN-DAT-06)', async () => {
     await expect(portOf(openDb()).current()).resolves.toEqual({
       completedWorkouts: 0,
       hasActiveWorkout: false,
+      firstCompletedDate: null,
+      lastFinishedAt: null,
     });
   });
 
-  it('(g) current cuenta los completed (no los descartados) y ve la sesión en curso', async () => {
+  it('(g) current cuenta los completed (no los descartados) y ve la sesión en curso, con las fechas de RN-DAT-06', async () => {
     const data = specBackup();
     data.workouts.push(workout(uuid(200), { status: 'in_progress' }));
     const { port } = await stored(data);
-    await expect(port.current()).resolves.toEqual({ completedWorkouts: 2, hasActiveWorkout: true });
+    await expect(port.current()).resolves.toEqual({
+      completedWorkouts: 2,
+      hasActiveWorkout: true,
+      firstCompletedDate: '2026-11-16',
+      lastFinishedAt: '2026-11-18T18:30:00-06:00',
+    });
+  });
+});
+
+describe('RN-DAT-07: initialData', () => {
+  it('no trae workouts ni series y pasa su propio validate', () => {
+    const port = portOf(openDb());
+    const initial = port.initialData?.();
+    expect(initial).toStrictEqual({ workouts: [], sets: [] });
+    expect(port.validate(asJson(initial), port.version)).toEqual({ ok: true, value: initial });
   });
 });
 
