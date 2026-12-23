@@ -38,6 +38,20 @@ export interface Envelope {
   modules: Record<string, { version: number; data: unknown }>;
 }
 
+/** The only row of dataMeta: this device's last delivered backup (RN-DAT-06). */
+export interface DataMeta {
+  id: 'singleton';
+  lastExportAt: Instant;
+}
+
+/** RN-DAT-06. */
+export interface BackupStatus {
+  lastExportAt: Instant | null;
+  daysSince: number | null; // calendar days, never negative; null without a backup
+  reminder: 'overdue' | 'never' | null;
+  newerSessions: boolean; // a completed session finished after lastExportAt
+}
+
 /** RN-DAT-13. */
 export interface ImportPreview {
   exportedAt: Instant;

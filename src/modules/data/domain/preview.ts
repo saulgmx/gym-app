@@ -4,7 +4,7 @@ import type { ImportPreview } from './types';
 // RN-DAT-13 (contract v1.3 §6 "Detalle de la revisión"): the preview merges each port's facts.
 // Each figure comes from a single port; two ports giving the same one is a composition bug.
 
-function merge<T extends object>(parts: readonly T[]): Partial<T> {
+export function mergeFacts<T extends object>(parts: readonly T[]): Partial<T> {
   const merged: Record<string, unknown> = {};
   for (const part of parts) {
     for (const [key, value] of Object.entries(part)) {
@@ -23,8 +23,8 @@ export function buildPreview(
   facts: readonly ImportFacts[],
   local: readonly LocalFacts[],
 ): ImportPreview {
-  const file = merge(facts);
-  const device = merge(local);
+  const file = mergeFacts(facts);
+  const device = mergeFacts(local);
   if (file.programStartDate === undefined) {
     throw new Error('RN-DAT-13: no port provides programStartDate');
   }

@@ -5,14 +5,24 @@ import {
   type Clock,
   type DataDescription,
   type DataPort,
+  type Instant,
+  type LocalDate,
   type LocalFacts,
   type Result,
 } from '@/shared/kernel';
+import { backupStatus } from '../domain/backup-status';
 import { csvFilename, seriesCsv } from '../domain/csv';
 import { SCHEMA_VERSION, checkModules, checkVersions } from '../domain/envelope';
-import { buildPreview } from '../domain/preview';
+import { buildPreview, mergeFacts } from '../domain/preview';
 import { missingReference } from '../domain/references';
-import type { DataError, Envelope, ImportPreview, InvalidModuleDataDetails } from '../domain/types';
+import type {
+  BackupStatus,
+  DataError,
+  DataMeta,
+  Envelope,
+  ImportPreview,
+  InvalidModuleDataDetails,
+} from '../domain/types';
 
 // Step 2's shape check lives in infrastructure (Zod, ADR-0012); index wires it, as plan's SeedParser.
 export type EnvelopeParser = (text: string) => Result<Envelope, DataError>;
@@ -27,9 +37,12 @@ export interface PendingImport {
 
 export interface DataApi {
   registerDataPort<T>(port: DataPort<T>): void;
-  exportAll(): Promise<{ filename: string; blob: Blob }>;
+  exportAll(): Promise<{ filename: string; blob: Blob; exportedAt: Instant }>;
   exportSeriesCsv(): Promise<{ filename: string; blob: Blob }>; // RF-40, RN-DAT-14 (spec 008)
   previewImport(file: Blob): Promise<Result<PendingImport, DataError>>;
+  // RN-DAT-06: the app calls it once the backup was shared or downloaded, not when cancelled.
+  recordExport(exportedAt: Instant): Promise<void>;
+  getBackupStatus(today: LocalDate): Promise<BackupStatus>;
 }
 
 /** RN-DAT-02: 10 MB exactly passes; one byte more does not. */
@@ -66,6 +79,7 @@ export function createDataService({
     return [...ports].sort((a, b) => a.order - b.order);
   }
 
+  const meta = db.table<DataMeta, 'singleton'>('dataMeta');
   const tablesOf = (list: DataPort[]) => [...new Set(list.flatMap((p) => p.tables))];
   const isActive = (facts: LocalFacts[]) => facts.some((f) => f.hasActiveWorkout === true);
   const localFacts = (list: DataPort[]) => Promise.all(list.map((p) => p.current()));
@@ -95,7 +109,21 @@ export function createDataService({
       return {
         filename: `gym-respaldo-${clock.today()}.json`,
         blob: new Blob([`${JSON.stringify(envelope, null, 2)}\n`], { type: 'application/json' }),
+        exportedAt,
       };
+    },
+
+    async recordExport(lastExportAt) {
+      await meta.put({ id: 'singleton', lastExportAt });
+    },
+
+    // RN-DAT-06: the date and the sessions, read together.
+    async getBackupStatus(today) {
+      const list = registered();
+      return db.transaction('r', [...tablesOf(list), meta.name], async () => {
+        const [row, local] = await Promise.all([meta.get('singleton'), localFacts(list)]);
+        return backupStatus(row?.lastExportAt ?? null, mergeFacts(local), today);
+      });
     },
 
     // RN-DAT-14: the rows of the only port with seriesRows; it reads its own data (no transaction).
